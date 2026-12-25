@@ -1,0 +1,2 @@
+// node gg.mjs игра тема имя ширина высота [игрок] [мс]: снимок игры в начале
+import { open } from './lab.mjs'; const [,, g, t, n, w, h, kid = 0, ms = 3800] = process.argv, p = await open(); await p.size(+w, +h, 2); await p.goto(`http://127.0.0.1:8123/tools/dev.html?g=${g}&t=${t}&kid=${kid}`); await p.until('window.m?.hero', 25000); await p.sleep(+ms); await p.shot(n); console.log(g, await p.js('const r = m.eng?.r ?? game.eng.r; return JSON.stringify(r?.info?.render ?? {})')); p.close();

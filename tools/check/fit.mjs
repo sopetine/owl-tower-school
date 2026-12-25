@@ -1,0 +1,14 @@
+// Помещаются ли ответы на экран и не налезают ли друг на друга: все темы, ступени 1, 4, 8, 12, по 8 заданий: node fit.mjs игра ширина высота игрок
+import { play } from './play.mjs'; const [,, g, w = 360, h = 760, kid = 0] = process.argv, p = await play(g, '', 1, [+w, +h], +kid);
+const r = await p.js(`const { gameOf } = await import('./js/data/games.js'), G = gameOf('${g}'), out = [], W = m.w, H = m.h; let n = 0; const say = m.speak; m.speak = () => {}; const V = m.cam.position.constructor;
+const box = (c, rx, ry) => { const q = m.screen(c), a = m.screen(c.clone().add(new V(rx, 0, 0))), b = m.screen(c.clone().add(new V(0, ry, 0))); return [q.x, q.y, Math.abs(a.x - q.x), Math.abs(b.y - q.y)]; };
+const pad = document.querySelector('.task');
+for (const t of G.topics) for (const s of [1, 4, 8, 12]) for (let k = 0; k < 8; k++) { const task = t.gen(s); m.run.last = t; m.run.step = s; m.task = task; m.lock = false; m.show(task); n++; let B = [];
+  if (m.orbs) { m.cam.position.copy(m.base); m.cam.lookAt(m.at); m.cam.updateMatrixWorld(); B = m.orbs.map(o => [box(o.p, m.long ? o.g.w / 2 + .1 : .56 * (o.s ?? 1), m.long ? o.g.h / 2 : .56 * (o.s ?? 1)), o.v]); }
+  else if (m.rings) { m.cam.updateMatrixWorld(); B = m.rings.filter(r => r.visible).map(r => { const c = r.position.clone(); c.z = -22; return [box(c, Math.max(1.35, r.tag.scale.x / 2), 1.35), r.v]; }); }
+  else if (m.line) { m.cam.updateMatrixWorld(); B = m.line[0].map(o => [box(o.position.clone().setY(.35), Math.max(.6, (o.tag?.userData.s?.x ?? 0) / 2), .3), o.val]); }
+  const T = pad.getBoundingClientRect(), q = pad.querySelector('.q'); if (q.scrollWidth > q.clientWidth + 2 || T.right > W || T.left < 0) out.push([t.id, s, 'вопрос шире экрана', task.q]); if (T.height > H * .4) out.push([t.id, s, 'вопрос высокий ' + (T.height | 0), task.q]);
+  for (const [b, v] of B) { if (b[0] - b[2] < -4 || b[0] + b[2] > W + 4) out.push([t.id, s, 'край ' + b.map(Math.round), v]); if (b[1] + b[3] > H + 6) out.push([t.id, s, 'низ ' + b.map(Math.round), v]); if (b[1] - b[3] < T.bottom - 6 && b[0] - b[2] < T.right - 4 && b[0] + b[2] > T.left + 4) out.push([t.id, s, 'под вопросом ' + b.map(Math.round) + ' вопрос до ' + (T.bottom | 0), v]); }
+  for (let i = 0; i < B.length; i++) for (let j = 0; j < i; j++) { const a = B[i][0], b = B[j][0], dx = a[2] + b[2] - Math.abs(a[0] - b[0]), dy = a[3] + b[3] - Math.abs(a[1] - b[1]); if (dx > Math.min(a[2], b[2]) * .3 && dy > Math.min(a[3], b[3]) * .3) out.push([t.id, s, 'налезают', B[i][1] + ' / ' + B[j][1]]); } if (n % 40 === 0) await new Promise(r => setTimeout(r)); }
+const c = {}; for (const x of out) { const k = x[0] + ' | ' + x[2].replace(/[-\\d,]+/g, '#'); (c[k] ??= [0, x.slice(1)])[0]++; } return n + ' заданий; темы: ' + G.topics.map(t => t.id).join(' ') + '\\n' + Object.entries(c).map(([k, v]) => k + ' ×' + v[0] + ' например ' + JSON.stringify(v[1])).join('\\n');`);
+console.log(g, w, h, r); p.close();

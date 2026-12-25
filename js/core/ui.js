@@ -1,0 +1,33 @@
+// Интерфейс поверх сцены: экраны, верхняя полоска игры, задание, подсказки, монеты.
+import { icon } from './icons.js';
+import { sfx, unlock, say, hush } from './sound.js';
+import { P, save } from './save.js';
+export { icon };
+export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const ui = document.getElementById('ui');
+// Экран: разметка и действия по data-go. Любая кнопка щёлкает и отзывается вибрацией.
+let cur; export function screen(html, go = {}, cls = '') { cur?.remove(); cur = null; if (!html) return; const e = cur = h(`<section class="screen ${cls}">${html}</section>`); e.addEventListener('click', x => { const b = x.target.closest('[data-go]'); if (!b || b.disabled) return; unlock(); sfx.tap(); go[b.dataset.go]?.(b.dataset.v, b); }); ui.append(e); return e; }
+export const btn = (go, ic, text = '', cls = '', v = '') => `<button class="btn ${cls}" data-go="${go}" ${v !== '' ? `data-v="${v}"` : ''}>${ic ? icon(ic) : ''}${text ? `<span>${text}</span>` : ''}</button>`;
+export const round = (go, ic, label, cls = '') => `<button class="round ${cls}" data-go="${go}" aria-label="${label}">${icon(ic)}</button>`;
+export const purse = () => `<div class="purse"><span>${icon('star')}<b data-stars>${P.stars}</b></span><span>${icon('coin')}<b data-coins>${P.coins}</b></span></div>`;
+export function refresh() { document.querySelectorAll('[data-coins]').forEach(e => { e.textContent = P.coins; }); document.querySelectorAll('[data-stars]').forEach(e => { e.textContent = P.stars; }); }
+// Монеты летят от точки (x, y) к кошельку
+export function coins(n, x = innerWidth / 2, y = innerHeight / 2) {
+  P.coins += n; save(); const to = document.querySelector('.purse [data-coins]')?.getBoundingClientRect(); if (!to) return refresh(); const k = Math.min(n, 8);
+  for (let i = 0; i < k; i++) { const e = h(`<i class="fly">${icon('coin')}</i>`), a = i * 2.4; ui.append(e); sfx.coin(i); e.animate([{ transform: `translate(${x}px,${y}px) scale(.3)`, opacity: 0 }, { transform: `translate(${x + Math.cos(a) * 46}px,${y + Math.sin(a) * 46}px) scale(1.15)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${to.left}px,${to.top}px) scale(.6)`, opacity: 1 }], { duration: 760, delay: i * 55, fill: 'both', easing: 'ease-out' }).onfinish = () => { e.remove(); refresh(); document.querySelector('.purse')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 180); }; }
+}
+export function toast(text, ms = 2600) { document.querySelector('.toast')?.remove(); const e = h(`<div class="toast">${text}</div>`); ui.append(e); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 300); }, ms); }
+// Полоска игры: назад, ход уровня, кошелёк; под ней задание.
+export class Hud {
+  constructor({ back, repeat, cls = '' }) {
+    this.el = h(`<div class="hud ${cls}"><header>${round('back', 'back', 'Выйти')}<div class="dots"></div>${purse()}</header><div class="task" hidden><div class="q"></div>${round('say', 'voice', 'Прочитать вслух', 'small')}</div></div>`); this.el.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; unlock(); sfx.tap(); b.dataset.go === 'back' ? back() : repeat?.(); }); ui.append(this.el); this.dotsEl = this.el.querySelector('.dots'); this.taskEl = this.el.querySelector('.task'); this.qEl = this.el.querySelector('.q');
+  }
+  // res: массив ответов true/false; n = длина уровня или 0 для бесконечной игры
+  dots(res, n, streak = 0, best = 0) { this.dotsEl.innerHTML = n ? Array.from({ length: n }, (_, i) => `<i class="${res[i] === undefined ? (i === res.length ? 'now' : '') : res[i] ? 'ok' : 'no'}">${res[i] ? icon('star') : ''}</i>`).join('') : `<span class="chain ${streak > 2 ? 'hot' : ''}">${icon('flame')}<b>${streak}</b><small>рекорд ${best}</small></span>`; }
+  task(html, cls = '') { this.taskEl.hidden = !html; this.taskEl.className = 'task ' + cls; this.qEl.innerHTML = html || ''; if (html) this.taskEl.animate([{ transform: 'translateY(-14px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' }); }
+  bump(ok) { this.taskEl.animate(ok ? [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' }] : [{ transform: 'none' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 320); }
+  // Объяснение после ошибки: ребёнок закрывает его сам
+  why(html, voice) { return new Promise(r => { const e = h(`<div class="why"><div class="owl">${icon('tower')}</div><div class="t">${html}</div><button class="btn gold">${icon('check')}<span>Понятно</span></button></div>`); ui.append(e); if (voice) say(voice); e.querySelector('button').onclick = () => { hush(); sfx.tap(); e.classList.add('out'); setTimeout(() => e.remove(), 220); r(); }; }); }
+  remove() { this.el.remove(); document.querySelectorAll('.why').forEach(e => e.remove()); }
+}

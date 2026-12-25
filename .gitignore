@@ -1,0 +1,5 @@
+.DS_Store
+__pycache__/
+# Исходники для сборки героев: нужны только на компьютере, см. tools/hero/get.py
+tools/hero/src/
+tools/hero/*.png

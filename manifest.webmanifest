@@ -1,0 +1,10 @@
+{
+  "name": "Школа Совиной Башни", "short_name": "Совиная Башня", "lang": "ru", "id": "./", "start_url": "./", "scope": "./",
+  "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "background_color": "#140d3a", "theme_color": "#120c33",
+  "description": "Волшебные мини-игры для второклассников: счёт, русский язык, окружающий мир, английский и шашки.",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

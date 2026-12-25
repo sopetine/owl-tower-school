@@ -1,0 +1,65 @@
+"""Скачивает в src/ исходные данные MakeHuman (CC0), из которых build.py собирает героев. Запускать один раз: python3 tools/hero/get.py
+Для moves.py (нужен только ради новых движений) положите туда же ual.glb (Quaternius Universal Animation Library, CC0) и kaykit.glb (герой из KayKit Adventurers, CC0)."""
+import pathlib, urllib.request
+
+BASE = 'https://raw.githubusercontent.com/makehumancommunity/makehuman/master/makehuman/data/'
+FILES = [
+    'rigs/default.mhskel',
+    'rigs/default_weights.mhw',
+    'targets/cheek/l-cheek-bones-incr.target',
+    'targets/cheek/l-cheek-volume-incr.target',
+    'targets/cheek/r-cheek-bones-incr.target',
+    'targets/cheek/r-cheek-volume-incr.target',
+    'targets/chin/chin-height-decr.target',
+    'targets/chin/chin-height-incr.target',
+    'targets/chin/chin-width-decr.target',
+    'targets/expression/units/caucasian/eye-left-closure.target',
+    'targets/expression/units/caucasian/eye-left-opened-up.target',
+    'targets/expression/units/caucasian/eye-left-slit.target',
+    'targets/expression/units/caucasian/eye-right-closure.target',
+    'targets/expression/units/caucasian/eye-right-opened-up.target',
+    'targets/expression/units/caucasian/eye-right-slit.target',
+    'targets/expression/units/caucasian/eyebrows-left-inner-up.target',
+    'targets/expression/units/caucasian/eyebrows-left-up.target',
+    'targets/expression/units/caucasian/eyebrows-right-inner-up.target',
+    'targets/expression/units/caucasian/eyebrows-right-up.target',
+    'targets/expression/units/caucasian/mouth-corner-puller.target',
+    'targets/expression/units/caucasian/mouth-depression.target',
+    'targets/expression/units/caucasian/mouth-open.target',
+    'targets/eyes/l-eye-corner2-down.target',
+    'targets/eyes/l-eye-height2-incr.target',
+    'targets/eyes/l-eye-scale-incr.target',
+    'targets/eyes/r-eye-corner2-down.target',
+    'targets/eyes/r-eye-height2-incr.target',
+    'targets/eyes/r-eye-scale-incr.target',
+    'targets/forehead/forehead-scale-vert-incr.target',
+    'targets/head/head-fat-incr.target',
+    'targets/head/head-oval.target',
+    'targets/head/head-round.target',
+    'targets/head/head-scale-horiz-decr.target',
+    'targets/macrodetails/caucasian-female-baby.target',
+    'targets/macrodetails/caucasian-female-child.target',
+    'targets/macrodetails/caucasian-male-baby.target',
+    'targets/macrodetails/caucasian-male-child.target',
+    'targets/macrodetails/universal-female-baby-averagemuscle-averageweight.target',
+    'targets/macrodetails/universal-female-child-averagemuscle-averageweight.target',
+    'targets/macrodetails/universal-male-baby-averagemuscle-averageweight.target',
+    'targets/macrodetails/universal-male-baby-averagemuscle-maxweight.target',
+    'targets/macrodetails/universal-male-child-averagemuscle-averageweight.target',
+    'targets/macrodetails/universal-male-child-averagemuscle-maxweight.target',
+    'targets/mouth/mouth-lowerlip-volume-incr.target',
+    'targets/mouth/mouth-scale-horiz-decr.target',
+    'targets/mouth/mouth-scale-horiz-incr.target',
+    'targets/mouth/mouth-upperlip-volume-incr.target',
+    'targets/neck/neck-scale-horiz-decr.target',
+    'targets/nose/nose-point-up.target',
+    'targets/nose/nose-scale-horiz-decr.target',
+    'targets/nose/nose-scale-vert-decr.target',
+    'targets/nose/nose-volume-decr.target',
+    'targets/nose/nose-width1-decr.target',
+    'targets/nose/nose-width2-decr.target'
+]
+src = pathlib.Path(__file__).resolve().parent / 'src'; (src / 't').mkdir(parents=True, exist_ok=True)
+for f in ['3dobjs/base.obj'] + FILES:
+    to = src / 'base.obj' if f.endswith('.obj') else src / 't' / f.replace('/', '__')
+    if not to.exists(): urllib.request.urlretrieve(BASE + f, to); print(f)

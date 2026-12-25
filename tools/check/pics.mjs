@@ -1,0 +1,2 @@
+// Картинки для меню: node pics.mjs игра тема имя [игрок] [код перед съёмкой]
+import { open } from './lab.mjs'; const [,, g, t, n, kid = 0, code = '', w = 640, h = 480] = process.argv, p = await open(); await p.size(+w, +h, 1.5, false); await p.goto(`http://127.0.0.1:8123/tools/dev.html?g=${g}&t=${t}&kid=${kid}`); await p.until('window.m?.hero', 25000); await p.js(`document.getElementById('ui').style.display = 'none'; m.hero.face('joy', 60); m.snd = 0; ${code}`); await p.sleep(3200); await p.shot(n, 90); p.close();
