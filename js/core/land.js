@@ -1,6 +1,6 @@
 // Земля и небо: снег с блёстками, брусчатка, лёд, пятна света от фонарей, северное сияние.
 import { T, clamp, lerp } from './engine.js';
-import { env } from './assets.js';
+import { env, BEND } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const data = (a, n, rep = true) => { const t = new T.DataTexture(a, n, n); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function noiseTex(n = 256) { // бесшовный шум: r, g крупный, b средний, a мелкий
@@ -12,11 +12,11 @@ function cobbleTex(n = 512, c = 9) { // камни: rg наклон, b высо�
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0; let d1 = 9, d2 = 9, id = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const I = (i + p + c) % c, J = (j + q + c) % c, s = P[J * c + I], d = Math.hypot(i + p + s[0] - X, j + q + s[1] - Y); if (d < d1) { d2 = d1; d1 = d; id = s[2]; } else if (d < d2) d2 = d; } const e = clamp((d2 - d1 - .05) / .3); h[y * n + x] = e * (2 - e); tone[y * n + x] = id; }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = y * n + x, g = (p, q) => h[((y + q + n) % n) * n + (x + p + n) % n]; a.set([128 + (g(-2, 0) - g(2, 0)) * 120, 128 + (g(0, -2) - g(0, 2)) * 120, h[o] * 255, tone[o] * 255], o * 4); } return data(a, n);
 }
-let NOISE, COB; export const noise = () => NOISE ??= noiseTex();
+let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
 export class Land {
-  // paths: [x1, z1, x2, z2, ширина], plazas и ice: [x, z, радиус], blobs: [x, z, радиус, сила] (мягкие тени у предметов)
-  constructor(scene, { size = 90, paths = [], plazas = [], ice = [], blobs = [], hills = 1e9, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'] } = {}) {
+  // hills = откуда поднимаются холмы, box = считать от квадрата; paths: [x1, z1, x2, z2, ширина], plazas и ice: [x, z, радиус], blobs: [x, z, радиус, сила] (мягкие тени у предметов)
+  constructor(scene, { size = 90, paths = [], plazas = [], ice = [], blobs = [], hills = 1e9, box = false, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'], lights = 256 } = {}) {
     this.size = size; this.res = res; const n = res, k = size / n, sd = new Float32Array(n * n).fill(9), si = new Float32Array(n * n).fill(9), ao = new Float32Array(n * n), W = i => (i + .5) * k - size / 2, I = w => clamp(Math.floor((w + size / 2) / k), 0, n - 1);
     const area = (x0, z0, x1, z1, f) => { for (let j = I(z0); j <= I(z1); j++) for (let i = I(x0); i <= I(x1); i++) f(j * n + i, W(i), W(j)); };
     for (const [a, b, c, d, w] of paths) { const L = (c - a) ** 2 + (d - b) ** 2 || 1, m = w + 2; area(Math.min(a, c) - m, Math.min(b, d) - m, Math.max(a, c) + m, Math.max(b, d) + m, (o, x, z) => { const t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L), q = Math.hypot(x - a - t * (c - a), z - b - t * (d - b)) - w / 2; if (q < sd[o]) sd[o] = q; }); }
@@ -24,28 +24,31 @@ export class Land {
     for (const [x0, z0, r] of ice) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { const a = Math.atan2(z - z0, x - x0); si[o] = Math.min(si[o], Math.hypot(x - x0, z - z0) - r * (1 + Math.sin(a * 3 + 1) * .06 + Math.sin(a * 5) * .04)); });
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * n * 4); for (let o = 0; o < n * n; o++) m.set([clamp(.5 - sd[o] / 3) * 255, clamp(.5 - si[o] / 3) * 255, ao[o] * 255, 255], o * 4);
-    this.ln = 256; this.acc = new Float32Array(this.ln * this.ln * 3); this.ld = new Uint8Array(this.ln * this.ln * 4); this.lt = data(this.ld, this.ln, false); COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: data(m, n, false) }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: size }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 } }; this.u = U;
+    this.ln = lights; this.acc = new Float32Array(this.ln * this.ln * 3); this.ld = new Uint8Array(this.ln * this.ln * 4); this.lt = data(this.ld, this.ln, false); COB ??= cobbleTex();
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: data(m, n, false) }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: size }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform float uS, t, aur; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n' + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform float uS, t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n' + s.fragmentShader
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
-          vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); st = mix(st, s1, smoothstep(.62, .8, n2.r + n1.b * .3 - cb.b * .12) * .55);
+          vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); vec4 n3 = vec4(.5), n4 = n3; if (gr > 0.) { n3 = texture2D(tN, q * vec2(1.7, 1.1)); n4 = texture2D(tN, q * vec2(4.9, 2.7) + n3.rg * .1); snow *= .34 + n4.a * .62 + n3.b * .62; snow = mix(snow, snow * vec3(1.35, 1.12, .66), smoothstep(.5, .78, n2.r) * .6); }
+          st = mix(st, s1, smoothstep(.62, .8, n2.r + n1.b * .3 - cb.b * .12) * .55);
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
           vec3 al = mix(mix(snow, st, path), ic, ice); al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
-          vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8); gN = normalize(vec3(sl.x, 1., sl.y));
+          vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
           vec2 g = floor(q * 17.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.1, 1.3))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
           float sp = step(.965, h) * tw * smoothstep(.22, .03, length(f)) * (1. - path) * smoothstep(.07, .025, px) * 1.4; vec3 lm = texture2D(tL, mu).rgb; lm = lm * lm * 2.6;
           vec4 a1 = texture2D(tN, q * .011 + vec2(t * .006, t * .003)); float ar = smoothstep(.45, .75, a1.r) * aur; vec3 ac = mix(vec3(.05, .7, .55), vec3(.45, .2, .95), smoothstep(.4, .65, a1.g));
-          gE = al * lm + sp * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
+          gE = al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
         .replace('#include <normal_fragment_maps>', 'if (abs(normalize(cross(dFdx(vW), dFdy(vW))).y) > .97) normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     };
-    const seg = hills < 1e8 ? 90 : 1, g = new T.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2); if (seg > 1) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(0, Math.hypot(x, z) - hills); p.setY(i, d * .3 + Math.sin(x * .35 + z * .2) * Math.min(1, d * .3) * .9); } g.computeVertexNormals(); }
+    const seg = hills < 1e8 ? 90 : 1, g = new T.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2); if (seg > 1) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(0, (box ? Math.max(Math.abs(x), Math.abs(z)) : Math.hypot(x, z)) - hills); p.setY(i, d * .3 + Math.sin(x * .35 + z * .2) * Math.min(1, d * .3) * .9); } g.computeVertexNormals(); }
     this.mesh = new T.Mesh(g, mat); this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
-  light(L) { const n = this.ln, k = this.size / n, W = i => (i + .5) * k - this.size / 2, I = w => clamp(Math.floor((w + this.size / 2) / k), 0, n - 1), c = L.c.toArray(); for (let j = I(L.z - L.r); j <= I(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, W(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = j * n + i; for (let q = 0; q < 3; q++) { this.acc[o * 3 + q] += c[q] * f; this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] / 5) * 255); } } this.lt.needsUpdate = true; }
+  light(L) { const n = this.ln, k = this.size / n, W = i => (i + .5) * k - this.size / 2, I = w => clamp(Math.floor((w + this.size / 2) / k), 0, n - 1), c = L.c.toArray(); for (let j = I(L.z - L.r); j <= I(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, W(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = j * n + i; for (let q = 0; q < 3; q++) { this.acc[o * 3 + q] = Math.max(0, this.acc[o * 3 + q] + c[q] * f); this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] / 5) * 255); } } this.lt.needsUpdate = true; }
+  // Этой картой светятся и предметы
+  share(on) { env.lm.value = this.lt; env.ls.value = on ? 1 / this.size : 0; }
   // Освещённость точки: ею подсвечиваем героев
   at(x, z) { const n = this.ln, i = clamp(Math.floor((x / this.size + .5) * n), 0, n - 1), j = clamp(Math.floor((z / this.size + .5) * n), 0, n - 1), o = (j * n + i) * 3; return [this.acc[o], this.acc[o + 1], this.acc[o + 2]]; }
 }
@@ -64,4 +67,34 @@ export function clouds({ y = -5, dark = '#2b1d7a', light = '#c3a8ff', low = '#6a
   const m = new T.Mesh(new T.CircleGeometry(170, 48).rotateX(-Math.PI / 2), new T.ShaderMaterial({ fog: false, uniforms: { t: env.t, n: { value: noise() }, a: { value: new T.Color(dark) }, b: { value: new T.Color(light) }, c: { value: new T.Color(low) }, off: { value: new T.Vector2() }, far: { value: far } }, vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 p; uniform sampler2D n; uniform vec3 a, b, c; uniform vec2 off; uniform float t, far; float H(vec2 q){ return texture2D(n, q + t * .0009).r * .62 + texture2D(n, q * 2.3 - t * .0014).g * .3 + texture2D(n, q * 5.1 + t * .002).b * .08; }
       void main(){ vec2 q = (p.xz + off) * .0085; vec3 V = normalize(p - cameraPosition); vec2 dq = V.xz / max(.16, -V.y) * .034; vec2 s = q; float h = .5; for (int i = 0; i < 4; i++) { h = H(s); s = q - dq * (h - .35) * .55; } float l = (h - H(s + vec2(-.014, -.022))) * 3.2; vec3 k = mix(a, b, smoothstep(.05, 1.05, smoothstep(.18, .82, h) * .85 + l + .06)); k += b * pow(max(0., h - .52), 2.) * 2.2; float d = length(p.xz - cameraPosition.xz); gl_FragColor = vec4(mix(k, c, smoothstep(far * .25, far, d)), 1.); }` })); m.position.y = y; return m;
+}
+// Погода и время суток для всех игр. Новая погода = новая строка: небо (верх, середина, низ), облака (тень, свет), свет (небо, земля, солнце), сияние, сила света, что падает
+export const AIR = [
+  { sky: ['#101440', '#56558f', '#e09a80'], sea: ['#544c7c', '#f2d4c6'], sun: ['#c8c8ea', '#8a6474', '#ffd2a0'], aur: .2, k: 1 },
+  { sky: ['#24568f', '#7ba6cf', '#d6e2ea'], sea: ['#8ea6c2', '#ffffff'], sun: ['#dbe8ff', '#8a94a4', '#fff2d8'], aur: 0, k: 1.05 },
+  { sky: ['#03050f', '#131b42', '#36467a'], sea: ['#121a3a', '#8c9ac8'], sun: ['#8c98cc', '#2c2c4c', '#c8d6ff'], aur: 1.2, k: .72 },
+  { sky: ['#0e1219', '#2a323d', '#57626e'], sea: ['#232a33', '#8b96a2'], sun: ['#98a4b4', '#34383e', '#cfdae6'], aur: 0, k: .75, fall: 'rain' },
+  { sky: ['#30415f', '#8393b0', '#ced6e0'], sea: ['#8290a8', '#ffffff'], sun: ['#ccd8ec', '#7c8498', '#f0ecff'], aur: 0, k: .95, fall: 'snow' },
+  { sky: ['#182a4c', '#7c7ea6', '#f0c4a0'], sea: ['#75708e', '#ffeada'], sun: ['#d4d4ec', '#927a72', '#ffe2b4'], aur: 0, k: 1.05, fall: 'leaf' }];
+// Подвести сцену к погоде A на долю q (1 = сразу). h и s = сила света неба и солнца, dim = во сколько раз темнее, haze = какой из трёх цветов неба у тумана
+const HUES = {}, X = new T.Color(), hue = (c, k = 1) => X.copy(HUES[c] ??= new T.Color(c)).multiplyScalar(k);
+export function tint(A, q, { sky, sea, water, fog, hemi, sun, h = 1.2, s = 2, dim = 1, haze = 2 }) {
+  const u = sky.material.uniforms; ['a', 'b', 'c'].forEach((n, i) => u[n].value.lerp(hue(A.sky[i], dim), q)); u.k.value += (A.aur - u.k.value) * q; fog?.color.lerp(hue(A.sky[haze], dim), q);
+  if (sea) { const v = sea.material.uniforms; v.a.value.lerp(hue(A.sea[0], dim), q); v.b.value.lerp(hue(A.sea[1], dim), q); v.c.value.lerp(hue(A.sky[2], dim), q); }
+  if (water) { water.a.value.lerp(hue(A.sky[1], dim * .3), q); water.b.value.lerp(hue(A.sky[1], dim), q); water.c.value.lerp(hue(A.sky[2], dim), q); water.k.value += (A.aur - water.k.value) * q; }
+  hemi.color.lerp(hue(A.sun[0]), q); hemi.groundColor.lerp(hue(A.sun[1]), q); sun.color.lerp(hue(A.sun[2]), q); hemi.intensity += (h * A.k - hemi.intensity) * q; sun.intensity += (s * A.k - sun.intensity) * q;
+}
+
+// Дорога для бега: плоскость стоит, рисунок едет. off = пройденный путь, kind: 0 булыжник, 1 рельсы, 2 плиты с ковром, 3 лесная тропа, 4 мост (вокруг пусто); gap = провалы моста [начало, конец], s0 s1 = обочина, c0 c1 = дорога
+export function road() {
+  COB ??= cobbleTex(); const C = c => ({ value: new T.Color(c) }), u = { tC: { value: COB }, tN: { value: noise() }, uBend: env.bend, off: { value: 0 }, kind: { value: 0 }, s0: C('#fff'), s1: C('#fff'), c0: C('#fff'), c1: C('#fff'), lamp: C('#ffb45a'), gap: { value: [0, 1, 2].map(() => new T.Vector2(-9, -9)) } }, m = new T.MeshLambertMaterial();
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'uniform vec2 uBend; varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.)).xyz;').replace('#include <project_vertex>', BEND);
+    s.fragmentShader = 'varying vec3 vW; uniform sampler2D tC, tN; uniform float off, kind; uniform vec3 s0, s1, c0, c1, lamp; uniform vec2 gap[3]; vec3 gN, gE; float hs(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 4375.5); }\n' + s.fragmentShader.replace('#include <color_fragment>', `float S = off - vW.z, ax = abs(vW.x); vec2 q = vec2(vW.x, -S); if (kind > 3.5) { if (ax > 4.3) discard; for (int i = 0; i < 3; i++) if (S > gap[i].x && S < gap[i].y) discard; }
+      vec4 n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), n3 = texture2D(tN, q * 1.3), cb = texture2D(tC, q * .235); float px = fwidth(q.x) + fwidth(q.y), near = smoothstep(.12, .03, px), path = kind > 1.5 && kind < 2.5 || kind > 3.5 ? 1. : smoothstep(4.1, 3.5, ax + (n2.b - .5) * 1.4); vec3 side = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, clamp(n2.b * .6 + n3.a * .5, 0., 1.)); vec2 sl = (n2.rg - .5) * .5 + (n3.rg - .5) * .5 * near;
+      if (kind < .5) { st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); st = mix(st, s1, smoothstep(.62, .8, n2.r + n1.b * .3 - cb.b * .12) * .5); sl = mix(sl, (cb.rg - .5) * 1.5, path); }
+      else if (kind < 1.5) { float lx = mod(vW.x + 3.3, 2.2) - 1.1, e = .02 + px * .5, wood = step(ax, 3.3) * smoothstep(.98, .94, abs(lx)) * smoothstep(.17 + e, .17 - e, abs(mod(S, .84) - .42)), iron = step(ax, 3.3) * smoothstep(.055 + e, .055 - e * .5, abs(abs(lx) - .62)); st = mix(st, vec3(.075, .043, .026) * (.6 + n3.a), wood * .92); st = mix(st, vec3(.34, .36, .42), iron); }
+      else if (kind < 2.5 || kind > 3.5) { vec2 g = q / (kind > 3.5 ? 1.43 : 1.1), f = abs(fract(g) - .5); float seam = smoothstep(.5 - px * 1.2 - .02, .5, max(f.x, f.y)); st *= .72 + hs(floor(g)) * .5; st *= 1. - seam * .7; if (kind < 2.5) { float cx = step(ax, 3.3), ed = smoothstep(.09 + px, .05, abs(ax - 3.08)) + smoothstep(.05 + px, .02, abs(ax - 2.9)) * .7; vec2 d = abs(fract(q / 2.2 + vec2(.5, 0.)) - .5); float rh = smoothstep(.03 + px, .0, abs(d.x + d.y - .36)); vec3 rug = mix(vec3(.13, .012, .022), vec3(.22, .025, .035), n3.a) + rh * vec3(.09, .045, .012); st = mix(st, mix(rug, vec3(.5, .27, .06), clamp(ed, 0., 1.)), cx * (.9 + .1 * n3.b)); sl *= .5; } }
+      vec3 al = mix(side, st, path); diffuseColor.rgb = al; gN = normalize(vec3(sl.x, 1., sl.y)); vec2 lp = vec2(ax - 4.2, mod(S, 12.) - 6.); gE = al * lamp * exp(-dot(lp, lp) * .13) * (.25 + .75 * smoothstep(-46., -10., vW.z)) * 2.1;`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;'); };
+  const o = new T.Mesh(new T.PlaneGeometry(90, 210, 1, 84).rotateX(-Math.PI / 2), m); o.position.z = -42; o.receiveShadow = true; o.frustumCulled = false; o.u = u; return o;
 }

@@ -7,7 +7,7 @@ export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': 
 export const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const ui = document.getElementById('ui');
 // Экран: разметка и действия по data-go. Любая кнопка щёлкает и отзывается вибрацией.
-let cur; export function screen(html, go = {}, cls = '') { cur?.remove(); cur = null; if (!html) return; const e = cur = h(`<section class="screen ${cls}">${html}</section>`); e.addEventListener('click', x => { const b = x.target.closest('[data-go]'); if (!b || b.disabled) return; unlock(); sfx.tap(); go[b.dataset.go]?.(b.dataset.v, b); }); ui.append(e); return e; }
+let cur; export function screen(html, go = {}, cls = '') { cur?.remove(); cur = null; document.querySelectorAll('.ride, .meet, .place').forEach(e => e.remove()); if (!html) return; const e = cur = h(`<section class="screen ${cls}">${html}</section>`); e.addEventListener('click', x => { const b = x.target.closest('[data-go]'); if (!b || b.disabled) return; unlock(); sfx.tap(); go[b.dataset.go]?.(b.dataset.v, b); }); ui.append(e); return e; }
 export const btn = (go, ic, text = '', cls = '', v = '') => `<button class="btn ${cls}" data-go="${go}" ${v !== '' ? `data-v="${v}"` : ''}>${ic ? icon(ic) : ''}${text ? `<span>${text}</span>` : ''}</button>`;
 export const round = (go, ic, label, cls = '') => `<button class="round ${cls}" data-go="${go}" aria-label="${label}">${icon(ic)}</button>`;
 export const purse = () => `<div class="purse"><span>${icon('star')}<b data-stars>${P.stars}</b></span><span>${icon('coin')}<b data-coins>${P.coins}</b></span></div>`;
@@ -26,8 +26,10 @@ export class Hud {
   // res: массив ответов true/false; n = длина уровня или 0 для бесконечной игры
   dots(res, n, streak = 0, best = 0) { this.dotsEl.innerHTML = n ? Array.from({ length: n }, (_, i) => `<i class="${res[i] === undefined ? (i === res.length ? 'now' : '') : res[i] ? 'ok' : 'no'}">${res[i] ? icon('star') : ''}</i>`).join('') : `<span class="chain ${streak > 2 ? 'hot' : ''}">${icon('flame')}<b>${streak}</b><small>рекорд ${best}</small></span>`; }
   task(html, cls = '') { this.taskEl.hidden = !html; this.taskEl.className = 'task ' + cls; this.qEl.innerHTML = html || ''; if (html) this.taskEl.animate([{ transform: 'translateY(-14px) scale(.96)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' }); }
+  golden() { this.taskEl.classList.add('golden'); }
   bump(ok) { this.taskEl.animate(ok ? [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' }] : [{ transform: 'none' }, { transform: 'translateX(-9px)' }, { transform: 'translateX(8px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 320); }
   // Объяснение после ошибки: ребёнок закрывает его сам
-  why(html, voice) { return new Promise(r => { const e = h(`<div class="why"><div class="owl">${icon('tower')}</div><div class="t">${html}</div><button class="btn gold">${icon('check')}<span>Понятно</span></button></div>`); ui.append(e); if (voice) say(voice); e.querySelector('button').onclick = () => { hush(); sfx.tap(); e.classList.add('out'); setTimeout(() => e.remove(), 220); r(); }; }); }
+  // auto = на бегу: карточка сверху, без кнопки, уходит, когда правило дочитано (или по касанию)
+  why(html, voice, auto) { return new Promise(r => { const e = h(`<div class="why ${auto ? 'top' : ''}"><div class="owl">${icon('tower')}</div><div class="t">${html}</div>${auto ? '' : `<button class="btn gold">${icon('check')}<span>Понятно</span></button>`}</div>`), end = () => { hush(); e.classList.add('out'); setTimeout(() => e.remove(), 220); r(); }; ui.append(e); const said = voice && say(voice); if (auto) { e.onclick = end; Promise.all([said, new Promise(f => setTimeout(f, 2200 + html.replace(/<[^>]+>/g, '').length * 55))]).then(end); } else e.querySelector('button').onclick = () => { sfx.tap(); end(); }; }); }
   remove() { this.el.remove(); document.querySelectorAll('.why').forEach(e => e.remove()); }
 }

@@ -17,8 +17,8 @@ export class Sparks {
   constructor(scene, n = 640) {
     this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0, c: new T.Color() })); const g = this.g = new T.BufferGeometry();
     this.p = new Float32Array(n * 3); this.c = new Float32Array(n * 4); this.q = new Float32Array(n * 4); g.setAttribute('position', new T.BufferAttribute(this.p, 3)); g.setAttribute('col', new T.BufferAttribute(this.c, 4)); g.setAttribute('q', new T.BufferAttribute(this.q, 4));
-    this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { map: { value: atlas }, h: { value: 1 } },
-      vertexShader: 'attribute vec4 col, q; varying vec4 c, d; uniform float h; void main(){ c = col; d = q; vec4 m = modelViewMatrix * vec4(position, 1.); gl_PointSize = min(q.x * h * projectionMatrix[1][1] / -m.z, 500.); gl_Position = projectionMatrix * m; }',
+    this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { map: { value: atlas }, h: { value: 1 }, uBend: env.bend },
+      vertexShader: 'attribute vec4 col, q; varying vec4 c, d; uniform float h; uniform vec2 uBend; void main(){ c = col; d = q; vec4 m = modelViewMatrix * vec4(position, 1.); float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_PointSize = min(q.x * h * projectionMatrix[1][1] / -m.z, 500.); gl_Position = projectionMatrix * m; }',
       fragmentShader: 'uniform sampler2D map; varying vec4 c, d; void main(){ vec2 p = gl_PointCoord - .5; float s = sin(d.w), o = cos(d.w); p = mat2(o, -s, s, o) * p + .5; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1.) discard; float a = texture2D(map, vec2((p.x + d.y) / 4., 1. - p.y)).a * c.a; gl_FragColor = vec4(c.rgb * a, a * d.z); }' });
     const o = new T.Points(g, this.m); o.frustumCulled = false; o.renderOrder = 8; scene.add(o);
   }
@@ -34,12 +34,20 @@ export class Sparks {
     for (const a of ['position', 'col', 'q']) this.g.attributes[a].needsUpdate = true;
   }
 }
+// Мыльная плёнка для пузырей
+export const film = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: env.t, uBend: env.bend }, vertexShader: `uniform vec2 uBend; varying vec3 n, v; void main(){
+#ifdef USE_INSTANCING
+ mat4 im = instanceMatrix;
+#else
+ mat4 im = mat4(1.);
+#endif
+ vec4 m = modelViewMatrix * im * vec4(position, 1.); float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; n = normalize(mat3(modelViewMatrix) * mat3(im) * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`, fragmentShader: 'varying vec3 n, v; uniform float t; void main(){ float f = pow(1. - abs(dot(n, v)), 2.2), h = n.x * 2. + n.y * 3. + t; vec3 c = .55 + .45 * cos(h + vec3(0., 2.1, 4.2)); float w = smoothstep(.93, .98, dot(n, normalize(vec3(-.5, .7, .6)))); gl_FragColor = vec4(c * (f * 1.5 + .12) + w, clamp(f * .9 + .1 + w, 0., 1.)); }' });
 // Снегопад вокруг точки: одна команда рисования, всё движение в шейдере.
 export class Snow {
   constructor(scene, { n = 700, box = [34, 16, 34], size = .11, fall = 1.5 } = {}) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => rnd(box[i % 3])), 3)); g.setAttribute('r', new T.Float32BufferAttribute(Array.from({ length: n }, () => rnd()), 1));
     this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: env.t, box: { value: new T.Vector3(...box) }, at: { value: new T.Vector3() }, h: { value: 1 }, s: { value: size }, f: { value: fall }, map: { value: atlas } },
-      vertexShader: 'attribute float r; uniform float t, h, s, f; uniform vec3 box, at; varying float a, k; void main(){ vec3 p = position; p.y -= t * f * (.6 + r * .8); p.x += sin(t * .7 + r * 40.) * .6 + t * .35; p.z += cos(t * .5 + r * 30.) * .5; p = mod(p - at + box * .5, box) - box * .5 + at; vec4 m = viewMatrix * vec4(p, 1.); a = smoothstep(.5, .32, abs((p.y - at.y) / box.y)); k = step(.86, r) * 3.; gl_PointSize = s * (.6 + r * .9) * (1. + k * .5) * h * projectionMatrix[1][1] / -m.z; gl_Position = projectionMatrix * m; }',
+      vertexShader: 'attribute float r; uniform float t, h, s, f; uniform vec3 box, at; varying float a, k; void main(){ vec3 p = position; p.y -= t * f * (.6 + r * .8); p.x += sin(t * .7 + r * 40.) * .6 + t * .35; p.z += cos(t * .5 + r * 30.) * .5; p = mod(p - at + box * .5, box) - box * .5 + at; vec4 m = viewMatrix * vec4(p, 1.); a = smoothstep(.5, .32, abs((p.y - at.y) / box.y)); k = step(.95, r) * 3.; gl_PointSize = s * (.6 + r * .9) * (1. + k * .3) * h * projectionMatrix[1][1] / -m.z; gl_Position = projectionMatrix * m; }',
       fragmentShader: 'uniform sampler2D map; varying float a, k; void main(){ float q = texture2D(map, vec2((gl_PointCoord.x + k) / 4., gl_PointCoord.y)).a; gl_FragColor = vec4(vec3(.86, .92, 1.), q * a * .85); }' });
     const o = new T.Points(g, this.m); o.frustumCulled = false; o.renderOrder = 7; scene.add(o); this.o = o;
   }
@@ -62,7 +70,7 @@ const runes = paint(512, 512, g => { g.translate(256, 256); g.strokeStyle = '#ff
 export function rune(color, r = 2, k = 1.4) { const m = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: runes, color: new T.Color(color).multiplyScalar(k), transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); m.scale.setScalar(r); m.position.y = .03; m.renderOrder = 2; return m; }
 // Надпись в мире: чёткий текст на холсте. Последние картинки хранятся, старые освобождают память видеокарты.
 const MAPS = new Map();
-export function words(str, { size = 1, color = '#fff', edge = '#241046', px = 120, k = 1, flat = false, depth = true, font = '900 {}px Nunito, system-ui, sans-serif' } = {}) {
+export function words(str, { size = 1, color = '#fff', edge = '#241046', px = 120, k = 1, flat = false, depth = true, font = '900 {}px Text, system-ui, sans-serif' } = {}) {
   const f = font.replace('{}', px), c = document.createElement('canvas').getContext('2d'); c.font = f; const L = String(str).split('\n'), w = Math.ceil(Math.max(...L.map(s => c.measureText(s).width)) + px * .5), h = Math.ceil(px * (.26 + L.length * 1.1)); size *= h / px / 1.36;
   const key = [str, color, edge, px, font].join('|'), map = MAPS.get(key) ?? paint(w, h, g => { g.font = f; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; L.forEach((s, i) => { const y = px * (1.02 + i * 1.1); if (edge) { g.lineWidth = px * .2; g.strokeStyle = edge; g.strokeText(s, w / 2, y); } g.fillStyle = color; g.fillText(s, w / 2, y); }); }); MAPS.delete(key); MAPS.set(key, map); if (MAPS.size > 90) { const [a, b] = MAPS.entries().next().value; MAPS.delete(a); b.dispose(); }
   const o = { map, transparent: true, depthTest: depth, depthWrite: false, color: new T.Color(k, k, k), fog: false };
@@ -71,9 +79,10 @@ export function words(str, { size = 1, color = '#fff', edge = '#241046', px = 12
 // Много неподвижных огоньков одной командой: гирлянды, фонари, окна. on(i, k) включает огонёк.
 export class Glows {
   constructor(scene, list) { const n = list.length, g = new T.BufferGeometry(), c = new T.Color(); this.k = new Float32Array(n * 4); const col = [];
-    list.forEach((o, i) => { col.push(...c.set(o.c).multiplyScalar(o.k ?? 1.5).toArray()); this.k.set([o.s ?? .5, rnd(6.28), o.w ?? 1.5, o.on === false ? 0 : 1], i * 4); }); g.setAttribute('position', new T.Float32BufferAttribute(list.flatMap(o => [o.x, o.y, o.z]), 3)); g.setAttribute('col', new T.Float32BufferAttribute(col, 3)); g.setAttribute('q', this.a = new T.BufferAttribute(this.k, 4));
-    this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { map: { value: glowMap }, t: env.t, h: { value: 1 } }, vertexShader: 'attribute vec3 col; attribute vec4 q; varying vec3 c; uniform float t, h; void main(){ c = col * q.w * (.72 + .28 * sin(t * q.z + q.y)); vec4 m = modelViewMatrix * vec4(position, 1.); m.z += .4; gl_PointSize = min(q.x * h * projectionMatrix[1][1] / -m.z, 420.) * step(.01, q.w); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' });
+    list.forEach((o, i) => { col.push(...c.set(o.c).multiplyScalar(o.k ?? 1.5).toArray()); this.k.set([o.s ?? .5, rnd(6.28), o.w ?? 1.5, o.on === false ? 0 : +(o.on ?? 1)], i * 4); }); g.setAttribute('position', new T.Float32BufferAttribute(list.flatMap(o => [o.x, o.y, o.z]), 3)); g.setAttribute('col', this.col = new T.Float32BufferAttribute(col, 3)); this.list = list; g.setAttribute('q', this.a = new T.BufferAttribute(this.k, 4));
+    this.m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { map: { value: glowMap }, t: env.t, h: { value: 1 }, uBend: env.bend }, vertexShader: 'attribute vec3 col; attribute vec4 q; varying vec3 c; uniform float t, h; uniform vec2 uBend; void main(){ c = col * q.w * (.72 + .28 * sin(t * q.z + q.y)); vec4 m = modelViewMatrix * vec4(position, 1.); float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; m.z += .4; gl_PointSize = min(q.x * h * projectionMatrix[1][1] / -m.z, 420.) * step(.01, q.w); gl_Position = projectionMatrix * m; }', fragmentShader: 'uniform sampler2D map; varying vec3 c; void main(){ gl_FragColor = vec4(c * texture2D(map, gl_PointCoord).a, 1.); }' });
     const o = this.o = new T.Points(g, this.m); o.frustumCulled = false; o.renderOrder = 7; scene.add(o); }
   on(i, k = 1) { this.k[i * 4 + 3] = k; this.a.needsUpdate = true; }
+  tint(i, c) { this.col.setXYZ(i, ...new T.Color(c).multiplyScalar(this.list[i].k ?? 1.5).toArray()); this.col.needsUpdate = true; }
   size(h) { this.m.uniforms.h.value = h * .5; }
 }

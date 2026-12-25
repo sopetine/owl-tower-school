@@ -4,7 +4,10 @@ import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
 // Модели лежат сжатыми (.gz), распаковывает их сам браузер
 const unzip = async u => { const r = await fetch(u + '.gz'); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export const loadGLB = async u => new GLTFLoader().parseAsync(await unzip(u), '');
-export const env = { t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') } };
+// see = где на экране герой: ели перед ним становятся прозрачными; nz = шум для фактуры, lm = карта света двора (её видят все предметы), ls = 1 / размер карты, 0 = карты нет
+export const env = { t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, bend: { value: new T.Vector2() } };
+// Изгиб мира (игра-бег): чем дальше вещь, тем сильнее её уводит по bend. В остальных сценах bend = 0
+export const BEND = '#include <project_vertex>\n float bz = max(0., -mvPosition.z - 9.); mvPosition.xy += uBend * bz * bz; gl_Position = projectionMatrix * mvPosition;', bend = m => { m.onBeforeCompile = s => { s.uniforms.uBend = env.bend; s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>', BEND); }; return m; };
 
 export const parts = {}; // имя детали → { p, n, c, i, at }
 export async function loadPack(url) {
@@ -17,29 +20,61 @@ export async function loadPack(url) {
 }
 export function geo(name) { const s = parts[name]; if (!s) throw new Error('Нет модели ' + name); if (s.g) return s.g; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.p, 3)); g.setAttribute('normal', new T.BufferAttribute(s.n, 3)); g.setAttribute('tint', new T.BufferAttribute(s.c, 4, true)); g.setIndex(new T.BufferAttribute(s.i, 1)); return s.g = g; }
 
-// tint = цвет и тень вершины; lit = запечённый свет фонарей; снег ложится на всё, что смотрит вверх.
-export function dress(m, { snow = 0, rim = .5, lit = false } = {}) {
+// tint = цвет и тень вершины; lit = запечённый свет фонарей; снег ложится на всё, что смотрит вверх; grain = сила фактуры.
+// limb = суставы: ноги, руки, крылья, хвост и голову качает сам шейдер (см. crowd.js)
+const JOINT = `attribute vec4 limb, anim; vec3 jAt; mat3 jR;
+  void joint(){ float k = floor(limb.w + .02), s = sin(anim.x), a = 0.; jAt = limb.xyz; jR = mat3(1.); if (k < .5) return;
+    if (k < 4.5) a = k < 1.5 ? s * .75 * anim.y : k < 2.5 ? -s * .75 * anim.y : k < 3.5 ? -s * .6 * anim.y - anim.w * 2.5 : s * .6 * anim.y; else if (k < 6.5) a = (k < 5.5 ? 1. : -1.) * (s * .75 * anim.y + .15); else if (k < 7.5) a = sin(anim.x * .5) * .45; else a = anim.z;
+    float c = cos(a); s = sin(a); jR = k < 4.5 ? mat3(1., 0., 0., 0., c, s, 0., -s, c) : k < 6.5 ? mat3(c, s, 0., -s, c, 0., 0., 0., 1.) : mat3(c, 0., -s, 0., 1., 0., s, 0., c); }\n`;
+export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false } = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uSnow: env.snow, uRim: env.rim });
-    s.vertexShader = 'attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(s.uniforms, { uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
+    s.vertexShader = (see ? 'uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vOP = position; vON = normal;
       vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); mat4 wm = modelMatrix;
       #ifdef USE_INSTANCING
         wm = modelMatrix * instanceMatrix;
       #endif
-      vWN = mat3(wm) * normal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`);
-    s.fragmentShader = 'varying vec4 vTint; varying vec3 vWN, vWP; uniform float uSnow; uniform vec3 uRim;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
-      .replace('#include <color_fragment>', `diffuseColor.rgb *= vTint.rgb; ${snow ? `float sn = smoothstep(.5, .72, normalize(vWN).y + sin(vWP.x * 7.3) * sin(vWP.z * 6.1 + vWP.y * 5.) * .1) * uSnow * ${snow.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .86, 1.), sn);` : ''} diffuseColor.rgb *= vTint.a;`)
+      ${see ? 'vec2 io = wm[3].xz - uMe.xy; vHide = uMe.z * smoothstep(7., 5.5, io.y) * smoothstep(-.1, .7, io.y) * smoothstep(3.6, 2.4, abs(io.x)) * .8;' : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
+    s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uLS; uniform vec4 uSee; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
+      .replace('#include <color_fragment>', `${see ? 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > .14 + e) discard; }' : ''} vec3 an = abs(vON); vec2 gu = an.y > an.x && an.y > an.z ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; float gd = length(vViewPosition); vec4 gz = textureLod(uNz, gu * .33, max(0., log2(gd * .047))), gf = textureLod(uNz, gu * 1.7 + .3, max(0., log2(gd * .24)));
+        diffuseColor.rgb *= vTint.rgb * (1. + ((gz.b - .5) * .5 + (gf.a - .5) * .45) * ${grain.toFixed(2)});
+        #ifdef USE_COLOR
+          diffuseColor.rgb *= vColor.rgb;
+        #endif
+        ${snow ? `float sn = smoothstep(.5, .72, normalize(vWN).y + sin(vWP.x * 7.3) * sin(vWP.z * 6.1 + vWP.y * 5.) * .1) * uSnow * ${snow.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.6, .7, .9), vec3(.92, .95, 1.), clamp(gz.b * .8 + gf.b * .5, 0., 1.)), sn);` : ''} diffuseColor.rgb *= vTint.a;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4((gf.rgb - .5) * ${(grain * .5).toFixed(2)}, 0.)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (uLS > 0.) { vec3 lq = texture2D(uLM, (vWP.xz + normalize(vWN).xz * 1.1) * uLS + .5).rgb; totalEmissiveRadiance += diffuseColor.rgb * lq * lq * 2.4 * exp(-max(0., vWP.y - 2.2) * .3); }
         float rm = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += uRim * rm * ${rim.toFixed(2)} * (.35 + .65 * vTint.a) * (.4 + .6 * clamp(normalize(vWN).y + .5, 0., 1.)); ${lit ? 'totalEmissiveRadiance += diffuseColor.rgb * vLit;' : ''}`);
   };
-  m.customProgramCacheKey = () => `dress${snow}${rim}${lit}`; return m;
+  m.customProgramCacheKey = () => `dress${[snow, rim, lit, grain, limb, see]}`; return m;
 }
 export const propMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, lit: true });
 export const inMat = dress(new T.MeshLambertMaterial(), { rim: .16, lit: true });   // то же без снега, для помещений
+export const woodMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, see: true }); // ели: пропускают взгляд к герою
 export const clayMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55 });
 export const shinyMat = dress(new T.MeshStandardMaterial({ roughness: .22, metalness: .1 }), { rim: .8 });
 
-const M = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P = new T.Vector3(), S = new T.Vector3(), N = new T.Matrix3(), A = new T.Vector3();
+// Поле одинаковых вещей (ели, грибы, заборы): рисуются только те, что попадают в прямоугольник вокруг героя
+export class Field {
+  constructor(scene, mat = woodMat) { Object.assign(this, { scene, mat, kinds: new Map() }); }
+  add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint = '#fff' } = {}) {
+    const g = typeof what === 'string' ? geo(what) : what; if (!this.kinds.has(g)) this.kinds.set(g, { list: [] });
+    const it = { x, z, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, sy ?? s, s)), c: new T.Color(tint) }; this.kinds.get(g).list.push(it); return it;
+  }
+  near(x0, z0, x1, z1, max = 260) {
+    for (const [g, k] of this.kinds) {
+      if (!k.o) { k.o = new T.InstancedMesh(g, this.mat, Math.min(k.list.length, max)); k.o.setColorAt(0, k.list[0].c); k.o.castShadow = k.o.receiveShadow = true; k.o.frustumCulled = false; this.scene.add(k.o); }
+      let n = 0; for (const i of k.list) { if (i.x < x0 || i.x > x1 || i.z < z0 || i.z > z1 || n >= k.o.instanceMatrix.count) { i.slot = -1; continue; } k.o.setMatrixAt(i.slot = n, i.m); k.o.setColorAt(n++, i.c); } k.o.count = n; k.o.visible = n > 0; k.o.instanceMatrix.needsUpdate = k.o.instanceColor.needsUpdate = true;
+    }
+  }
+  // Качнуть одну вещь: наклон a вокруг оси поперёк направления dir
+  tilt(it, a, dir) { if (!(it.slot >= 0)) return; for (const k of this.kinds.values()) if (k.list.includes(it)) { M.makeTranslation(-it.x, 0, -it.z).premultiply(new T.Matrix4().makeRotationAxis(A.set(Math.cos(dir), 0, -Math.sin(dir)), a)).premultiply(new T.Matrix4().makeTranslation(it.x, 0, it.z)); k.o.setMatrixAt(it.slot, M.multiply(it.m)); k.o.instanceMatrix.needsUpdate = true; return; } }
+}
+
+const M = new T.Matrix4(), P = new T.Vector3(), N = new T.Matrix3(), A = new T.Vector3();
 export class Batch {
   constructor(mat = propMat, cell = 16) { this.mat = mat; this.cell = cell; this.list = new Map(); this.meshes = []; }
   add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint } = {}) {
@@ -67,7 +102,7 @@ export class Batch {
   light(L) {
     for (const o of this.meshes) { const b = o.geometry.boundingSphere; if (b.center.distanceTo(P.set(L.x, L.y, L.z)) > b.radius + L.r) continue;
       const p = o.geometry.attributes.position.array, n = o.geometry.attributes.normal.array, l = o.geometry.attributes.lit.array;
-      for (let i = 0, j = 0; i < p.length; i += 3, j += 4) { const x = L.x - p[i], y = L.y - p[i + 1], z = L.z - p[i + 2], d = Math.hypot(x, y, z); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * (.3 + .7 * Math.max(0, (x * n[i] + y * n[i + 1] + z * n[i + 2]) / (d + .001))) * L.k; for (let q = 0; q < 3; q++) { const e = (l[j + q] / 255) ** 2 * 5 + L.c.toArray()[q] * f; l[j + q] = Math.min(255, Math.sqrt(e / 5) * 255); } }
+      const C = L.c.toArray(); for (let i = 0, j = 0; i < p.length; i += 3, j += 4) { const x = L.x - p[i], y = L.y - p[i + 1], z = L.z - p[i + 2], e2 = x * x + y * y + z * z; if (e2 > L.r * L.r) continue; const d = Math.sqrt(e2), f = (1 - d / L.r) ** 2 * (.3 + .7 * Math.max(0, (x * n[i] + y * n[i + 1] + z * n[i + 2]) / (d + .001))) * L.k; for (let q = 0; q < 3; q++) { const e = (l[j + q] / 255) ** 2 * 5 + C[q] * f; l[j + q] = Math.min(255, Math.sqrt(e / 5) * 255); } }
       o.geometry.attributes.lit.needsUpdate = true; }
   }
 }

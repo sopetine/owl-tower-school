@@ -4,6 +4,6 @@
 if (!/^(localhost|127\.)/.test(location.hostname)) throw new Error('Только для проверки на своём компьютере: страница стирает успехи');
 const q = new URLSearchParams(location.search), g = q.get('g'), t = q.get('t'); localStorage.setItem('owl-tower-v2', JSON.stringify({ who: +q.get('kid') || 0, voice: false, kids: [0, 1].map(() => ({ steps: { [`${g}.${t}`]: { n: +q.get('n') || 1, x: 0, s: {} } } })) }));
 const [{ Engine }, { loadPack }, { loadHero }, { physics }, { gameOf }, { Run }, { P, S, setKid }] = await Promise.all(['engine', 'assets', 'hero', 'phys', '../data/games', 'learn', 'save'].map(x => import(`./js/core/${x}.js`)));
-await Promise.all([loadPack('assets/models/yard.pack'), loadHero(), physics(), document.fonts.load('900 20px Nunito', 'Ая')]); setKid(+q.get('kid') || 0); const G = gameOf(g), eng = new Engine(document.getElementById('c')), m = new (await import(`./js/play/${g}.js`)).default(), topic = G.topics.find(x => x.id === t) || null;
+await Promise.all([loadPack('assets/models/yard.pack'), loadHero(), physics(), document.fonts.load('700 20px Text', 'Ая1')]); setKid(+q.get('kid') || 0); const G = gameOf(g), eng = new Engine(document.getElementById('c')), m = new (await import(`./js/play/${g}.js`)).default(), topic = G.topics.find(x => x.id === t) || null;
 eng.set(m); m.begin(new Run(g, G.topics, topic, G.len), r => { window.result = r ?? 'выход'; }); Object.assign(window, { m, P, game: { eng } });
 </script></html>

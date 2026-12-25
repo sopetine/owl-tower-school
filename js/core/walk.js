@@ -25,7 +25,7 @@ export class Walker {
     if (this.keys.size) for (const c of this.keys) { x += KEY[c][0]; z += KEY[c][1]; }
     else if (p && p.mouse && performance.now() - p.t > 220) { const g = this.mode.ground(p.x, p.y); if (g) { x = g.x - me.x; z = g.z - me.z; if (Math.hypot(x, z) < .4) x = z = 0; } this.path = []; }
     else if (p?.moved && !p.mouse) { x = p.x - p.x0; z = p.y - p.y0; const L = Math.hypot(x, z), m = Math.min(L, 46); k = clamp((L - 6) / 40); joy.firstChild.style.transform = `translate(${x / (L || 1) * m}px,${z / (L || 1) * m}px)`; if (L < 8) x = z = 0; }
-    else if (this.path.length) { const [a, b] = this.path[0]; x = a - me.x; z = b - me.z; const d = Math.hypot(x, z); if (d < (this.path.length > 1 ? .45 : .18)) { this.path.shift(); return this.want(dt); } if (this.path.length === 1) k = clamp(d / .8, .35, 1); this.stuck = (this.last ?? 1e9) - d < .004 ? (this.stuck || 0) + dt : 0; this.last = d; if (this.stuck > .5) { this.path = []; this.stuck = 0; } }
+    else if (this.path.length) { const [a, b] = this.path[0]; x = a - me.x; z = b - me.z; const d = Math.hypot(x, z); if (d < (this.path.length > 1 ? .45 : .18)) { this.path.shift(); return this.want(dt); } if (this.path.length === 1) k = clamp(d / .8, .35, 1); this.stuck = (this.last ?? 1e9) - d < .004 ? (this.stuck || 0) + dt : 0; this.last = d; if (this.stuck > (this.patience ?? .5)) { this.path = []; this.stuck = 0; } }
     const L = Math.hypot(x, z); return L < 1e-4 ? { x: 0, z: 0, v: 0 } : { x: x / L * this.speed * k, z: z / L * this.speed * k, v: this.speed * k, dir: Math.atan2(x, z) };
   }
 }

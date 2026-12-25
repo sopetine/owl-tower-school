@@ -19,14 +19,14 @@ export class Engine {
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.ortho = new T.Camera();
     this.down = pass('uniform float th; void main(){ vec3 c = (g(0.,0.) * 4. + g(-1.,-1.) + g(1.,1.) + g(1.,-1.) + g(-1.,1.)) / 8.; if (th > 0.) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(th, th * 2., m); c = min(c, 6.); } gl_FragColor = vec4(c, 1.); }', { th: 0 });
     this.up = pass('uniform float k; void main(){ vec3 c = g(-2.,0.) + g(2.,0.) + g(0.,2.) + g(0.,-2.) + (g(-1.,1.) + g(1.,1.) + g(1.,-1.) + g(-1.,-1.)) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }', { k: 1 }); this.up.blending = T.AdditiveBlending; this.up.transparent = true;
-    this.fin = pass(`uniform sampler2D b; uniform float k, ex, vg, iris, asp; uniform vec2 ic; uniform vec3 shade;
+    this.fin = pass(`uniform sampler2D b; uniform float k, ex, vg, iris, asp, sat; uniform vec2 ic; uniform vec3 shade;
       void main(){ vec3 c = (texture2D(a, v).rgb + texture2D(b, v).rgb * k) * ex; c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
-        float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, 1.14); c += shade * (1. - l) * (1. - l); vec2 q = v - .5; c *= 1. - vg * smoothstep(.12, .62, dot(q, q));
+        float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, sat); c += shade * (1. - l) * (1. - l); vec2 q = v - .5; c *= 1. - vg * smoothstep(.12, .62, dot(q, q));
         if (iris < 1.) { vec2 d = (v - ic) * vec2(asp, 1.); float r = length(d) * (1. + .1 * cos(atan(d.y, d.x) * 5. - 1.57)), e = iris * iris * 1.9; c = mix(vec3(.02, .01, .06), c, smoothstep(e, e - .012, r)); c += vec3(1., .62, .2) * exp(-abs(r - e) * 45.) * min(1., iris * 6.); }
         c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.); }`,
-      { b: null, k: .8, ex: 1, vg: .5, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
+      { b: null, k: .8, ex: 1, vg: .5, sat: 1.14, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
     this.resize(); addEventListener('resize', () => this.resize());
-    for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => { x.preventDefault(); if (f === 'down') canvas.setPointerCapture?.(x.pointerId); this.mode?.[f]?.(x.clientX, x.clientY, x); });
+    for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => { x.preventDefault(); if (f === 'down') canvas.setPointerCapture?.(x.pointerId); if (f === 'down' && this.mode?.gala?.touch(x.clientX, x.clientY)) return; this.mode?.[f]?.(x.clientX, x.clientY, x); });
     this.last = performance.now(); gl.setAnimationLoop(t => this.frame(t));
   }
   resize() {
@@ -42,10 +42,10 @@ export class Engine {
   frame(now) {
     const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms, c = this.chain; this.info = { ...g.info.render }; g.info.reset();
     m.tick(dt); this.iris = clamp(this.iris + Math.sign(this.to - this.iris) * dt * 2.6); if (this.iris === 0 && this.shut) { const f = this.shut; this.shut = null; f(); }
-    g.setRenderTarget(this.rt); g.render(m.scene, m.cam); const L = m.look;
+    g.setRenderTarget(this.rt); g.render(m.scene, m.cam); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } const L = m.look;
     this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < 5; i++) this.draw(this.down, c[i - 1], c[i]);
     g.autoClear = false; for (let i = 4; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
-    u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); this.adapt(raw);
+    u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); this.adapt(raw);
   }
   // Если кадры заметно запаздывают, снижаем чёткость на ступень и запоминаем это.
   adapt(dt) { if (dt > .2 || document.hidden) { this.warm = 0; return; } if ((this.warm += dt) < 2.5) return; this.slow = Math.max(0, this.slow + (dt > .0235 ? dt : -dt * .6)); if (this.slow > 2 && this.q < LEVELS.length - 1) { this.slow = this.warm = 0; localStorage.setItem('owl-tower-q', ++this.q); this.resize(); } }

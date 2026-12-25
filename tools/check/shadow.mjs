@@ -1,4 +1,4 @@
 // Не перекрыты ли методы одноимёнными полями; смена размера и поворот экрана во время игры
-import { play } from './play.mjs'; await Promise.all(['potion', 'duel', 'maze', 'flight', 'steps', 'draughts'].map(async g => { const p = await play(g, '', 1, [360, 760], 0);
+import { play } from './play.mjs'; await Promise.all(['potion', 'duel', 'maze', 'flight', 'steps', 'draughts', 'runner'].map(async g => { const p = await play(g, '', 1, [360, 760], 0);
   const r = await p.js(`const out = []; for (const o of [m, m.hero, m.owl, game.eng, m.walker, m.blot].filter(Boolean)) for (let q = Object.getPrototypeOf(o); q && q !== Object.prototype; q = Object.getPrototypeOf(q)) for (const k of Object.getOwnPropertyNames(q)) if (k !== 'constructor' && Object.hasOwn(o, k) && typeof o[k] !== 'function') out.push(o.constructor.name + '.' + k); return out.join(' ') || 'нет'`);
   for (const [w, h] of [[760, 360], [800, 1280], [360, 760]]) { await p.size(w, h, 1); await p.sleep(500); } console.log(g, 'перекрыто:', r, '| размер после поворотов', await p.js('return [m.w, m.h, m.t > 1].join()')); p.close(); })); process.exit(0);

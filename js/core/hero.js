@@ -1,11 +1,11 @@
-// Герои: Лада и Тим. Фигура, лицо, волосы и одежда лежат в assets/models/{id}.glb, движения общие в moves.glb.
+// Герои: Майя (lada) и Даня (tim). Фигура, лицо, волосы и одежда лежат в assets/models/{id}.glb, движения общие в moves.glb.
 import { T, V3, rnd, damp, clamp } from './engine.js';
 import { loadGLB, clayMat, env } from './assets.js';
 import { clay } from './clay.js';
 import { glow } from './fx.js';
 import { clone } from '../../lib/utils/SkeletonUtils.js';
 
-export const LOOK = { lada: { name: 'Лада', scale: 1, robe: 262 }, tim: { name: 'Тим', scale: .86, robe: 222 } };
+export const LOOK = { lada: { name: 'Майя', scale: 1, robe: 262 }, tim: { name: 'Даня', scale: .86, robe: 222 } };
 const cap = (a, tilt) => new T.SphereGeometry(1, 30, 18, 0, 6.2832, 0, a).rotateX(tilt);
 // Шапки описаны для головы радиуса .5 с центром (0, .47, 0) и подгоняются под каждого героя.
 const HATS = {
@@ -22,6 +22,9 @@ const COVER = { witch: [.62, -.12, .5], beanie: [.05, .3, .49], owl: [.05, .3, .
 // Настроение = веса гримас: blink, smile, open, sad, brow
 const MOOD = { calm: { smile: .15 }, joy: { smile: 1, open: .4 }, wow: { open: .85, brow: 1 }, sad: { sad: 1 }, talk: { smile: .3 }, think: { brow: .45 } };
 const WAND = clay([['tube', ['#3a2114', '#7a4a28'], 0, .16, 0, [.0105, .42, .0105]], ['tube', ['#2a160d', '#5a3420'], 0, -.02, 0, [.016, .13, .016]], ['ring', '#e2b04a', 0, .05, 0, [.0155, .0155, .02], [1.57, 0, 0]], ['ball', '#e2b04a', 0, -.09, 0, .018]]), UP = V3(0, 1, 0);
+
+const BROOM = [['tube', ['#5a3a20', '#a8713e'], 0, 0, .1, [.035, 1.9, .035], [Math.PI / 2, 0, 0]], ['cone', ['#8a6a34', '#d8b060'], 0, 0, -1, [.19, .64, .19], [Math.PI / 2, 0, 0]], ['ring', '#c23a3a', 0, 0, -.72, [.09, .09, .5]]]; let broomG;
+export const broom = () => { const o = new T.Mesh(broomG ??= clay(BROOM), clayMat); o.castShadow = true; o.position.y = .42; return o; };
 
 const lib = {};
 export async function loadHero() {
@@ -55,13 +58,13 @@ export class Hero {
   constructor(id = 'lada', { wand = true } = {}) {
     const L = this.L = LOOK[id], A = this.lib = lib[id]; this.id = id; this.root = new T.Group(); this.body = clone(A.scene); this.root.add(this.body); this.root.scale.setScalar(L.scale); this.t = rnd(9); this.speed = 0; this.gust = 0; this.look = null; this.hx = this.hy = 0; // look = точка, на которую смотрит герой
     this.lamp = new T.Color(0); this.mat = { color: new T.Color('#fff') }; this.uHat = V3(9, 0, 1); const u = { uLamp: { value: this.lamp }, uTint: { value: this.mat.color }, uHat: { value: this.uHat }, uSkull: { value: A.skull } }, B = this.bone = {}, made = {}; this.morph = [];
-    this.body.traverse(m => { if (m.isBone) B[m.name] = m; if (!m.isMesh) return; m.material = made[m.material.name] ??= tune(m.material.clone(), KIND[m.material.name], u); m.castShadow = !/eye|lash/.test(m.name); m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetDictionary) this.morph.push(m); }); this.cape = made.cape; this.hands = this.morph.filter(m => /hand/.test(m.name)); this.masks = this.morph.filter(m => !/hand/.test(m.name));
+    this.body.traverse(m => { if (m.isBone) B[m.name] = m; if (!m.isMesh) return; m.material = made[m.material.name] ??= tune(m.material.clone(), KIND[m.material.name], u); m.castShadow = !/eye|lash|hair|hand/.test(m.name); m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetDictionary) this.morph.push(m); }); this.cape = made.cape; this.hands = this.morph.filter(m => /hand/.test(m.name)); this.masks = this.morph.filter(m => !/hand/.test(m.name));
     this.head = B.head; this.chest = B.chest; this.eyes = ['eye_l', 'eye_r'].map(n => this.body.getObjectByName(n)); this.face0 = { blink: 0, smile: 0, open: 0, sad: 0, brow: 0 }; this.mood = 'calm'; this.moodT = 0; this.gx = this.gy = this.lx = this.ly = this.lookT = 0; this.sway = { a: sp(), b: sp(), z: sp(), h: sp(), l: sp(), r: sp() }; this.yaw0 = 0;
     this.mix = new T.AnimationMixer(this.body); this.clip = A.clips; this.base = {}; for (const n of ['Idle', 'Walking_A', 'Running_A', 'Sit_Chair_Idle', 'Spellcasting']) { const a = this.base[n] = this.mix.clipAction(this.clip[n]); a.play(); a.setEffectiveWeight(n === 'Idle' ? 1 : 0); } this.pose = null; this.shotK = 0;
     const g = B.handR.userData, w = this.wand = new T.Mesh(WAND, clayMat); w.castShadow = true; w.position.set(...g.at); w.quaternion.setFromUnitVectors(UP, V3(...g.thumb).multiplyScalar(.6).add(V3(...g.finger).multiplyScalar(.8)).normalize()); w.visible = wand; B.handR.add(w); this.tip = glow('#ffdc8a', .3, 1.8); this.tip.position.y = .38; w.add(this.tip); this.dye(); this.wear('none');
   }
   wear(hat) {
-    if (this.hatId === hat) return; this.hatId = hat; this.hat?.removeFromParent(); this.hat?.geometry.dispose(); this.hat = null; const l = HATS[hat], c = COVER[hat], k = (this.lib.r + .05) / .555, s = this.lib.skull; this.uHat.set(c ? c[0] * k * .5 : 9, c?.[1] ?? 0, c ? c[2] * k : 1); if (!l?.length) return;
+    if (this.hatId === hat) return; this.hatId = hat; this.hat?.removeFromParent(); this.hat?.geometry.dispose(); this.hat = null; const l = HATS[hat], c = COVER[hat], k = (this.lib.r + .05) / .555; this.uHat.set(c ? c[0] * k * .5 : 9, c?.[1] ?? 0, c ? c[2] * k : 1); if (!l?.length) return;
     this.hat = new T.Mesh(clay(l), clayMat); this.hat.castShadow = true; this.hat.scale.setScalar(k); const [x, y, z] = this.head.userData.skull; this.hat.position.set(x, y - .47 * k - .015, z); this.head.add(this.hat);
   }
   dye(hue) { const h = (hue ?? this.L.robe) / 360; // без оттенка: своя мантия героя
