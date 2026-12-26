@@ -3,7 +3,7 @@
 import hashlib, json, pathlib, re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SKIP = re.compile(r'^(tools/|\.|sw\.js$|README|.*/LICENSE|assets/icon-(512|mask|apple))')
+SKIP = re.compile(r'^(tools/|\.|sw\.js$|README|AGENTS|CLAUDE|.*/LICENSE|assets/icon-(512|mask|apple))')
 files = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob('*') if p.is_file())
 files = {f: hashlib.sha1((ROOT / f).read_bytes()).hexdigest()[:8] for f in files if not SKIP.match(f) and '/.' not in f}
 version = hashlib.sha1(json.dumps(files).encode()).hexdigest()[:8]; sw = ROOT / 'sw.js'; s = sw.read_text()
