@@ -18,14 +18,14 @@ export const TRAIL = [
   [252, 5, 1, 249, 19, PLATE, 2.4], [249, 19, PLATE, 264, 32, PLATE, 4]]; // подъём на плато
 export const SEA_Y = -.35;
 export const ANTALYA = {
-  id: 'antalya', name: 'Анталия', box: [229, -276, 326, 126],
+  id: 'antalya', name: 'Анталия', box: [229, -300, 326, 150],
   h(x, z) {
     const c = coast(z), d = c - x, W = wave(x, z); let h;
     if (d < 0) { h = -.5 - 1.4 * soft(0, 6, -d) - 6 * soft(7, 24, -d) + W * .7 * soft(8, 18, -d); const q = Math.hypot(x - ISLE[0], z - ISLE[1]); h = Math.max(h, -7 + 12.5 * (1 - soft(2.5, 13, q)) + W * .3); }
     else { h = -.5 + 1.5 * soft(0, 11, d); const m = back(z); h += (m - 1) * soft(264, 246, x + W * 3) + W * .8 * soft(258, 246, x); }
     // Плато Дюдена и старый город стоят на скалах
     const pl = soft(9, 14, z) * soft(56, 51, z), tw = soft(-7, -11, z) * soft(-63, -59, z); if (d > 0) { if (pl) h += (PLATE + W * .2 - h) * pl * soft(0, 2.2, d) * soft(232, 238, x); if (tw) h += (TOWN - h) * tw * soft(264.5, 262, x); }
-    { const r = Math.hypot(x - PEAK_A[0], (z - PEAK_A[1]) * .9); if (d > 0) h = Math.max(h, 1 + 25 * (1 - soft(6, 31, r)) * soft(0, 9, d) + W * soft(8, 14, r)); }
+    { const r = Math.hypot(x - PEAK_A[0], (z - PEAK_A[1]) * .9); if (d > 0) h = Math.max(h, 1 + 25 * (1 - soft(6, 31, r)) * soft(9, 17, d) + W * soft(8, 14, r) * soft(9, 17, d)); }
     let a = 0, b = 0, w = 0; for (const [x0, z0, h0, x1, z1, h1, r] of TRAIL) { const [e, t] = seg(x, z, x0, z0, x1, z1), k = 1 - soft(r, r + 2.6, e); if (k > 0) { const q = k * k / (e + .6); a += (h0 + (h1 - h0) * t) * q; b += q; w = Math.max(w, k); } } if (b) h += (a / b - h) * w;
     if (d > 0) h *= soft(4, 9, Math.abs(z - 62.4)) * .999 + .001; return h; // ущелье поезда
   },
@@ -35,7 +35,7 @@ export const ANTALYA = {
     else { c.copy(C.pebble); set('sand', sand + soft(-228, -250, z) * .6); set('wet', soft(3, .5, d)); set('grass', soft(262, 256, x) + soft(2, 5, h) * .9); set('pine', soft(4, 9, h + W * 2) * .85); set('rock', soft(13, 21, h + W * 2)); if (z > 9 && z < 56) set('grass', soft(8, 11, h)); if (z < -8 && z > -62) set('stone', soft(6, 8, h)); }
     c.multiplyScalar(.93 + W * .07);
   },
-  air: { fog: '#a8d8f0', far: 150, up: '#d8f0ff', low: '#c8b890', k: 1.35, mk: 1.9, moon: '#fff0cc', sky: ['#2a7ad8', '#6ab8f0', '#d8f0fa', 0] },
+  air: { fog: '#a8d8f0', far: 150, up: '#d8f0ff', low: '#c8b890', k: 1.08, mk: 1.75, moon: '#fff0cc', sky: ['#2a7ad8', '#6ab8f0', '#d8f0fa', 0] },
   motes(S, at, n) { if (n(4)) S.add(...at(.4, 4), { color: '#fff8d8', kind: GLOW, size: rnd(.1, .2), life: 3, vx: rnd(.2, .8), vy: rnd(-.1, .3) }); if (n(1)) S.add(...at(2, 6), { color: pick(['#ff7ab8', '#ffb0d8', '#ffffff']), solid: 1, kind: LEAF, size: .2, life: 4, vy: -.6, vx: rnd(.4, 1.2), spin: 2 }); },
   decks: [[277, -47, 296, -47, 3, 0], [277, -21, 292, -21, 3, 0], [289.5, 8, 289.5, 54, 3.4, .001], [287, -120, 303, -120, 3, 0], [287, 92, 300, 92, 3, 0]],
   roads: [], squares: [],
@@ -54,7 +54,8 @@ const seaMat = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uni
     vec3 c = mix(vec3(.16, .78, .74), vec3(.01, .2, .5), k); c += (b.b - .45) * .14; c = mix(c, vec3(.6, .85, 1.), fr * .55); vec3 L = normalize(vec3(-.4, .6, -.6)); c += vec3(1.3, 1.2, .9) * pow(max(dot(reflect(-L, N), V), 0.), 90.);
     float ed = d + (b.g - .5) * .5, s = sin(d * 5. - t * 1.5 + a.b * 5.), f = smoothstep(.38, .08, ed) + smoothstep(.72, .95, s) * smoothstep(1.7, .3, d) * .7 + smoothstep(.71, .78, b.a * .5 + a.b * .5) * .3; c = mix(c, vec3(1.), clamp(f, 0., .95));
     c = mix(c, fogC, smoothstep(55., 150., distance(cameraPosition, w))); gl_FragColor = vec4(c, clamp(.5 + k * .42 + f * .5 + fr * .2, 0., .97)); }` });
+export function shoreMap() { const a = new Float32Array(SZ); for (let i = 0; i < SZ; i++) a[i] = coast(EZ + i + .5) - 285; const t = new T.DataTexture(T.DataUtils ? Uint16Array.from(a, v => T.DataUtils.toHalfFloat(v)) : a, SZ, 1, T.RedFormat, T.HalfFloatType); t.wrapS = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 export function plantAntalya(Y) {
   const g = new T.PlaneGeometry(220, 220, 72, 72).rotateX(-PI / 2), o = Y.gulf = new T.Mesh(g, seaMat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; o.renderOrder = 2; Y.scene.add(o);
 }
-export function gulfStep(Y) { const f = Y.focus, o = Y.gulf; o.visible = !Y.title && Math.abs(near(300, f.x) - f.x) < 125; if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }
+export function gulfStep(Y) { const f = Y.focus, o = Y.gulf; Y.land.u.tK.value ??= shoreMap(); o.visible = !Y.title && Math.abs(near(300, f.x) - f.x) < 125; if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }

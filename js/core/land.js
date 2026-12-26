@@ -29,6 +29,18 @@ const FLOOR = `uniform vec4 ar; uniform float ad; uniform vec4 spA[6]; uniform v
   if (ar.w > 0.) { vec2 f = abs(fract(w / 3.) - .5); vec3 hu = .5 + .5 * cos((w.x + w.y) * .16 + t * .9 + vec3(0., 2.1, 4.2)); float li = max(smoothstep(.485 - a * .33, .492, max(f.x, f.y)), smoothstep(.1, .05, length(.5 - f))); if (D < 13.) li = max(ln(fract(D * .5 - t * .3) - .5, .05, a), ln(D - 12.6, .1, a)); c *= 1. - .86 * ar.w; gl += hu * (li * .9 + .035) * ar.w; }
   se = gl; for (int i = 0; i < 6; i++) { vec4 s = spA[i]; float d = length(w - s.xy); se += (c * .8 + .06) * spC[i] * s.w * (smoothstep(s.z, s.z - .35, d) + .35 * smoothstep(s.z * 1.7, s.z * .8, d)); }
   return c; }`;
+// Берег Анталии: tK = линия берега по z. От воды: галька или песок, набережная, велодорожка с разметкой, беговая дорожка, трава
+const SHORE = `uniform sampler2D tK; float vor(vec2 p, out float id){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; id = 0.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 g = vec2(float(x), float(y)); float h = hs(i + g), d = length(g + vec2(h, fract(h * 57.3)) * .8 + .1 - f); if (d < a) { b = a; a = d; id = h; } else if (d < b) b = d; } return b - a; }
+ vec3 shore(vec2 w, float y, float px, vec4 n1, vec4 n2, vec3 base, float steep, out float hard){ float d = texture2D(tK, vec2(fract((w.y + 275.) / 400.), .5)).r + 285. - w.x, a = px * .6, id; hard = 0.; float sandy = max(smoothstep(58., 72., w.y), smoothstep(-228., -246., w.y)), low = smoothstep(2.6, 1.8, y) * (1. - steep); vec3 c = base;
+  float rp = sin(w.y * 5. + w.x * 2. + n1.r * 14.) * .5 + .5; vec3 sand = mix(vec3(.72, .5, .26), vec3(.95, .76, .47), n2.g * .55 + rp * .3 * smoothstep(.2, .04, px) + .15);
+  float v = vor(w * 3.6, id); vec3 st = mix(vec3(.3, .29, .28), vec3(.78, .74, .68), id); st = mix(st, vec3(.62, .42, .34), step(.86, id)); st *= .45 + .65 * smoothstep(0., .22, v); st = mix(st, vec3(.52, .48, .43), smoothstep(.08, .3, px)); vec3 be = mix(st, sand, max(sandy, smoothstep(8., 12.5, d + n2.r * 3.) * .85)); be *= mix(.7, 1., smoothstep(.2, 2.6, d + (n1.g - .5) * 1.5));
+  if (d < 0.) { float ca = pow(1. - abs(sin(w.x * 1.1 + sin(w.y * .9 + t * .7) * 1.4)), 5.) + pow(1. - abs(sin(w.y * 1.2 + sin(w.x * .8 - t * .6) * 1.4)), 5.); be = mix(sand * .85, vec3(.2, .34, .3), smoothstep(.55, .75, n1.r) * smoothstep(-6., -14., d)) + ca * vec3(.16, .2, .15); low = 1. - steep; }
+  c = mix(c, be, low * smoothstep(18., 16.6, d));
+  float pr = low * smoothstep(16.6 - a, 16.8, d) * smoothstep(23.6 + a, 23.6, d), bk = low * smoothstep(23.6, 23.7, d) * smoothstep(26.8, 26.7, d), rn = low * smoothstep(26.8, 26.9, d) * smoothstep(28.6, 28.5, d);
+  if (pr > 0.) { vec2 q = w / 1.2; q.x += step(1., mod(floor(q.y), 2.)) * .5; vec2 f = abs(fract(q) - .5); vec3 p = mix(vec3(.6, .5, .38), vec3(.84, .74, .58), hs(floor(q)) * .6 + n2.b * .4); p *= 1. - .35 * smoothstep(.45, .49, max(f.x, f.y)) * smoothstep(.16, .04, px); float wv = abs(d - 20.2 - sin(w.y * .42) * 1.5); p = mix(p, vec3(.12, .4, .56), smoothstep(.34 + a, .34, wv)); p = mix(p, vec3(.9, .86, .76), smoothstep(.1 + a, .1, abs(wv - .5))); c = mix(c, p, pr); }
+  if (bk > 0.) { vec3 p = vec3(.1, .3, .52) * (.86 + n2.g * .28); p = mix(p, vec3(.95), max(smoothstep(.07 + a, .07, abs(d - 25.2)) * step(.45, fract(w.y * .3)), smoothstep(.06 + a, .06, min(abs(d - 23.8), abs(d - 26.6))))); c = mix(c, p, bk); }
+  if (rn > 0.) { vec3 p = vec3(.62, .16, .1) * (.86 + n2.r * .28); p = mix(p, vec3(.95), smoothstep(.05 + a, .05, abs(d - 27.7))); c = mix(c, p, rn); }
+  hard = max(pr, max(bk, rn)); return c; }`;
 let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
 // Лист земли для холмов: рядом с героем клетка в метр, дальше крупнее. Углы всегда попадают в целые метры, поэтому холмы не дрожат
@@ -52,7 +64,7 @@ export class Land {
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * nz * 4); for (let o = 0, q = 0; o < n * nz; o++) { m[q++] = clamp(.5 - Math.min(sd[o], sr[o]) / 3) * 255; m[q++] = clamp(.5 - si[o] / 3) * 255; m[q++] = ao[o] * 255; m[q++] = clamp(.5 - sr[o] / 3) * 255; }
     this.ln = lights; this.lz = Math.round(lights * long / size); this.acc = new Float32Array(this.ln * this.lz * 3); this.ld = new Uint8Array(this.ln * this.lz * 4); this.lt = data(this.ld, this.ln, false, this.lz); const mask = data(m, n, false, nz); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, tK: { value: null }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
@@ -63,7 +75,7 @@ export class Land {
 #ifdef HILL
  vec4 hq = HH(vW.xz); vHC = hq.rgb; vHN = vec3(HH(vW.xz - vec2(1., 0.)).a - HH(vW.xz + vec2(1., 0.)).a, 2., HH(vW.xz - vec2(0., 1.)).a - HH(vW.xz + vec2(0., 1.)).a); transformed.y += hq.a; vW.y += hq.a;
 #endif`);
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + '\n#endif\n' + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + SHORE + '\n#endif\n' + s.fragmentShader
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
           vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); vec4 n3 = vec4(.5), n4 = n3; if (gr > 0.) { n3 = texture2D(tN, q * vec2(1.7, 1.1)); n4 = texture2D(tN, q * vec2(4.9, 2.7) + n3.rg * .1); snow *= .34 + n4.a * .62 + n3.b * .62; snow = mix(snow, snow * vec3(1.35, 1.12, .66), smoothstep(.5, .78, n2.r) * .6); }
@@ -81,6 +93,9 @@ export class Land {
           #ifdef HILL
             vec2 cw = vec2(mod(q.x + 75., 400.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
             if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
+          #endif
+          #ifdef HILL
+            { float ga = smoothstep(230., 233., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); vec3 cl = mix(vec3(.36, .27, .2), vec3(.78, .66, .5), n2.g * .5 + n1.b * .3 + .2 * sin(vW.y * 2.4 + n1.r * 6.)); gg = mix(gg, cl, sp0); al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
           #endif
            al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
