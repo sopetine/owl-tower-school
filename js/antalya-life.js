@@ -5,7 +5,7 @@ import { clay, LOW } from './core/clay.js';
 import { shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, HEART, NOTE, RING } from './core/fx.js';
 import { gap, gapZ, near, lift, deep, deck, WET } from './core/round.js';
-import { sfx } from './core/sound.js';
+import { sfx, play } from './core/sound.js';
 import { P } from './core/save.js';
 import { confetti } from './circus-life.js';
 import { ANTALYA, coast, CABIN, PEAK_A, SEA_Y, SERP, WRECK } from './antalya.js';
@@ -103,6 +103,20 @@ export const JOYS = [
   { id: 'a_lampy', name: 'Мозаичные лампы', tip: 'Зажги все семь ламп!', at: [[248, -34, 0]], p: [], sub: round(7, (i, a) => [[[['tube', IRON, 0, .8, 0, [.05, 1.6, .05]], ['ball', [RAIN[i], '#ffffff'], 0, 1.7, 0, .36], ['ring', GOLD, 0, 1.7, 0, [.37, .37, .3], [Q, 0, 0]], ['cone', GOLD, 0, 2.15, 0, [.16, .3, .16]]], [Math.sin(a) * 3, 0, Math.cos(a) * 3]]]), live(q, W, dt, t, d) { q.o.visible = false; W.steps(q, dt, t, d, { any: 1, c: '#ffe07a', done: () => win(q, W, 'Весь двор сияет, как радуга!') }); q.s.forEach((o, i) => { if (q.lit?.[i] && Math.random() < dt * 6) W.Y.sparks.add(o.position.x + rnd(-.3, .3), 1.7, o.position.z + rnd(-.3, .3), { color: RAIN[i], kind: GLOW, size: .7, life: .8 }); }); } }
 ];
 
+// ——— Семь поющих ракушек: по одной в каждом уголке. Собрал все = приплывает кит Байдар и катает по заливу
+const SHELLS7 = [['a_voley', 'Бич-парка'], ['a_serp', 'серпантина'], ['a_kanat', 'горы'], ['a_lampy', 'старой гавани'], ['a_splav', 'водопада'], ['a_zamok', 'песчаного берега'], ['a_sunduk', 'морского дна']];
+const have = () => SHELLS7.filter(([id]) => (P.wonders ?? []).includes(id)).length;
+JOYS.push({ id: 'a_kit', sea: 1, name: 'Кит Байдар', tip: 'Собери семь поющих ракушек, и кит приплывёт!', at: [[312, -150, 0], [312, 30, 0]], r: 2.6, cool: 6, far: 60, p: [['ring', ['#3ab0ff', '#ffffff'], 0, .8, 0, [2.2, 2.2, .7], [Q, 0, 0]]], sub: SHELLS7.map((_, i) => [[['half', [RAIN[i], '#ffffff'], 0, 1, 0, [.34, .44, .2]], ['ball', '#ffffff', 0, 1, .1, .09]], [Math.sin(i / 7 * PI * 2) * 2.2, 0, Math.cos(i / 7 * PI * 2) * 2.2]]),
+  go(q, W, Y) { const n = have(), L = SHELLS7.find(([id]) => !(P.wonders ?? []).includes(id)); if (n < 7) { sfx.note(n); Y.onJoy?.(`Ракушек ${n} из 7. Ищи дальше у ${L[1]}!`); return; } if (trip(W, 'kit', 30, loop(q.x, q.z, 5, 62, () => 1.5, Q), { foam: 5, c: SPLASH, fx: k => { const i = Math.floor(k * 6); if (i !== q.sp) { q.sp = i; splash(Y, Y.pos.x, Y.pos.z, 90, 3); sfx.dong(i % 3); } }, end: () => { q.sp = -1; confetti(Y, Y.pos.x, 2, Y.pos.z, 120, 6); win(Y.pos, W, 'Байдар поёт для тебя! Залив твой друг!'); } })) { sfx.horn(); Y.onJoy?.('Семь ракушек запели, и кит приплыл!'); } },
+  live(q, W, dt, t) { q.s.forEach((o, i) => { const on = (P.wonders ?? []).includes(SHELLS7[i][0]); o.scale.setScalar(on ? 1.3 + Math.sin(t * 3 + i) * .1 : .6); o.position.y = on ? Math.sin(t * 2 + i) * .2 + .2 : 0; }); } });
+GEAR.kit = [['ball', ['#e8f4f8', '#2a6a9a'], 0, -1.3, 0, [2, 1.5, 4]], ['ball', ['#e8f4f8', '#3a7aaa'], 0, -1.2, -4, [.8, .6, 1.8]], ...LR.flatMap(s => [['ball', '#2a6a9a', s * 1.1, -.9, -5.8, [1.1, .14, .6], [0, s * .5, 0]], ['ball', '#3a7aaa', s * 2.2, -1.6, .8, [1.2, .14, .6], [0, s * .5, s * -.3]], ['ball', '#ffffff', s * 1.66, -1.1, 2.4, .24], ['ball', '#14202c', s * 1.8, -1.08, 2.5, .15]])];
+// Приветствия жителей
+const near8 = (r, W, Y, c, kind, n = 26) => Y.sparks.burst(V3(r.x, 1.2, r.z), n, { color: c, kind, speed: 3.4, size: .36, life: 1.4, spin: 3 });
+export const HELLO = {
+  more: (r, W, Y) => { sfx.whoosh(); splash(Y, r.x, r.z, 30); }, pesok: (r, W, Y) => { sfx.plop(1); near8(r, W, Y, SAND, SMOKE); W.prize(r, W.G.length - 1, 2); }, zvon: (r, W, Y) => { sfx.chime(4); near8(r, W, Y, ['#ffe04a', '#ffffff'], NOTE, 12); }, foto: (r, W, Y) => { sfx.tap(); Y.flare?.({ x: r.x, y: 1.4, z: r.z, r: 7, c: '#ffffff', k: 3, hold: .05, fade: .4 }); Y.hero.face('joy', 2); },
+  uzor: (r, W, Y) => { sfx.spell(0); for (let i = 0; i < 3; i++) Y.after(i * .25, () => Y.sparks.ring(V3(r.x, .4 + i * .4, r.z), 24, { color: RAIN[i * 2], speed: 3, size: .4, life: 1 })); }, mur: (r, W, Y) => { sfx.note(5); near8(r, W, Y, ['#ff8ab0', '#ffffff'], HEART, 10); }, skok: (r, W, Y) => { sfx.hop(); if (!Y.ride && !Y.air && !W.trip) Y.leap(2.4); }
+};
+
 // ——— Погружение: в маске море не держит героя наверху, и он идёт по настоящему дну
 const TOP = ANTALYA.air, UNDER = { ...TOP, fog: '#0e6a94', far: 46, up: '#8ae8ff', low: '#0e5a7a', k: 1, mk: .7, moon: '#a8f0ff', sky: ['#0a4a78', '#1a86b0', '#3ab8d8', 0] };
 function dive(W) { const Y = W.Y; if (Y.ride) { Y.onJoy?.('Сначала слезь с транспорта!'); return; } if (deep(Y.pos.x, Y.pos.z) > -3) return; const d = lift(Y.pos.x, Y.pos.z) - deep(Y.pos.x, Y.pos.z); splash(Y, Y.pos.x, Y.pos.z, 60); WET.y = -99; ANTALYA.now = UNDER; Y.air = d; Y.vy = -.5; W.gulf.sink = 1; sfx.spell(0); Y.onJoy?.('Тише… Здесь другой мир! Прыжок поднимет наверх.'); }
@@ -118,7 +132,7 @@ export function antalyaMake(W) {
   G.fish = new T.InstancedMesh(clay([['ball', '#ffffff', 0, 0, 0, [.12, .22, .36]], ['pyr', '#ffffff', 0, 0, -.42, [.05, .3, .3], [Q, 0, 0]], ...LR.map(e => ['ball', '#1a1a24', e * .1, .05, .2, .045])], LOW), shinyMat, 90); G.fish.frustumCulled = false; G.fish.visible = false; for (let i = 0; i < 90; i++) G.fish.setColorAt(i, new T.Color(RAIN[Math.floor(i / 9) % 7])); s.add(G.fish);
 }
 export function antalyaStep(W, dt, t, here) {
-  const G = W.gulf, Y = W.Y, p = Y.pos; if (G.gear && !W.trip) gearOff(W); if (WET.y < -2 && (!here || Y.title || Y.ride || p.x < 262 || !W.trip && deep(p.x, p.z) > -1.3)) rise(W, !here || Y.title);
+  const G = W.gulf, Y = W.Y, p = Y.pos; if (here !== G.here) { if (here) play('sea'); else if (G.here && !Y.title) play('yard'); G.here = here; } if (G.gear && !W.trip) gearOff(W); if (WET.y < -2 && (!here || Y.title || Y.ride || p.x < 262 || !W.trip && deep(p.x, p.z) > -1.3)) rise(W, !here || Y.title);
   const w = G.wave; G.crest.visible = !!(w && W.trip); if (!W.trip) G.wave = null; if (G.crest.visible) { G.crest.position.set(near(w.x, p.x), SEA_Y - .3 - lift(w.x, w.z), w.z); G.crest.scale.set(w.h * 1.1, w.h, 1); }
   G.fish.visible = here && WET.y < -2; if (!G.fish.visible) return; const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = V3(1, 1, 1), v = V3();
   for (let i = 0; i < 90; i++) { const f = Math.floor(i / 9), j = i % 9, a = t * (.22 + f % 3 * .06) * (f % 2 ? 1 : -1) + f * 1.7 + j * .11, r = 4 + f % 5 * 2.2 + j % 3 * .5, x = Math.round(p.x / 26) * 26 + Math.sin(a) * r, z = Math.round(p.z / 26) * 26 + Math.cos(a) * r, y = Math.max(deep(x, z) + .6, -6.6 + f % 4 * 1.2 + Math.sin(t + i) * .2 + j % 2 * .4); m.compose(v.set(x, Math.min(y, SEA_Y - .6), z), q.setFromEuler(e.set(0, a + (f % 2 ? Q : -Q), Math.sin(t * 8 + i) * .1)), one); G.fish.setMatrixAt(i, m); } G.fish.instanceMatrix.needsUpdate = true;

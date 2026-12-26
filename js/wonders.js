@@ -11,7 +11,7 @@ import { P, save } from './core/save.js';
 import { CITY_ACT, CITY_AURA, CITY_BITS, CITY_FLOCK, SIGHTS, cityMake, cityStep } from './tbilisi-life.js';
 import { landAt } from './far.js';
 import { GULL } from './data/antalya.js';
-import { JOYS, BAY_BITS, antalyaMake, antalyaStep } from './antalya-life.js';
+import { JOYS, BAY_BITS, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';
 import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
@@ -111,7 +111,7 @@ const wing = (c, x, y, z) => LR.map(s => ['ball', c, s * x, y, z, [x, .03, x * .
   [['cone', ['#ffffff', '#c8d8ff'], 0, 0, 0, [.24, .6, .05], [Q, 0, 0]], ['slab', '#8ad0ff', 0, -.05, 0, [.03, .12, .5]]],
 ], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0'], ['#ffffff', '#d8e0ff'], ['#ffffff', '#ffd86a', '#ff9ab8', '#8ad8ff'], ['#ffffff']];
 
-Object.assign(AURA, CITY_AURA, STAGE_AURA); Object.assign(ACT, CITY_ACT, BOW);
+Object.assign(AURA, CITY_AURA, STAGE_AURA); Object.assign(ACT, CITY_ACT, BOW, HELLO);
 export class Wonders {
   constructor(Y) {
     this.Y = Y; this.list = []; this.shakes = []; this.aura = this.trip = null; const s = Y.scene, mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = m === shinyMat; o.visible = false; s.add(o); return o; };
@@ -196,7 +196,7 @@ export class Wonders {
   }
   // Стая мира кружит неподалёку; рожок собирает её вокруг героя
   swarm(dt, t, sp) {
-    const Y = this.Y, p = Y.pos, z = zoneNow(), m = new T.Matrix4(), q4 = new T.Quaternion(), e = new T.Euler(), s = V3(1, 1, 1), at = V3(); if (z !== this.fz) { this.flocks.forEach((o, i) => { o.visible = i === z; }); this.fz = z; for (const f of this.fish) { f.x = p.x + rnd(-9, 9); f.z = p.z - 14 + rnd(-4, 4); f.y = 7; } } if (z < 0) return; const O = this.flocks[z]; O.visible = true;
+    const Y = this.Y, p = Y.pos, z = zoneNow(), m = new T.Matrix4(), q4 = new T.Quaternion(), e = new T.Euler(), s = V3(1, 1, 1), at = V3(); if (z !== this.fz) { this.flocks.forEach((o, i) => { o.visible = i === z; }); this.fz = z; for (const f of this.fish) { f.x = p.x + rnd(-9, 9); f.z = p.z - 14 + rnd(-4, 4); f.y = 7; } } if (z < 0) return; const O = this.flocks[z]; O.visible = WET.y > -2;
     this.fish.forEach((f, i) => { const G = this.gather, g = Math.floor(i / 9), r = G ? 1.5 + i % 3 * .5 : f.r * .55, cx = G ? p.x : p.x + Math.sin(t * .13 + g * 2.1) * 8, cz = G ? p.z : p.z - 2 + Math.cos(t * .11 + g * 2.1) * 6.5; f.a += dt * f.v * (G ? 2.6 : .8); const near0 = !G && sp > 3 && Math.hypot(f.x - p.x, f.z - p.z) < 3.4; f.d = damp(f.d, near0 ? 3.5 : 0, near0 ? 6 : .8, dt); const tx = cx + Math.sin(f.a) * (r + f.d), tz = cz + Math.cos(f.a) * (r + f.d), ty = (G ? .5 + i % 5 * .4 : f.h + (z === 8 ? 3.5 : 0)) + f.d * .8 + Math.sin(t * 2 + i) * .2, ox = f.x, oz = f.z, k = G ? 5 : 2; if (Math.abs(f.x - p.x) > 40 || Math.abs(f.z - p.z) > 40) { f.x = tx; f.z = tz; } f.x = damp(f.x, tx, k, dt); f.z = damp(f.z, tz, k, dt); f.y = damp(f.y, ty, 2, dt); f.y = Math.max(f.y, .4); f.w = Math.atan2(f.x - ox, f.z - oz); const flap = z === 3 ? 1 : z === 2 ? 1 + Math.sin(t * 14 + i) * .12 : .62 + Math.sin(t * (z === 4 ? 16 : 11) + i * 2) * .38; m.compose(at.set(f.x, f.y + lift(f.x, f.z), f.z), q4.setFromEuler(e.set(0, f.w + (z === 2 ? Math.sin(t * 9 + i) * .2 : 0), 0)), s.set(z === 5 ? 1 : flap, 1, 1)); O.setMatrixAt(i, m); });
     O.instanceMatrix.needsUpdate = true;
   }
