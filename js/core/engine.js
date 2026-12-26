@@ -54,7 +54,7 @@ export class Engine {
   frame(now) {
     const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms, c = this.chain; this.info = { ...g.info.render }; g.info.reset();
     m.tick(dt); this.iris = clamp(this.iris + Math.sign(this.to - this.iris) * dt * 2.6); if (this.iris === 0 && this.shut) { const f = this.shut; this.shut = null; f(); }
-    g.setRenderTarget(this.rt); g.render(m.scene, m.cam); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } this.drop(); const L = m.look;
+    m.hillUp?.(); g.setRenderTarget(this.rt); g.render(m.scene, m.cam); m.hillDown?.(); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } this.drop(); const L = m.look;
     this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < 5; i++) this.draw(this.down, c[i - 1], c[i]);
     g.autoClear = false; for (let i = 4; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
     u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); this.adapt(raw);

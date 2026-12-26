@@ -5,9 +5,10 @@ import { geo, clayMat, shinyMat, propMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW } from './core/fx.js';
 import { FOLK } from './data/folk.js';
 import { SHROOMS, GEMS, RAIL } from './world.js';
-import { SIZE, wrap, near, gap } from './core/round.js';
+import { SIZE, wrap, near, gap, gapZ, nearZ } from './core/round.js';
 import { sfx } from './core/sound.js';
 import { RIDES, portrait } from './rides.js';
+import { wareKinds } from './builds.js';
 const Q = Math.PI / 2, LR = [-1, 1];
 // Модель, у которой начало координат посередине
 const mid = (g, s = 1) => { g = g.clone().scale(s, s, s); g.computeBoundingBox(); const c = g.boundingBox.getCenter(V3()); g.translate(-c.x, -c.y, -c.z); return g; }, size = g => { g.computeBoundingBox(); return g.boundingBox.getSize(V3()); };
@@ -31,7 +32,7 @@ export function toyKinds() {
   box('book', clay([['slab', '#ffffff', 0, 0, 0, [.62, .2, .82]], ['slab', '#f2e8cf', .03, 0, 0, [.6, .14, .77]], ['slab', '#d8b45a', -.1, .101, 0, [.3, .01, .4]]]), { snd: 'step', dust: '#f2e8cf', tint: ['#a83a3a', '#3a5aa8', '#3a8a5a', '#8a5aa8'], body: { d: .2 } });
   ball('egg', clay([['ball', ['#5a4636', '#c9a884'], 0, 0, 0, [.42, .55, .42]], ...Array.from({ length: 14 }, (_, i) => { const y = 1 - i / 6.5, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4; return ['low', '#8a6a4e', Math.sin(a) * r * .4, y * .52, Math.cos(a) * r * .4, .09]; })]), .46, { snd: 'crack2', dust: '#e6c8a0', body: { ang: 1.4, d: .2 } });
   box('ice', clay([['slab', ['#6a9ac8', '#d8f0ff'], 0, 0, 0, [.9, .62, .9]], ['low', '#ffffff', .1, .3, .05, [.42, .07, .36]]]), { mat: shinyMat, snd: 'chime2', dust: '#d8f0ff', body: { slip: true, lin: .12, d: .1 } });
-  return K;
+  return Object.assign(K, wareKinds());
 }
 export const TOYS = [['snow', 5, 12.6, .75], ['snow', -5.4, 13.6, .62], ['snow', -9.4, 1.8, .7], ['snow', 9, 2.4, .6], ['snow', -5, -14, .7], ['orb', 3.4, 6, 1], ['orb', -8.6, -9.4, 1.1], ['pawn', -9, 12.4, 1], ['horse', -17.6, 12.8, 1], ['pawn', -11.4, 5.2, 1], ['pot', -18.2, 2.6, .8], ['book', 4.6, -11.8, 1], ['book', 5.2, -11, 1], ['red', -3.4, 4.6, .9], ['candy', -2.2, 14.6, 1],
   // улица
@@ -83,10 +84,10 @@ export class Things {
     });
   }
   // Коснулись вещи пальцем
-  tap(x, z) { const q = this.list.find(q => Math.hypot(gap(q.x - x), gap(q.z - z)) < 1.3); if (!q) return false; this.fire(q); return true; }
+  tap(x, z) { const q = this.list.find(q => Math.hypot(gap(q.x - x), gapZ(q.z - z)) < 1.3); if (!q) return false; this.fire(q); return true; }
   // up = герой в воздухе и вещей не касается
   update(dt, t, hx, hz, up) {
-    for (const q of this.list) { const d = Math.hypot(gap(q.x - hx), gap(q.z - hz)); q.cool -= dt; if (d > 34) continue; if (d < q.r && !up) { if (!q.in) { q.in = true; this.fire(q); } } else if (d > q.r + .4) q.in = false; q.t += dt; q.k = Math.max(0, q.k - dt / (q.len ?? 1)); this.live(q, dt, t); }
+    for (const q of this.list) { const d = Math.hypot(gap(q.x - hx), gapZ(q.z - hz)); q.cool -= dt; if (d > 34) continue; if (d < q.r && !up) { if (!q.in) { q.in = true; this.fire(q); } } else if (d > q.r + .4) q.in = false; q.t += dt; q.k = Math.max(0, q.k - dt / (q.len ?? 1)); this.live(q, dt, t); }
   }
   live(q, dt, t) {
     const S = this.Y.sparks, k = q.k; if (q.kind === 'bell') q.o.rotation.z = Math.sin(q.t * 6.5) * k * .75; else if (q.kind === 'shroom') { const a = Math.sin(q.t * 17) * k; q.o.scale.set(1.25 * (1 + a * .16), 1.25 * (1 - a * .24), 1.25 * (1 + a * .16)); q.o.rotation.z = Math.sin(t * 1.3 + q.i) * .05; }
@@ -116,7 +117,7 @@ export class Train {
   }
   // x = где поезд сейчас, v = скорость: разгон, ровный ход и торможение за время GO, потом стоянка STOP
   update(dt, hx, hz) {
-    const GO = 34, STOP = 9, U = .16, o = this.o, X = -47, t = this.t = (this.t + dt) % (GO + STOP), k = Math.min(1, t / GO), e = k < U ? k * k / 2 / U : k > 1 - U ? 1 - U - (1 - k) ** 2 / 2 / U : k - U / 2; this.v = t < GO ? Math.min(1, k / U, (1 - k) / U) : 0; this.x = wrap(X + e / (1 - U) * SIZE); const x = near(this.x, hx), z = near(RAIL, hz); o.position.set(x, .1, z);
+    const GO = 34, STOP = 9, U = .16, o = this.o, X = -47, t = this.t = (this.t + dt) % (GO + STOP), k = Math.min(1, t / GO), e = k < U ? k * k / 2 / U : k > 1 - U ? 1 - U - (1 - k) ** 2 / 2 / U : k - U / 2; this.v = t < GO ? Math.min(1, k / U, (1 - k) / U) : 0; this.x = wrap(X + e / (1 - U) * SIZE); const x = near(this.x, hx), z = nearZ(RAIL, hz); o.position.set(x, .1, z);
     const d = Math.hypot(x - hx, z - hz), v = this.v, by = d < 30, S = this.Y.sparks, at = (a, y) => [x + a, y, z]; o.visible = d < 60; if (!by) { this.last = t; return; }
     if ((this.puff = (this.puff ?? 0) - dt * (.6 + v * 5)) < 0) { this.puff = 1; sfx.chuff(); for (let i = 0; i < 4; i++) S.add(...at(10.7, 3.6), { color: '#c8ccd8', solid: .8, kind: SMOKE, size: 1, grow: 2, life: 2.2, vy: rnd(1.4, 2.2), vx: rnd(-.5, .5), a: .5 }); } if (v < .02 && Math.random() < dt * 14) S.add(...at(rnd(7, 11), .5).map((q, i) => q + (i === 2 ? -1.1 : 0)), { color: '#dfe4ee', solid: .8, kind: SMOKE, size: .7, grow: 2, life: 1.4, vy: .5, vz: -1.6, vx: rnd(-.8, .8), a: .5 });
     for (const c of [GO - 3, GO + STOP - 1.4, 9, 18]) if (t > c && this.last <= c) sfx.whistle(); this.last = t;

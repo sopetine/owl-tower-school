@@ -8,7 +8,7 @@ import { STAR, GLOW, RING, HEART, NOTE, SMOKE, glow } from './core/fx.js';
 import { zoo, ZOO } from './data/zoo.js';
 import { PLACES } from './world.js';
 import { P, save } from './core/save.js';
-import { near } from './core/round.js';
+import { near, nearZ } from './core/round.js';
 import { sfx, speak } from './core/sound.js';
 export const NEEDS = { food: ['Сытость', 'food', '#ff9a4a', 13], water: ['Вода', 'water', '#5ac8ff', 11], clean: ['Чистота', 'soap', '#8fe8d0', 18], joy: ['Радость', 'ball', '#ff8ac8', 14], rest: ['Силы', 'sleep', '#b89aff', 20] }; // последнее число: за сколько минут прогулки шкала пустеет
 export const GROW = [0, 0, 70, 220], WARM = 6, PRICE = { treat: 5, med: 5 }; // дружба, нужная для возраста; сколько раз согреть яйцо; цены
@@ -81,7 +81,7 @@ export class Tama {
     if (d.q && d.g) { const c = this.task; if (c?.[2][0] === 'walk') { const m = Math.hypot(Y.pos.x - (this.wx ?? Y.pos.x), Y.pos.z - (this.wz ?? Y.pos.z)); if (m < 3) this.did('walk', m); } else if (c?.[2][0] === 'go' && Y.place?.id === c[2][1]) this.did('go'); } this.wx = Y.pos.x; this.wz = Y.pos.z;
     // Куда бежать: рядом с героем, а во время ухода перед ним
     const A = this.act, a = h.rotation.y - 2.2; let tx = Y.pos.x + Math.sin(a) * 1.5, tz = Y.pos.z + Math.cos(a) * 1.5, face; if (Y.care) { tx = Y.pos.x + 1; tz = Y.pos.z + 1.1; face = 0; } if (A?.k === 'dash') { const r = A.t / A.d * 12.57; tx = Y.pos.x + (Y.care ? 1 : 0) + Math.sin(r) * 1.3; tz = Y.pos.z + (Y.care ? 1.1 : 0) + Math.cos(r) * 1.3; } if (A?.k === 'sleep' && !Y.care) this.act = null; const still = A && A.k !== 'dash' && !Y.care && !R && 'show leap swell talk born'.includes(A.k);
-    let dx = near(tx, o.x) - o.x, dz = near(tz, o.z) - o.z, D = Math.hypot(dx, dz); if (D > 15) { o.x = tx; o.z = tz; Y.puff(o, 10); D = 0; } v = still || D < .12 ? 0 : Math.min(D * 3.4, R ? 22 : 10) * (d.sick ? .8 : 1); if (v) { o.x += dx / D * Math.min(D, v * dt); o.z += dz / D * Math.min(D, v * dt); } const to = v > .6 ? Math.atan2(dx, dz) : face ?? (still ? 0 : h.rotation.y), w = to - b.o.rotation.y; b.o.rotation.y += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 9);
+    let dx = near(tx, o.x) - o.x, dz = nearZ(tz, o.z) - o.z, D = Math.hypot(dx, dz); if (D > 15) { o.x = tx; o.z = tz; Y.puff(o, 10); D = 0; } v = still || D < .12 ? 0 : Math.min(D * 3.4, R ? 22 : 10) * (d.sick ? .8 : 1); if (v) { o.x += dx / D * Math.min(D, v * dt); o.z += dz / D * Math.min(D, v * dt); } const to = v > .6 ? Math.atan2(dx, dz) : face ?? (still ? 0 : h.rotation.y), w = to - b.o.rotation.y; b.o.rotation.y += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 9);
     const fly = R || z.fly && g >= z.fly && A?.k !== 'sleep' && !Y.care; this.base = damp(this.base ?? 0, fly ? (R ? Y.lift + .4 : .9) + Math.sin(t * 3) * .12 : g ? 0 : .25 + Math.sin(t * 2.4) * .08, 5, dt); let y = this.base + (z.hop && !fly && g ? Math.abs(Math.sin(t * 9)) * .28 * clamp(v / 2) : 0), sx = 1, sy = 1 + Math.sin(t * 2.6) * .015, pitch = 0, roll = 0;
     // Анимации заботы
     for (const m of Object.values(this.prop)) m.visible = false; const S = Y.sparks, f = V3(o.x + Math.sin(b.o.rotation.y) * (.45 * k + .22), 0, o.z + Math.cos(b.o.rotation.y) * (.45 * k + .22));

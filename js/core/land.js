@@ -2,7 +2,7 @@
 import { T, clamp, lerp, rnd } from './engine.js';
 import { env, BEND } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const data = (a, n, rep = true) => { const t = new T.DataTexture(a, n, n); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
+const data = (a, n, rep = true, m = n) => { const t = new T.DataTexture(a, n, m); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function noiseTex(n = 256) { // бесшовный шум: r, g крупный, b средний, a мелкий
   const a = new Uint8Array(n * n * 4), layer = (oct, f0) => { const gr = []; for (let o = 0; o < oct; o++) gr.push(Array.from({ length: (f0 << o) ** 2 }, R)); return (x, y) => { let s = 0, w = 0; for (let o = 0; o < oct; o++) { const f = f0 << o, X = x / n * f, Y = y / n * f, i = X | 0, j = Y | 0, u = (X - i) ** 2 * (3 - 2 * (X - i)), v = (Y - j) ** 2 * (3 - 2 * (Y - j)), g = (p, q) => gr[o][(q % f) * f + p % f], k = .5 ** o; s += k * lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v); w += k; } return s / w; }; };
   const L = [layer(5, 4), layer(5, 5), layer(4, 16), layer(2, 64)]; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let k = 0; k < 4; k++) a[(y * n + x) * 4 + k] = clamp((L[k](x, y) - .5) * 1.7 + .5) * 255; return data(a, n);
@@ -14,49 +14,78 @@ function cobbleTex(n = 512, c = 9) { // камни: rg наклон, b высо�
 }
 let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
+// Лист земли для холмов: рядом с героем клетка в метр, дальше крупнее. Углы всегда попадают в целые метры, поэтому холмы не дрожат
+function sheet() {
+  const L = []; for (let i = -100; i <= 100; i += Math.abs(i + .5) < 40 ? 1 : Math.abs(i + .5) < 64 ? 2 : 4) L.push(i); const n = L.length, p = [], ix = []; for (const z of L) for (const x of L) p.push(x, 0, z);
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); return g;
+}
+// Картинка рельефа для видеокарты: цвет земли и высота. Клетки без холмов белые и ровные
+export function hillMap(h, c, w, d) { const a = new Uint16Array(w * d * 4), F = T.DataUtils.toHalfFloat, one = F(1); for (let i = 0; i < w * d; i++) { const on = i < h.length; for (let q = 0; q < 3; q++) a[i * 4 + q] = on ? F(c[i * 3 + q]) : one; a[i * 4 + 3] = on ? F(h[i]) : 0; } const t = new T.DataTexture(a, w, d, T.RGBAFormat, T.HalfFloatType); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; }
+
 export class Land {
   // round = рисунок повторяется, и земля не кончается; paths: [x1, z1, x2, z2, ширина], plazas и ice: [x, z, радиус], blobs: [x, z, радиус, сила] (мягкие тени у предметов)
-  constructor(scene, { size = 90, paths = [], plazas = [], ice = [], blobs = [], round = false, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'], lights = 256 } = {}) {
-    this.size = size; this.res = res; this.round = round; const n = res, k = size / n, sd = new Float32Array(n * n).fill(9), si = new Float32Array(n * n).fill(9), ao = new Float32Array(n * n), W = i => (i + .5) * k - size / 2, I = this.cell(n), M = i => (i % n + n) % n;
-    const area = (x0, z0, x1, z1, f) => { for (let j = I(z0); j <= I(z1); j++) for (let i = I(x0); i <= I(x1); i++) f(M(j) * n + M(i), W(i), W(j)); };
+  // long = длина по z, если она другая; hill = { x, z, h, c }: рельеф и цвет земли по клеткам в метр, начиная с угла x, z; race: [x, z, полуширина] = светлая гоночная дорога
+  constructor(scene, { size = 90, long = size, hill, race = [], paths = [], plazas = [], ice = [], blobs = [], round = false, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'], lights = 256 } = {}) {
+    this.size = size; this.long = long; this.res = res; this.round = round; const n = res, k = size / n, nz = Math.round(long / k), sd = new Float32Array(n * nz).fill(9), si = new Float32Array(n * nz).fill(9), sr = new Float32Array(n * nz).fill(9), ao = new Float32Array(n * nz), W = i => (i + .5) * k - size / 2, WZ = i => (i + .5) * k - long / 2, I = this.cell(n), IZ = this.cell(nz, long), M = i => (i % n + n) % n, MZ = i => (i % nz + nz) % nz;
+    const area = (x0, z0, x1, z1, f) => { for (let j = IZ(z0), e = IZ(z1); j <= e; j++) for (let i = I(x0), e = I(x1); i <= e; i++) f(MZ(j) * n + M(i), W(i), WZ(j)); };
+    for (const [x0, z0, r] of race) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { const q = Math.hypot(x - x0, z - z0) - r; if (q < sr[o]) sr[o] = q; });
     for (const [a, b, c, d, w] of paths) { const L = (c - a) ** 2 + (d - b) ** 2 || 1, m = w + 2; area(Math.min(a, c) - m, Math.min(b, d) - m, Math.max(a, c) + m, Math.max(b, d) + m, (o, x, z) => { const t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L), q = Math.hypot(x - a - t * (c - a), z - b - t * (d - b)) - w / 2; if (q < sd[o]) sd[o] = q; }); }
     for (const [x0, z0, r] of plazas) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { sd[o] = Math.min(sd[o], Math.hypot(x - x0, z - z0) - r); });
     for (const [x0, z0, r] of ice) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { const a = Math.atan2(z - z0, x - x0); si[o] = Math.min(si[o], Math.hypot(x - x0, z - z0) - r * (1 + Math.sin(a * 3 + 1) * .06 + Math.sin(a * 5) * .04)); });
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
-    const m = new Uint8Array(n * n * 4); for (let o = 0; o < n * n; o++) m.set([clamp(.5 - sd[o] / 3) * 255, clamp(.5 - si[o] / 3) * 255, ao[o] * 255, 255], o * 4);
-    this.ln = lights; this.acc = new Float32Array(this.ln * this.ln * 3); this.ld = new Uint8Array(this.ln * this.ln * 4); this.lt = data(this.ld, this.ln, false); const mask = data(m, n, false); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: size }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; // gr = трава вместо снега
+    const m = new Uint8Array(n * nz * 4); for (let o = 0, q = 0; o < n * nz; o++) { m[q++] = clamp(.5 - Math.min(sd[o], sr[o]) / 3) * 255; m[q++] = clamp(.5 - si[o] / 3) * 255; m[q++] = ao[o] * 255; m[q++] = clamp(.5 - sr[o] / 3) * 255; }
+    this.ln = lights; this.lz = Math.round(lights * long / size); this.acc = new Float32Array(this.ln * this.lz * 3); this.ld = new Uint8Array(this.ln * this.lz * 4); this.lt = data(this.ld, this.ln, false, this.lz); const mask = data(m, n, false, nz); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform float uS, t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n' + s.fragmentShader
+      Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
+#ifdef HILL
+ uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(200., 400.)); return texelFetch(tH, ivec2(i), 0); }
+#endif
+` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ vW = (modelMatrix * vec4(transformed, 1.)).xyz;
+#ifdef HILL
+ vec4 hq = HH(vW.xz); vHC = hq.rgb; vHN = vec3(HH(vW.xz - vec2(1., 0.)).a - HH(vW.xz + vec2(1., 0.)).a, 2., HH(vW.xz - vec2(0., 1.)).a - HH(vW.xz + vec2(0., 1.)).a); transformed.y += hq.a; vW.y += hq.a;
+#endif`);
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n#endif\n' + s.fragmentShader
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
           vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); vec4 n3 = vec4(.5), n4 = n3; if (gr > 0.) { n3 = texture2D(tN, q * vec2(1.7, 1.1)); n4 = texture2D(tN, q * vec2(4.9, 2.7) + n3.rg * .1); snow *= .34 + n4.a * .62 + n3.b * .62; snow = mix(snow, snow * vec3(1.35, 1.12, .66), smoothstep(.5, .78, n2.r) * .6); }
           st = mix(st, s1, smoothstep(.62, .8, n2.r + n1.b * .3 - cb.b * .12) * .55);
+          vec3 edge = vec3(0.);
+          #ifdef HILL
+            vec3 hn = normalize(vHN); float white = smoothstep(.93, .99, min(vHC.r, min(vHC.g, vHC.b))), bare = smoothstep(.8, .66, hn.y + (n2.b - .5) * .22) * (1. - path), strat = .9 + .1 * sin(vW.y * 1.1 + n1.r * 5.);
+            snow = mix(snow * vHC * mix(1.25, 1., white), mix(vec3(.2, .18, .26), vec3(.5, .46, .56), n2.g * .6 + n1.b * .4) * strat * mix(vec3(1.), vHC * 1.5, .55), bare);
+            float rd = (.5 - m.a) * 3., on = smoothstep(.12, -.12, rd + (n2.b - .5) * .3); vec3 hue = .55 + .45 * cos(vec3(0., 2.1, 4.2) + (q.x - q.y) * .028);
+            st = mix(st, mix(vec3(.16, .15, .21), vec3(.46, .43, .52), cb.b * (.5 + .5 * cb.a)) * mix(vec3(1.), vHC, .3), on); edge = hue * hue * (smoothstep(.17, .06, abs(rd + .55)) * 1.1 + smoothstep(1.5, 0., rd) * smoothstep(-1.4, .2, rd) * .1);
+          #endif
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
           vec3 al = mix(mix(snow, st, path), ic, ice); al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
+          #ifdef HILL
+            gN = normalize(hn + vec3(sl.x, 0., sl.y));
+          #endif
+          
           vec2 g = mod(floor(q * 17.), 3400.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.0735, 1.2881))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
           float sp = step(.965, h) * tw * smoothstep(.22, .03, length(f)) * (1. - path) * smoothstep(.07, .025, px) * 1.4; vec3 lm = texture2D(tL, mu).rgb; lm = lm * lm * 2.6;
           vec4 a1 = texture2D(tN, q * .01 + vec2(t * .006, t * .003)); float ar = smoothstep(.45, .75, a1.r) * aur; vec3 ac = mix(vec3(.05, .7, .55), vec3(.45, .2, .95), smoothstep(.4, .65, a1.g));
-          gE = al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
-        .replace('#include <normal_fragment_maps>', 'if (abs(normalize(cross(dFdx(vW), dFdy(vW))).y) > .97) normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
+          gE = edge + al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
+        .replace('#include <normal_fragment_maps>', '\n#ifdef HILL\n normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);\n#else\n if (abs(normalize(cross(dFdx(vW), dFdy(vW))).y) > .97) normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);\n#endif\n')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     };
-    const g = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
-    this.mesh = new T.Mesh(g, mat); this.mesh.receiveShadow = true; scene.add(this.mesh);
+    this.hill = hill; const g = hill ? sheet() : new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
+    this.mesh = new T.Mesh(g, mat); if (hill) this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
   // Номер клетки карты: у круглого мира он не ограничен, у обычного упирается в край
-  cell(n) { const k = n / this.size; return w => { const i = Math.floor((w + this.size / 2) * k); return this.round ? i : clamp(i, 0, n - 1); }; }
+  cell(n, size = this.size) { const k = n / size; return w => { const i = Math.floor((w + size / 2) * k); return this.round ? i : clamp(i, 0, n - 1); }; }
   // Земля всегда под ногами
-  under(x, z) { this.mesh.position.set(x, 0, z); }
-  light(L) { const n = this.ln, k = this.size / n, W = i => (i + .5) * k - this.size / 2, I = this.cell(n), M = i => (i % n + n) % n, c = L.c.toArray(); for (let j = I(L.z - L.r); j <= I(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, W(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = M(j) * n + M(i); for (let q = 0; q < 3; q++) this.acc[o * 3 + q] = Math.max(0, this.acc[o * 3 + q] + c[q] * f); const e = this.soft(o * 3); for (let q = 0; q < 3; q++) this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] * e / 5) * 255); } this.lt.needsUpdate = true; }
+  under(x, z) { const k = this.hill ? 4 : 0; this.mesh.position.set(k ? Math.round(x / k) * k : x, 0, k ? Math.round(z / k) * k : z); }
+  light(L) { const n = this.ln, nz = this.lz, k = this.size / n, W = i => (i + .5) * k - this.size / 2, WZ = i => (i + .5) * k - this.long / 2, I = this.cell(n), IZ = this.cell(nz, this.long), M = i => (i % n + n) % n, MZ = i => (i % nz + nz) % nz, c = L.c.toArray(); for (let j = IZ(L.z - L.r); j <= IZ(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, WZ(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = MZ(j) * n + M(i); for (let q = 0; q < 3; q++) this.acc[o * 3 + q] = Math.max(0, this.acc[o * 3 + q] + c[q] * f); const e = this.soft(o * 3); for (let q = 0; q < 3; q++) this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] * e / 5) * 255); } this.lt.needsUpdate = true; }
   // Много вспышек рядом не выжигают картинку добела: яркость растёт всё медленнее
   soft(o) { const m = Math.max(this.acc[o], this.acc[o + 1], this.acc[o + 2]); return m > 1.3 ? (1.3 + (m - 1.3) / (1 + (m - 1.3) * .6)) / m : 1; }
   // Этой картой светятся и предметы
-  share(on) { env.lm.value = this.lt; env.ls.value = on ? 1 / this.size : 0; }
+  share(on) { env.lm.value = this.lt; env.ls.value.set(on ? 1 / this.size : 0, on ? 1 / this.long : 0); env.hs.value = on && this.hill ? 1 : 0; env.hill.value = this.hill?.map ?? null; }
   // Освещённость точки: ею подсвечиваем героев
-  at(x, z) { const n = this.ln, I = this.cell(n), M = i => (i % n + n) % n, o = (M(I(z)) * n + M(I(x))) * 3, e = this.soft(o); return [this.acc[o] * e, this.acc[o + 1] * e, this.acc[o + 2] * e]; }
+  at(x, z) { const n = this.ln, nz = this.lz, I = this.cell(n), M = i => (i % n + n) % n, o = (((this.cell(nz, this.long)(z)) % nz + nz) % nz * n + M(I(x))) * 3, e = this.soft(o); return [this.acc[o] * e, this.acc[o + 1] * e, this.acc[o + 2] * e]; }
 }
 
 export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora = 1 } = {}) {

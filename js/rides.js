@@ -6,7 +6,7 @@ import { STAR, SMOKE, GLOW, FLAKE, LEAF, RING, film, paint } from './core/fx.js'
 import { Being } from './core/crowd.js';
 import { Owl } from './core/owl.js';
 import { DRAKES, FOLK, BEASTS } from './data/folk.js';
-import { gap, dist } from './core/round.js';
+import { gap, dist, gapZ, lift } from './core/round.js';
 import { sfx } from './core/sound.js';
 import { P, save } from './core/save.js';
 const Q = Math.PI / 2, LR = [-1, 1], GOLD = ['#b8801e', '#ffe08a'], WOOD = ['#5a3420', '#b8804c'];
@@ -73,7 +73,7 @@ export class Rides {
   // Сесть. sec = на сколько секунд; без него RIDE
   // own = свой транспорт: после поездки он отдыхает
   start(id, sec = RIDE, own) {
-    const Y = this.Y, D = RIDES[id], S = Y.sparks; if (Y.ride) this.drop(); D.id = id; Y.ride = { id, D, t: sec ?? Infinity, all: sec, own, vx: 0, vz: 0, turn: 0, cool: 0, spin: 0, a: Y.hero.root.rotation.y }; Y.air = Y.vy = 0; Y.idle = 0; this.cars = D.two ? [this.mount(id, 0)] : [this.mount(id, 0), this.mount(id, 1)]; for (const m of this.cars) Y.scene.add(m.o);
+    const Y = this.Y, D = RIDES[id], S = Y.sparks; if (Y.ride) this.drop(); D.id = id; Y.ride = { id, D, t: sec ?? Infinity, all: sec, own, vx: 0, vz: 0, turn: 0, cool: 0, spin: 0, a: Y.hero.root.rotation.y }; Y.air = Y.vy = 0; Y.idle = 0; this.cars = D.two || Y.race ? [this.mount(id, 0)] : [this.mount(id, 0), this.mount(id, 1)]; for (const m of this.cars) Y.scene.add(m.o);
     Y.hero.pose = D.pose === undefined ? 'sit' : D.pose; Y.pal.pose = D.pose2 ?? Y.hero.pose; this.b = { x: Y.pal.root.position.x, z: Y.pal.root.position.z }; const p = V3(Y.pos.x, .8, Y.pos.z); S.ring(p, 30, { color: D.trail?.c[0] ?? '#fff', speed: 6, size: .36 }); BURST(S, p, D.trail?.c ?? ['#fff', '#c8ff9a'], 50); Y.puff(Y.pos, 14); sfx.whoosh(); (D.drake ? sfx.roar : id === 'unicorn' ? sfx.neigh : id === 'toad' ? sfx.croak : id === 'car' ? sfx.horn : id === 'sled' ? sfx.jingle : id === 'owl' ? sfx.hoot : id === 'hippo' ? sfx.flap : () => sfx.spell(0))(); Y.onRide?.(Y.ride);
   }
   // Попросить приземлиться
@@ -82,11 +82,11 @@ export class Rides {
     const Y = this.Y, R = Y.ride; if (!R) return; if (R.own) { P.rest[R.id] = Date.now() + RIDE * 1000; save(); } for (const m of this.cars) Y.scene.remove(m.o); for (const h of [Y.hero, Y.pal]) { h.pose = null; h.root.rotation.x = h.root.rotation.z = 0; } Y.ride = null; if (R.D.h > .9) Y.body.setTranslation({ x: Y.pos.x, y: 1, z: Y.pos.z }, true); Y.trail = []; Y.pal.root.position.set(this.b.x, Y.pal.root.position.y, this.b.z); const p = V3(Y.pos.x, .6 + Y.lift, Y.pos.z); BURST(Y.sparks, p, R.D.trail?.c ?? ['#fff'], 34); if (soft) Y.after(.45, () => { Y.puff(Y.pos, 16); sfx.thud(); }); Y.onRide?.(null);
   }
   // Высота, на которой не задеть дома и горы
-  over(x, z) { let h = 0; for (const [a, b, r, H] of this.Y.tall) { const d = Math.hypot(gap(a - x), gap(b - z)) - r; if (d < 3 && H < 13) h = Math.max(h, (H * .82 + .6) * clamp((3 - d) / 2)); } return Math.min(9.5, h); }
+  over(x, z) { let h = 0; for (const [a, b, r, H] of this.Y.tall) { const d = Math.hypot(gap(a - x), gapZ(b - z)) - r; if (d < 3 && H < 13) h = Math.max(h, (H * .82 + .6) * clamp((3 - d) / 2)); } return Math.min(9.5, h); }
   // Движение: w = куда ведёт палец. Возвращает скорость
   drive(dt, w, p) {
-    const Y = this.Y, R = Y.ride, D = R.D; R.cool -= dt; R.t -= dt; const to = w.dir ?? R.a, d = Math.atan2(Math.sin(to - R.a), Math.cos(to - R.a)), s = clamp(d * 3.2, -1, 1); R.turn = damp(R.turn, w.v ? s : 0, 6, dt); R.a += clamp(d, -D.turn * dt, D.turn * dt); const v = w.v * (.45 + .55 * Math.max(0, Math.cos(d))) * (R.dash > 0 ? 2.1 : 1); R.dash = Math.max(0, (R.dash ?? 0) - dt);
-    R.vx = damp(R.vx, Math.sin(R.a) * v, D.soft, dt); R.vz = damp(R.vz, Math.cos(R.a) * v, D.soft, dt); if (D.h > .9) { let x = p.x + R.vx * dt, z = p.z + R.vz * dt; for (const [a, b, r, H] of Y.tall) if (H >= 13) { const dx = gap(x - a), dz = gap(z - b), q = Math.hypot(dx, dz); if (q < r + 1.4) { x += dx / q * (r + 1.4 - q); z += dz / q * (r + 1.4 - q); } } p.x = x; p.z = z; }
+    const Y = this.Y, R = Y.ride, D = Y.race ? Y.race.tune(R.D) : R.D; R.cool -= dt; R.t -= dt; const to = w.dir ?? R.a, d = Math.atan2(Math.sin(to - R.a), Math.cos(to - R.a)), s = clamp(d * 3.2, -1, 1); R.turn = damp(R.turn, w.v ? s : 0, 6, dt); R.a += clamp(d, -D.turn * dt, D.turn * dt); const v = w.v * (.45 + .55 * Math.max(0, Math.cos(d))) * (R.dash > 0 ? 2.1 : 1); R.dash = Math.max(0, (R.dash ?? 0) - dt);
+    R.vx = damp(R.vx, Math.sin(R.a) * v, D.soft, dt); R.vz = damp(R.vz, Math.cos(R.a) * v, D.soft, dt); if (D.h > .9) { let x = p.x + R.vx * dt, z = p.z + R.vz * dt; for (const [a, b, r, H] of Y.tall) if (H >= 13) { const dx = gap(x - a), dz = gapZ(z - b), q = Math.hypot(dx, dz); if (q < r + 1.4) { x += dx / q * (r + 1.4 - q); z += dz / q * (r + 1.4 - q); } } p.x = x; p.z = z; }
     if (R.t < 0) this.land(dt); return Math.hypot(R.vx, R.vz);
   }
   // Время вышло: летим к свободному месту и садимся
@@ -94,13 +94,13 @@ export class Rides {
     const Y = this.Y, R = Y.ride, X = Y.pos.x, Z = Y.pos.z; if (R.D.h <= .9) return this.drop(true); const bad = (x, z) => Y.phys.busy(x, z, .7); if (!bad(X, Z)) return this.drop(true);
     if (!R.land) for (let i = 0; !R.land && i < 200; i++) { const r = .6 + i * .06, x = X + Math.sin(i * 2.4) * r, z = Z + Math.cos(i * 2.4) * r; if (Y.free(x, z) && !bad(x, z)) R.land = [x, z]; } if (R.land) { const [x, z] = R.land, L = Math.hypot(x - X, z - Z) || 1; R.vx = (x - X) / L * 6; R.vz = (z - Z) / L * 6; }
   }
-  height(t) { const R = this.Y.ride, D = R?.D; if (!D || R.t < 0 || D.h <= .9) return 0; return Math.max(D.h + Math.sin(t * 2) * .16, this.over(this.Y.pos.x, this.Y.pos.z)); }
+  height(t) { const R = this.Y.ride, D = R?.D; if (!D || R.t < 0 || D.h <= .9) return 0; if (this.Y.race) return Math.min(D.h, 1.5) + Math.sin(t * 2) * .12 + (this.Y.race.hopY || 0); return Math.max(D.h + Math.sin(t * 2) * .16, this.over(this.Y.pos.x, this.Y.pos.z)); }
   // Расставить модель и седоков. up = высота
   place(dt, up, v) {
     const Y = this.Y, R = Y.ride, D = R.D, S = Y.sparks, t = Y.t, H = [Y.hero, Y.pal], p = Y.pos; let hop = 0; if (D.hop) { const run = clamp(v / 3); R.ph = (R.ph ?? 0) + dt * (run > .2 ? 1.75 : 0); const k = R.ph % 1; hop = Math.sin(k * Math.PI) * D.hop * run; if (k < (R.k0 ?? 0) && run > .2) { sfx.boing(); Y.shake = .05; S.ring(V3(p.x, .15, p.z), 18, { color: '#e6ecd8', solid: .8, kind: SMOKE, speed: 4, size: .5, a: .5 }); this.shock(p, 2.2, 3); } R.k0 = k; } if (D.gallop) hop = Math.abs(Math.sin(t * 7)) * .16 * clamp(v / 5);
     R.up = Math.max(0, (R.up ?? 0) + (R.vy ?? 0) * dt); if (R.vy !== undefined) { R.vy -= 16 * dt; if (R.up <= 0 && R.vy < 0) { if (R.vy < -4) { sfx.boing(); this.shock(p, 3, 5); S.ring(V3(p.x, .2, p.z), 26, { color: '#c8f0ff', speed: 6, size: .4 }); } R.vy = undefined; R.up = 0; } } hop += R.up; Y.hopY = hop;
-    this.cars.forEach((m, i) => { let x = p.x, z = p.z, a = R.a; if (i) { const b = this.b, tx = p.x + Math.sin(R.a + 2.5) * 2.3, tz = p.z + Math.cos(R.a + 2.5) * 2.3; b.x = damp(b.x, tx, 4.5, dt); b.z = damp(b.z, tz, 4.5, dt); x = b.x; z = b.z; } m.o.position.set(x, up + hop, z); m.o.rotation.set(D.h > .9 ? clamp(v / D.v) * .1 + (D.hop ? 0 : Math.sin(t * 1.7 + i) * .025) : D.hop ? -Math.cos((R.ph ?? 0) % 1 * Math.PI) * .22 * clamp(v / 3) : 0, a + R.spin, -R.turn * (D.two ? .28 : .42) * clamp(v / 4) + (R.roll ?? 0)); m.o.updateMatrixWorld(true); });
-    H.forEach((h, i) => { const m = this.cars[i] ?? this.cars[0], q = i && D.two ? D.pal : D.seat, k = V3(...q); m.o.localToWorld(k); h.root.rotation.order = 'YXZ'; h.root.position.copy(k); h.root.rotation.set(m.o.rotation.x, m.o.rotation.y, m.o.rotation.z); }); if (D.two) { this.b.x = p.x - Math.sin(R.a) * 1.4 + Math.cos(R.a) * .8; this.b.z = p.z - Math.cos(R.a) * 1.4 - Math.sin(R.a) * .8; } this.cars.forEach((m, i) => m.update(dt, v, R.turn, H[i]));
+    this.cars.forEach((m, i) => { let x = p.x, z = p.z, a = R.a; if (i) { const b = this.b, tx = p.x + Math.sin(R.a + 2.5) * 2.3, tz = p.z + Math.cos(R.a + 2.5) * 2.3; b.x = damp(b.x, tx, 4.5, dt); b.z = damp(b.z, tz, 4.5, dt); x = b.x; z = b.z; } const hill = Math.atan((lift(x + Math.sin(a), z + Math.cos(a)) - lift(x - Math.sin(a), z - Math.cos(a))) / 2); m.o.position.set(x, up + hop, z); m.o.rotation.set(-hill + (D.h > .9 ? clamp(v / D.v) * .1 + (D.hop ? 0 : Math.sin(t * 1.7 + i) * .025) : D.hop ? -Math.cos((R.ph ?? 0) % 1 * Math.PI) * .22 * clamp(v / 3) : 0), a + R.spin, -R.turn * (D.two ? .28 : .42) * clamp(v / 4) + (R.roll ?? 0)); m.o.updateMatrixWorld(true); });
+    H.forEach((h, i) => { if (i && Y.race) return; const m = this.cars[i] ?? this.cars[0], q = i && D.two ? D.pal : D.seat, k = V3(...q); m.o.localToWorld(k); h.root.rotation.order = 'YXZ'; h.root.position.copy(k); h.root.rotation.set(m.o.rotation.x, m.o.rotation.y, m.o.rotation.z); }); if (D.two) { this.b.x = p.x - Math.sin(R.a) * 1.4 + Math.cos(R.a) * .8; this.b.z = p.z - Math.cos(R.a) * 1.4 - Math.sin(R.a) * .8; } this.cars.forEach((m, i) => m.update(dt, v, R.turn, H[i]));
     const L = D.trail; if (L && v > 1) for (const m of this.cars) for (let i = 0; i < (L.fan ? 6 : 1); i++) if (Math.random() < dt * 60 * L.rate * (L.fan ? .8 : 1)) { const k = V3((L.wide ?? .1) * rnd(-1, 1), L.y + (L.fan ? i * .13 : rnd(-.1, .1)), L.z); m.o.localToWorld(k); S.add(k.x, k.y, k.z, { color: L.fan ? L.c[i % L.c.length] : pick(L.c), kind: L.kind, size: L.fan ? .36 : rnd(.2, .42), life: L.fan ? 1.1 : rnd(.7, 1.3), spin: 4, vy: L.up ? rnd(.3, L.up) : rnd(-.3, .3), grav: L.grav ?? .5, solid: L.kind === LEAF ? .7 : 0 }); }
   }
   // Толчок по кругу: вещи отлетают, жители подпрыгивают

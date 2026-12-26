@@ -1,4 +1,5 @@
 // Оболочка: заставка, прогулка по двору, меню игр, итоги, башня с нарядами, настройки.
+import { fresh } from './fresh.js';
 import { Engine, T, V3, int, pick } from './core/engine.js';
 import { loadPack } from './core/assets.js';
 import { loadHero, LOOK } from './core/hero.js';
@@ -20,7 +21,7 @@ import { photo } from './core/photo.js';
 import { Batch, inMat } from './core/assets.js';
 
 const boot = document.getElementById('boot'), step = k => { boot.querySelector('i').style.width = k + '%'; };
-let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), AGE = ['Скоро в школу', '', '2 класс'], TUNE = { potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run' };
+let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), AGE = ['Скоро в школу', '', '2 класс'], TUNE = { potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run', race: 'run' };
 const go = f => { back = f; }, page = (title, body, cls = '') => `<div class="bar">${round('back', 'back', 'Назад')}<h2>${title}</h2>${purse()}</div>${body}`, pic = id => `background-image:url(assets/pics/${id}.jpg)`;
 
 // ——— Заставка и главное меню
@@ -60,7 +61,7 @@ function hookYard() {
 let line = [], busy = false;
 function meet(k) { line.push(k); if (busy) return; busy = true; const next = () => { const k = line.shift(); if (!k || !document.querySelector('.mini')) { busy = false; line = []; return; } const e = h(`<div class="meet"><img src="${face(k)}" alt=""><div><small>Новое знакомство</small><b>${k.name}</b></div></div>`); document.getElementById('ui').append(e); say(k.name); coins(2); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); next(); }, 300); }, 2600); }; next(); }
 // Карта мира: коснись места, и совёнок отнесёт туда
-function map() { go(walk); const e = screen(page('Карта', `<div class="list"><div class="chart"><div class="sheet"></div>${PLACES.map(p => { const [x, y] = spot(p.x, p.z); return `<button class="pin" data-go="fly" data-v="${p.id}" style="left:${x}%;top:${y}%"><i style="background:${p.c}"></i><b>${p.name.replace(' Совиной Башни', '')}</b></button>`; }).join('')}<span class="you" style="left:${spot(yard.pos.x, 0)[0]}%;top:${spot(0, yard.pos.z)[1]}%"></span></div><p class="note">Коснись места, и ${owlStage() ? 'Уголёк' : 'ветер'} отнесёт туда.</p></div>`), { back: walk, fly: v => { const p = PLACES.find(q => q.id === v); sfx.whoosh(); eng.go(() => { yard.carry(...p.at); walk(); yard.onPlace(p); }); } }, 'page'); e.querySelector('.sheet').append(chart(yard)); }
+function map() { go(walk); const e = screen(page('Карта', `<div class="list"><div class="chart"><div class="sheet"></div>${PLACES.map(p => { const [x, y] = spot(p.x, p.z); return `<button class="pin" data-go="fly" data-v="${p.id}" style="left:${x}%;top:${y}%"><i style="background:${p.c}"></i><b>${p.name.replace(' Совиной Башни', '')}</b></button>`; }).join('')}<span class="you" style="left:${spot(yard.pos.x, 0)[0]}%;top:${spot(0, yard.pos.z)[1]}%"></span></div><p class="note">Коснись места, и ${owlStage() ? 'Уголёк' : 'ветер'} отнесёт туда.</p></div>`), { back: walk, fly: v => { const p = PLACES.find(q => q.id === v); sfx.whoosh(); eng.go(() => { yard.carry(...p.at); walk(); yard.onPlace(p); }); } }, 'page'); e.querySelector('.sheet').append(chart(yard)); e.querySelector('.you').scrollIntoView({ block: 'center' }); }
 
 // ——— Меню игр и страница игры
 const got = g => g.topics.reduce((a, t) => a + Object.values(info(g.id, t.id).s).reduce((x, y) => x + y, 0), 0);
@@ -101,5 +102,5 @@ try {
   const { Yard } = await import('./yard.js'); eng = new Engine(document.getElementById('c')); yard = new Yard(); open(eng, yard); onWalk(walk); hookYard(); history.pushState({}, ''); S.who < 0 ? who() : home(); step(100); setTimeout(() => boot.classList.add('off'), 250); setTimeout(() => boot.remove(), 900); window.game = { eng, yard, loaded, start, gameOf, walk, menu, card, tower, shop, home, P, S };
   // Код всех игр берётся в память сразу: обновление, которое скачается посреди игры, не смешает старые и новые файлы
   for (const g of GAMES) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `js/play/${g.id}.js` }));
-  if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js');
+  fresh(() => eng.mode === yard && yard.title && !document.querySelector('input:focus'), () => toast('Вышла новая версия игры. Загружаю!', 2000));
 } catch (e) { console.error(e); boot.querySelector('p').textContent = 'Не получилось открыть игру. Обновите страницу или браузер.'; }

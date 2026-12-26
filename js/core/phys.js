@@ -1,12 +1,12 @@
 // Физика Rapier: неподвижные преграды, предметы, которые можно толкать, и герой.
 import RAPIER from '../../lib/rapier.mjs';
-import { SIZE, EDGE, wrap } from './round.js';
+import { SIZE, EDGE, SZ, EZ, wrap, wrapZ } from './round.js';
 let ok; export const physics = () => ok ??= RAPIER.init(); export { RAPIER };
 const CELL = 5, D = RAPIER.ColliderDesc, key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
 export class Phys {
   // round = мир без края: преграды у края стоят и с другой стороны, а места считаются по кругу
-  constructor(g = -20, round = false) { this.round = round; this.w = new RAPIER.World({ x: 0, y: g, z: 0 }); this.dyn = []; this.grid = new Map(); this.w.createCollider(D.cuboid(300, 1, 300).setTranslation(0, -1, 0).setFriction(.8)); }
-  twins(x, z, m = 18) { if (!this.round) return [[x, z]]; const f = v => v < EDGE + m ? [v, v + SIZE] : v > EDGE + SIZE - m ? [v, v - SIZE] : [v]; return f(x).flatMap(a => f(z).map(b => [a, b])); }
+  constructor(g = -20, round = false) { this.round = round; this.w = new RAPIER.World({ x: 0, y: g, z: 0 }); this.dyn = []; this.grid = new Map(); this.w.createCollider(D.cuboid(300, 1, 330).setTranslation(0, -1, 0).setFriction(.8)); }
+  twins(x, z, m = 18) { if (!this.round) return [[x, z]]; const f = (v, E, L) => v < E + m ? [v, v + L] : v > E + L - m ? [v, v - L] : [v]; return f(x, EDGE, SIZE).flatMap(a => f(z, EZ, SZ).map(b => [a, b])); }
   // Преграды разложены по клеткам: в большом мире их сотни, а проверять нужно только соседние
   mark(o, r) { const m = r + 1.6; for (let x = Math.floor((o.x - m) / CELL); x <= (o.x + m) / CELL; x++) for (let z = Math.floor((o.z - m) / CELL); z <= (o.z + m) / CELL; z++) { const k = x * 4096 + z; this.grid.has(k) ? this.grid.get(k).push(o) : this.grid.set(k, [o]); } return o; }
   box(x, z, hx, hz, ry = 0, h = 2, y = h) { const [first] = this.twins(x, z, 18 + Math.max(hx, hz)).map(([a, b]) => this.wall(a, b, hx, hz, ry, h, y)); return first; }
@@ -23,5 +23,5 @@ export class Phys {
   hero(x, z, r = .42) { const b = this.w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, 1, z).lockRotations().setLinearDamping(0)); this.w.createCollider(D.capsule(.4, r).setDensity(3).setFriction(0), b); return this.me = b; }
   step(dt) { this.w.timestep = Math.min(.033, Math.max(.004, dt)); this.w.step(); for (const o of this.dyn) { if (o.b.isSleeping()) continue; const p = o.b.translation(), q = o.b.rotation(); o.mesh.position.set(p.x, p.y, p.z); o.mesh.quaternion.set(q.x, q.y, q.z, q.w); } }
   // Занято ли место (для поиска пути)
-  busy(x, z, m = .5) { if (this.round) { x = wrap(x); z = wrap(z); } return !!this.grid.get(key(x, z))?.some(o => { if (o.off) return false; const dx = x - o.x, dz = z - o.z; if (o.r) return dx * dx + dz * dz < (o.r + m) ** 2; return Math.abs(dx * o.c - dz * o.s) < o.hx + m && Math.abs(dx * o.s + dz * o.c) < o.hz + m; }); }
+  busy(x, z, m = .5) { if (this.round) { x = wrap(x); z = wrapZ(z); } return !!this.grid.get(key(x, z))?.some(o => { if (o.off) return false; const dx = x - o.x, dz = z - o.z; if (o.r) return dx * dx + dz * dz < (o.r + m) ** 2; return Math.abs(dx * o.c - dz * o.s) < o.hx + m && Math.abs(dx * o.s + dz * o.c) < o.hz + m; }); }
 }
