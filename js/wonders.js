@@ -12,7 +12,8 @@ import { CITY_ACT, CITY_AURA, CITY_BITS, CITY_FLOCK, SIGHTS, cityMake, cityStep 
 import { landAt } from './far.js';
 import { GULL } from './data/antalya.js';
 import { MOTHS } from './data/dacha.js';
-import { FUN, WOOD_BITS, WOOD_AURA, HOWDY, dachaMake, dachaStep } from './dacha-life.js';
+import { FUN, WOOD_BITS, WOOD_AURA, dachaMake, dachaStep } from './dacha-life.js';
+import { HOWDY } from './dacha-more.js';
 import { JOYS, BAY_BITS, BAY_AURA, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
 import './antalya-more.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';

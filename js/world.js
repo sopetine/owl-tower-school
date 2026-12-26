@@ -9,6 +9,7 @@ import { TBILISI, plantCity } from './tbilisi.js';
 import { CIRCUS, plantCircus } from './circus.js';
 import { ANTALYA, plantAntalya } from './antalya.js';
 import { DACHA, plantDacha } from './dacha.js';
+import { FUN } from './dacha-life.js';
 import { plant, LANES, LAKE, ZONES, LEN, road } from './ring.js';
 import { GAMES } from './data/games.js';
 export const Q = Math.PI / 2, RAIL = 62.4; // по RAIL ходит поезд
@@ -63,7 +64,7 @@ export function build(Y) {
   for (const [n, x, z, r, k] of [['coin_stack_large', 17.4, -55, 0, 1.5], ['coin_stack_large', 18.6, -56.6, 1, 1.9], ['coin_stack_large', 16.6, -57.4, 2, 1.4], ['sword_shield_gold', 19.6, -54.6, -.4, 1.2], ['rubble_large', -.6, -56.6, .5, 1.1], ['rubble_half', 21, -52, 1, 1]]) { b.add(n, x, 0, z, r, k); F.post(x, z, .8); } F.post(13, -57, 2.6); lampAt({ x: 17.4, y: 1, z: -55.6, r: 6, c: '#ffcf5a', k: 1.5 }); G.push({ x: 17.6, y: 1.2, z: -55, c: '#ffcf5a', s: 2.6, k: .6, w: 1.4 });
   // Озеро: прорубь со змеем, снежный дом, палатка
   b.add(clay([['disc', '#0b1a34', 0, .035, 0, [1.9, .02, 1.9]], ...Array.from({ length: 11 }, (_, i) => ['low', ['#9fc0e0', '#eaf6ff'], Math.sin(i * .571) * 2, .1, Math.cos(i * .571) * 2, [.42, .22, .3], [0, i, .2]])]), 50, 0, 51); F.post(50, 51, 2.2); b.add(clay([['half', ['#a8bcdc', '#fff'], 0, 0, 0, [2.5, 2.2, 2.5]], ['tube', ['#a8bcdc', '#fff'], 0, .5, 2.3, [1, 1.6, 1], [Q, 0, 0]], ['disc', '#ffb85a', 0, .5, 3.05, [.72, .06, .72], [Q, 0, 0]]]), 59.5, 0, 56, -2.3); F.post(59.5, 56, 2.7); lampAt({ x: 57.4, y: 1, z: 53.6, r: 6, c: '#ffae52', k: 1.5 }); b.add('tent', 34.6, 0, 55.6, 1.2, 5); F.post(34.6, 55.6, 1.5);
-  far(Y); plant(Y, { lit, lightMat }); plantCity(Y, { lit, lightMat }); plantCircus(Y, { lit }); plantAntalya(Y, { lit }); plantDacha(Y);
+  far(Y); plant(Y, { lit, lightMat }); plantCity(Y, { lit, lightMat }); plantCircus(Y, { lit }); plantAntalya(Y, { lit }); plantDacha(Y, FUN);
   // Рощи: ели везде, кроме дорог, домов и полян. Всё считается по кругу: через край мира тоже
   const seg = (x, z, [a, c, d, e, w]) => { const mx = (a + d) / 2, mz = (c + e) / 2, X = mx + gap(x - mx), Z = mz + gapZ(z - mz), L = (d - a) ** 2 + (e - c) ** 2, t = Math.max(0, Math.min(1, ((X - a) * (d - a) + (Z - c) * (e - c)) / L)); return Math.hypot(X - a - t * (d - a), Z - c - t * (e - c)) - w / 2; }, off = (a, c, x, z) => Math.hypot(gap(a - x), gapZ(c - z));
   const clear = [...SQUARES, ...LAKES, [47, -1, 17.4], [-46, 10, 9.6], [-56, -5, 7], [-46, -47, 15.4], [13, -56, 9], [0, 36, 7], [0, 56, 7], ...CLEAR, ...GAMES.map(g => [g.at[0], g.at[1] + 4, 5])], put = [], free = (x, z, g) => !ROADS.some(r => seg(x, z, r) < 1.4 + g) && !clear.some(([a, c, r]) => off(a, c, x, z) < r + 1 + g) && !(Math.abs(x) < 26 && z > -27.5 && z < 25.4) && Math.abs(z - RAIL) > 3.4 && !F.busy(x, z, 1 + g) && !Y.spots.some(s => dist(s, { x, z }) < 2.2);
