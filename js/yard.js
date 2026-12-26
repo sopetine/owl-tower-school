@@ -22,7 +22,7 @@ import { ARTISTS } from './data/circus.js';
 import { SEASIDE } from './data/antalya.js';
 import { COUNTRY } from './data/dacha.js';
 import { circusPose } from './circus-life.js';
-import { swimPose } from './antalya-life.js';
+import { swimPose, wade } from './antalya-life.js';
 import { Wonders } from './wonders.js';
 import { Foes, place } from './foes.js';
 import { Builds } from './builds.js';
@@ -147,7 +147,7 @@ export class Yard extends Mode {
     env.t.value = this.t; const t = this.t, h = this.hero, H = this.h * this.eng.dpr; if (!h) return; this.look.bloom = this.title ? .48 : .68; this.look.th = this.title ? 1.12 : .96;
     if (this.litMenu !== !!this.title) { this.litMenu = !!this.title; for (const e of this.eyes) e.d.material.color.set('#ffae3a').multiplyScalar(this.title ? .8 : 1.55); }
     this.moon.shadow.autoUpdate = !this.title; if (this.title) this.moon.shadow.needsUpdate = !this.seen || !this.beat;
-    const ice = this.title ? 0 : LAKES.some(([x, z, r]) => Math.hypot(gap(this.pos.x - x), gapZ(this.pos.z - z)) < r), R = this.ride, A = R?.D.h > .9 ? R : null, C = this.charm; this.walker.speed = R ? R.D.v : 5.6 * (C?.id === 'fast' ? 1.75 : C?.id === 'tiny' ? 1.2 : ice ? 1.25 : 1); const w = this.title ? { x: 0, z: 0, v: 0 } : this.race ? this.race.want(dt, this.walker.want(dt)) : this.wonders.move(this.foes.sway(this.walker.want(dt), dt), dt), b = this.body, v = b.linvel(), p = b.translation(), soft = ice ? 1.5 : 14, go = R && this.rides.drive(dt, w, p);
+    const ice = this.title ? 0 : LAKES.some(([x, z, r]) => Math.hypot(gap(this.pos.x - x), gapZ(this.pos.z - z)) < r), R = this.ride, A = R?.D.h > .9 ? R : null, C = this.charm; const wet = this.wonders ? wade(this.wonders) : 1; this.walker.speed = R ? R.D.v : 5.6 * wet * (C?.id === 'fast' ? 1.75 : C?.id === 'tiny' ? 1.2 : ice ? 1.25 : 1); const w = this.title ? { x: 0, z: 0, v: 0 } : this.race ? this.race.want(dt, this.walker.want(dt)) : this.wonders.move(this.foes.sway(this.walker.want(dt), dt), dt), b = this.body, v = b.linvel(), p = b.translation(), soft = ice ? 1.5 : Math.max(2.2, 14 - (1 - Math.min(1, wet)) * 34), go = R && this.rides.drive(dt, w, p); if (this.slick !== wet < 1) { this.slick = wet < 1; b.collider(0).setFrictionCombineRule(this.slick ? 1 : 0); } // в воде пол физики не тормозит (1 = берём меньшее трение)
     if (A && this.ride) { b.setLinvel({ x: 0, y: 0, z: 0 }, false); this.phys.step(dt); } else { b.setLinvel(R ? { x: R.vx, y: Math.min(v.y, 1), z: R.vz } : { x: damp(v.x, w.x, soft, dt), y: Math.min(v.y, 1), z: damp(v.z, w.z, soft, dt) }, true); this.phys.step(dt); Object.assign(p, b.translation()); if (R) { const q = b.linvel(); R.vx = q.x; R.vz = q.z; } }
     const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
     if (this.air > 0 || this.vy > 0) { this.vy -= 15 * this.builds.grav * dt; this.air = Math.max(0, this.air + this.vy * dt); if (!this.air) { this.vy = 0; this.puff(this.pos, 12); sfx.step(); this.deeds.landed(); } } const up = this.lift = damp(this.lift ?? 0, this.rides.height(t), this.race?.hopY > .05 ? 18 : this.ride ? 2.4 : 3.4, dt); if (R?.all && this.ride === R) this.onRide?.(R);
