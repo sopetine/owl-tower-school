@@ -119,6 +119,9 @@ node tools/check/lab.mjs start
 
 ## Публикация (только по просьбе пользователя)
 
+Все новые изменения сначала вноси в `sopetine/owl-tower-school-dev` (ветка `main`). Перед отправкой проверь `git remote -v`. Тестовая игра: https://sopetine.github.io/owl-tower-school-dev/. У неё свои сохранения и офлайн-кеш.
+В `sopetine/owl-tower-school` переноси проверенный коммит только по отдельной просьбе выпустить на prod. Перед переносом проверь, что текущий `main` prod входит в историю этого коммита. Если ветки разошлись, сначала объедини и проверь изменения в dev. Не используй принудительную отправку.
+
 ```bash
 python3 tools/offline.py && git add -A && git commit -m "Что изменилось" && git push
 ```

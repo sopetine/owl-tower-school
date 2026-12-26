@@ -1,7 +1,9 @@
 // Новая версия игры: браузер сам замечает её и загружает. Посреди игры или прогулки ничего не прерывается: обновление ждёт выхода в меню.
+import { storagePrefix } from './core/storage.js';
+const freshKey = storagePrefix + 'fresh';
 const LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname), HERE = new URL('.', location.href).href;
 export function fresh(idle, tell) {
-  let ready = false, busy = false; const go = () => { if (!ready || busy || !idle() || Date.now() - (sessionStorage.fresh ?? 0) < 15000) return; busy = true; sessionStorage.fresh = Date.now(); tell(); setTimeout(() => location.reload(), 900); }; setInterval(go, 1500);
+  let ready = false, busy = false; const go = () => { if (!ready || busy || !idle() || Date.now() - (sessionStorage[freshKey] ?? 0) < 15000) return; busy = true; sessionStorage[freshKey] = Date.now(); tell(); setTimeout(() => location.reload(), 900); }; setInterval(go, 1500);
   const sw = navigator.serviceWorker, had = sw?.controller; let reg;
   // С офлайн-копией: новый sw.js сам скачивает изменившиеся файлы, потом страница перезагружается
   if (sw && !/^(localhost|127\.)/.test(location.hostname)) { sw.register('sw.js').then(r => { reg = r; r.update().catch(() => {}); }).catch(() => {}); if (had) sw.addEventListener('controllerchange', () => { ready = true; }); }
