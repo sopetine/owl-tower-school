@@ -22,7 +22,7 @@ import { photo } from './core/photo.js';
 import { Batch, inMat } from './core/assets.js';
 
 const boot = document.getElementById('boot'), step = k => { boot.querySelector('i').style.width = k + '%'; };
-let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), AGE = ['Скоро в школу', '', '2 класс'], TUNE = { potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run', race: 'run' };
+let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), AGE = ['Скоро в школу', '', '2 класс'], TUNE = { radio: 'yard', cards: 'calm', brook: 'calm', potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run', race: 'run' };
 const go = f => { back = f; }, page = (title, body, cls = '') => `<div class="bar">${round('back', 'back', 'Назад')}<h2>${title}</h2>${purse()}</div>${body}`, pic = id => `background-image:url(assets/pics/${id}.jpg)`;
 
 // ——— Заставка и главное меню
