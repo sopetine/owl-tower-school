@@ -8,6 +8,7 @@ import { Owl } from './core/owl.js';
 import { DRAKES, FOLK, BEASTS } from './data/folk.js';
 import { gap, dist } from './core/round.js';
 import { sfx } from './core/sound.js';
+import { P, save } from './core/save.js';
 const Q = Math.PI / 2, LR = [-1, 1], GOLD = ['#b8801e', '#ffe08a'], WOOD = ['#5a3420', '#b8804c'];
 const wheel = (s, z) => [['half', ['#127a86', '#3fd0d4'], s * .72, .44, z, [.3, .46, .58]], ['tube', ['#1c1a24', '#3a3644'], s * .78, .34, z, [.34, .22, .34], [0, 0, Q]], ['tube', ['#c8c8d4', '#ffffff'], s * .9, .34, z, [.19, .04, .19], [0, 0, Q]]];
 const PARTS = {
@@ -42,6 +43,9 @@ export const RIDES = {
   ship: { name: 'Летучий корабль', cost: 1000, h: 5.4, v: 11, soft: 1.1, turn: 2.2, two: 1, seat: [0, 1.14, 1.35], pal: [.1, 1.14, -.95], pose: null, parts: PARTS.ship, act: 'cannon', say: 'Пушка с конфетти', trail: { c: ['#8fd8ff', '#ffffff', '#c8f0ff'], kind: GLOW, z: -2.2, y: .5, wide: .8 } },
   ...Object.fromEntries(DRAKES.map(([k, name, c], i) => ['drake' + i, { name, cost: [700, 700, 900, 900, 1400][i], h: 6, v: [13.5, 13.5, 15, 13, 15][i], soft: 1.7, turn: 3, two: 1, seat: [0, 1.32, .16], pal: [0, 1.3, -.5], being: ['drake', c, 1.12], drake: k, act: 'breath', say: 'Дыхание дракона', trail: { fire: { c: ['#ff8a2e', '#ffd05a'], kind: GLOW }, ice: { c: ['#c8f0ff', '#ffffff'], kind: FLAKE }, storm: { c: ['#b48aff', '#8fd8ff'], kind: STAR }, forest: { c: ['#8dff7a', '#ffb0e0'], kind: LEAF }, star: { c: ['#ffe07a', '#8fa8ff', '#ffffff'], kind: STAR } }[k] }])),
 };
+// Поездка длится RIDE секунд, столько же транспорт отдыхает. Отдых можно пропустить за монеты. DEAR = во сколько раз транспорт дороже, чем записано выше
+export const RIDE = 25, DEAR = 1.8, resting = id => Math.min(RIDE, Math.max(0, Math.ceil(((P.rest[id] ?? 0) - Date.now()) / 1000))), skip = id => 5 + Math.round(RIDES[id].cost / 100);
+for (const D of Object.values(RIDES)) D.cost = Math.round(D.cost * DEAR / 10) * 10;
 for (const D of Object.values(RIDES)) if (D.trail) D.trail = { z: -2.4, y: .9, rate: 1, ...D.trail };
 // Модель транспорта. Картинка для лавки: portrait(id) = детали для clay
 export const portrait = id => { const D = RIDES[id]; if (D.parts) return D.parts; if (D.being) { const k = [...FOLK, ...BEASTS].find(q => q.id === D.being[0]); return k.parts.map(([s, c, ...p]) => [s, p[5]?.[4] && D.being[1] ? [].concat(c).map(x => '#' + new T.Color(x).multiply(new T.Color(D.being[1])).getHexString()) : c, ...p.slice(0, 5)]).map(p => Array.isArray(p[1]) && p[1].length === 1 ? [p[0], p[1][0], ...p.slice(2)] : p); }
@@ -66,15 +70,16 @@ const BURST = (S, p, c, n = 40, o = {}) => S.burst(p, n, { color: c, speed: 5, k
 export class Rides {
   constructor(Y) { this.Y = Y; this.all = {}; }
   mount(id, n) { return this.all[id + n] ??= new Mount(id, n); }
-  // Сесть. sec = на сколько секунд; без него сколько угодно
-  start(id, sec) {
-    const Y = this.Y, D = RIDES[id], S = Y.sparks; if (Y.ride) this.drop(); D.id = id; Y.ride = { id, D, t: sec ?? Infinity, all: sec, vx: 0, vz: 0, turn: 0, cool: 0, spin: 0, a: Y.hero.root.rotation.y }; Y.air = Y.vy = 0; Y.idle = 0; this.cars = D.two ? [this.mount(id, 0)] : [this.mount(id, 0), this.mount(id, 1)]; for (const m of this.cars) Y.scene.add(m.o);
+  // Сесть. sec = на сколько секунд; без него RIDE
+  // own = свой транспорт: после поездки он отдыхает
+  start(id, sec = RIDE, own) {
+    const Y = this.Y, D = RIDES[id], S = Y.sparks; if (Y.ride) this.drop(); D.id = id; Y.ride = { id, D, t: sec ?? Infinity, all: sec, own, vx: 0, vz: 0, turn: 0, cool: 0, spin: 0, a: Y.hero.root.rotation.y }; Y.air = Y.vy = 0; Y.idle = 0; this.cars = D.two ? [this.mount(id, 0)] : [this.mount(id, 0), this.mount(id, 1)]; for (const m of this.cars) Y.scene.add(m.o);
     Y.hero.pose = D.pose === undefined ? 'sit' : D.pose; Y.pal.pose = D.pose2 ?? Y.hero.pose; this.b = { x: Y.pal.root.position.x, z: Y.pal.root.position.z }; const p = V3(Y.pos.x, .8, Y.pos.z); S.ring(p, 30, { color: D.trail?.c[0] ?? '#fff', speed: 6, size: .36 }); BURST(S, p, D.trail?.c ?? ['#fff', '#c8ff9a'], 50); Y.puff(Y.pos, 14); sfx.whoosh(); (D.drake ? sfx.roar : id === 'unicorn' ? sfx.neigh : id === 'toad' ? sfx.croak : id === 'car' ? sfx.horn : id === 'sled' ? sfx.jingle : id === 'owl' ? sfx.hoot : id === 'hippo' ? sfx.flap : () => sfx.spell(0))(); Y.onRide?.(Y.ride);
   }
   // Попросить приземлиться
   off() { const R = this.Y.ride; if (R) R.t = -.001; }
   drop(soft) {
-    const Y = this.Y, R = Y.ride; if (!R) return; for (const m of this.cars) Y.scene.remove(m.o); for (const h of [Y.hero, Y.pal]) { h.pose = null; h.root.rotation.x = h.root.rotation.z = 0; } Y.ride = null; if (R.D.h > .9) Y.body.setTranslation({ x: Y.pos.x, y: 1, z: Y.pos.z }, true); Y.trail = []; Y.pal.root.position.set(this.b.x, Y.pal.root.position.y, this.b.z); const p = V3(Y.pos.x, .6 + Y.lift, Y.pos.z); BURST(Y.sparks, p, R.D.trail?.c ?? ['#fff'], 34); if (soft) Y.after(.45, () => { Y.puff(Y.pos, 16); sfx.thud(); }); Y.onRide?.(null);
+    const Y = this.Y, R = Y.ride; if (!R) return; if (R.own) { P.rest[R.id] = Date.now() + RIDE * 1000; save(); } for (const m of this.cars) Y.scene.remove(m.o); for (const h of [Y.hero, Y.pal]) { h.pose = null; h.root.rotation.x = h.root.rotation.z = 0; } Y.ride = null; if (R.D.h > .9) Y.body.setTranslation({ x: Y.pos.x, y: 1, z: Y.pos.z }, true); Y.trail = []; Y.pal.root.position.set(this.b.x, Y.pal.root.position.y, this.b.z); const p = V3(Y.pos.x, .6 + Y.lift, Y.pos.z); BURST(Y.sparks, p, R.D.trail?.c ?? ['#fff'], 34); if (soft) Y.after(.45, () => { Y.puff(Y.pos, 16); sfx.thud(); }); Y.onRide?.(null);
   }
   // Высота, на которой не задеть дома и горы
   over(x, z) { let h = 0; for (const [a, b, r, H] of this.Y.tall) { const d = Math.hypot(gap(a - x), gap(b - z)) - r; if (d < 3 && H < 13) h = Math.max(h, (H * .82 + .6) * clamp((3 - d) / 2)); } return Math.min(9.5, h); }
