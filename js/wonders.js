@@ -10,6 +10,7 @@ import { sfx } from './core/sound.js';
 import { P, save } from './core/save.js';
 import { CITY_ACT, CITY_AURA, CITY_BITS, CITY_FLOCK, SIGHTS, cityMake, cityStep } from './tbilisi-life.js';
 import { landAt } from './far.js';
+import { GULL } from './data/antalya.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';
 import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
@@ -107,7 +108,7 @@ const wing = (c, x, y, z) => LR.map(s => ['ball', c, s * x, y, z, [x, .03, x * .
   [['gem', ['#ffb04a', '#fff8d0'], 0, 0, 0, [.15, .2, .15]], ['cone', ['#fff2b8', '#8a7aff'], 0, 0, -.36, [.1, .6, .1], [-Q, 0, 0]]],
   [['ball', '#4a2a4a', 0, 0, 0, [.04, .04, .16]], ...wing(['#ff7ab8', '#ffd84a'], .22, .02, .06), ...wing(['#8a5aff', '#8ae0ff'], .15, .01, -.12)],
   [['cone', ['#ffffff', '#c8d8ff'], 0, 0, 0, [.24, .6, .05], [Q, 0, 0]], ['slab', '#8ad0ff', 0, -.05, 0, [.03, .12, .5]]],
-], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0'], ['#ffffff', '#d8e0ff'], ['#ffffff', '#ffd86a', '#ff9ab8', '#8ad8ff']];
+], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0'], ['#ffffff', '#d8e0ff'], ['#ffffff', '#ffd86a', '#ff9ab8', '#8ad8ff'], ['#ffffff']];
 
 Object.assign(AURA, CITY_AURA, STAGE_AURA); Object.assign(ACT, CITY_ACT, BOW);
 export class Wonders {
@@ -129,7 +130,7 @@ export class Wonders {
     this.props = {}; for (const id in AURA) { const p = AURA[id].prop; if (p) this.props[id] = p === 'film' ? mesh(ball, film) : mesh(clay(p, LOW), AURA[id].glass ? this.ice = new T.MeshLambertMaterial({ color: '#a8e0ff', transparent: true, opacity: .45, emissive: '#3a7ab8', emissiveIntensity: .5 }) : shinyMat); }
     // Цветы за героем
     this.buds = new T.InstancedMesh(clay([['tube', '#4aa83a', 0, .25, 0, [.03, .5, .03]], ...round(6, (i, a) => [['ball', '#ffffff', Math.sin(a) * .16, .52, Math.cos(a) * .16, [.12, .04, .12]]]), ['ball', '#ffd24a', 0, .55, 0, .08], ['ball', '#6ac84a', .1, .16, 0, [.12, .03, .06], [0, 0, .5]]], LOW), clayMat, 50); this.bud = Array.from({ length: 50 }, () => ({ t: 99, x: 0, z: 0, s: 1 })); this.bi = 0; this.buds.setColorAt(0, new T.Color()); this.buds.frustumCulled = false; this.buds.visible = false; s.add(this.buds);
-    this.flocks = [...FLOCK, CITY_FLOCK, STAGE_FLOCK].map((p, z) => { const o = new T.InstancedMesh(clay(p, LOW), shinyMat, FN); for (let i = 0; i < FN; i++) o.setColorAt(i, new T.Color(FC[z][i % FC[z].length])); o.frustumCulled = false; o.visible = false; s.add(o); return o; }); this.fish = Array.from({ length: FN }, (_, i) => ({ x: 0, z: 0, y: 3, a: rnd(6.28), r: rnd(5, 11), h: rnd(1.4, 4), v: rnd(.6, 1.1) * (i % 4 ? 1 : -1), d: 0 })); this.fz = -1;
+    this.flocks = [...FLOCK, CITY_FLOCK, STAGE_FLOCK, GULL].map((p, z) => { const o = new T.InstancedMesh(clay(p, LOW), shinyMat, FN); for (let i = 0; i < FN; i++) o.setColorAt(i, new T.Color(FC[z][i % FC[z].length])); o.frustumCulled = false; o.visible = false; s.add(o); return o; }); this.fish = Array.from({ length: FN }, (_, i) => ({ x: 0, z: 0, y: 3, a: rnd(6.28), r: rnd(5, 11), h: rnd(1.4, 4), v: rnd(.6, 1.1) * (i % 4 ? 1 : -1), d: 0 })); this.fz = -1;
     // Занавес сияния
     this.sheet = new T.Mesh(new T.CylinderGeometry(4, 4.4, 5, 60, 1, true), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { t: env.t, k: { value: 0 } }, vertexShader: 'varying vec2 u; uniform float t; void main(){ u = uv; vec3 p = position; float a = uv.x * 6.283; p.xz *= 1. + .16 * sin(a * 3. + t * 1.3) + .08 * sin(a * 7. - t * 2.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying vec2 u; uniform float t, k; void main(){ float a = u.x * 6.283, s = .55 + .45 * sin(a * 11. + sin(a * 3. + t) * 3. + t * 1.4), f = pow(1. - u.y, 1.4) * smoothstep(0., .12, u.y); vec3 c = mix(vec3(.2, 1., .6), vec3(.7, .35, 1.), clamp(u.y * 1.5 + .3 * sin(a * 2. + t), 0., 1.)); gl_FragColor = vec4(c * f * s * k * 1.1, 1.); }' })); this.sheet.visible = false; this.sheet.renderOrder = 7; s.add(this.sheet);
   }

@@ -6,7 +6,8 @@ import { clouds } from './core/land.js';
 import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ, gap, gapZ } from './core/round.js';
 import { TBILISI } from './tbilisi.js';
 import { CIRCUS } from './circus.js';
-export const LANDS = [TBILISI, CIRCUS], ABYSS = -26, SEA = -9;
+import { ANTALYA, gulfStep } from './antalya.js';
+export const LANDS = [TBILISI, CIRCUS, ANTALYA], ABYSS = -26, SEA = -9;
 const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = FAR + 200;
 const hash = (i, j) => { const s = Math.sin(i * 91.7 + j * 263.3) * 43758.5453; return s - Math.floor(s); };
 export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j = Math.floor(z), u = soft(0, 1, x - i), v = soft(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
@@ -14,7 +15,7 @@ export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j =
 const inside = ([a, b, c, d], x, z) => { const X = Math.min(x - a, c - x), Z = Math.min(z - b, d - z), r = 12; return X < r && Z < r ? r - Math.hypot(r - X, r - Z) : Math.min(X, Z); };
 export const landAt = (x, z) => { x = wrap(x); z = wrapZ(z); return x < FAR + 8 ? undefined : LANDS.find(L => inside(L.box, x, z) > -8); };
 // Мосты через пропасть: [x1, z1, x2, z2, ширина, подъём]. Поезд идёт по виадукам
-export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, END + 1.5, 62.4, 4.4, 0]], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
+export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, END + 1.5, 62.4, 4.4, 0]], EAST = [TBILISI.box[2] - 4, 0, ANTALYA.box[0] + 4, 0, 5.4, 0], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
 
 export function farShape() {
   // У моста в цирк старый склон опускается до моста
@@ -26,7 +27,7 @@ export function farShape() {
     for (const L of LANDS) { const e = inside(L.box, x, z); if (e < -4) continue; const k = soft(-1.5, 2.2, e + (n - .5) * 4); h += (L.h(x, z) - h) * k; if (k > .3) L.hue(x, z, c); }
     HILL[o] = h; HUE3[o * 3] = c.r; HUE3[o * 3 + 1] = c.g; HUE3[o * 3 + 2] = c.b;
   }
-  DECKS.push(GATE, ...RAILS, ...LANDS.flatMap(L => L.decks));
+  DECKS.push(GATE, EAST, ...RAILS, ...LANDS.flatMap(L => L.decks));
 }
 // Крутые обрывы не пускают: одинаковые клетки подряд сливаются в одну стену
 export function cliffs(F) {
@@ -50,13 +51,13 @@ export function plantFar(Y) {
   for (const x of [FAR - 2, TBILISI.box[0] + 3.4, TBILISI.box[2] - 3.4, EDGE + 1.4]) F.box(x, 62.4, .3, 2.4, 0, 1);
   // Летающие островки с деревцами
   const isle = clay([['cone', ['#4a3a5a', '#9a86a8'], 0, -1.6, 0, [2.2, 3.4, 2.2], [Math.PI, 0, 0]], ['disc', ['#5a7a3a', '#9ac05a'], 0, .1, 0, [2.2, .4, 2.2]], ['tube', WOOD, .4, .9, 0, [.13, 1.5, .13]], ['low', ['#c85a2a', '#ffb45a'], .4, 2.1, 0, [.95, .85, .95]], ['low', ['#5a8a3a', '#b0d86a'], -.9, .5, .6, .42]], LOW); Y.isles = [];
-  for (const [x, z, y, k] of [[133, -14, -2.4, 1], [134, 16, -3.4, 1.3], [131, 38, -1.6, .8], [135, 84, -3, 1.2], [132, -46, -3.6, 1.4], [135, -72, -2, .9], [236, 0, -3, 1.5], [240, 34, -1.4, 1], [234, -40, -2.6, 1.3], [238, 92, -2.8, 1.2], [314, 10, -2, 1.2], [316, 40, -3, 1]]) { const o = new T.Mesh(isle, Y.clayM); o.position.set(x, y + 1.6, z); o.scale.setScalar(k); o.matrixAutoUpdate = true; o.userData.y = y + 1.6; Y.scene.add(o); Y.isles.push(o); Y.alive.push({ x, z, f: (dt, t) => { o.position.y = o.userData.y + Math.sin(t * .6 + x) * .35; o.rotation.y += dt * .08; } }); }
+  for (const [x, z, y, k] of [[133, -14, -2.4, 1], [134, 16, -3.4, 1.3], [131, 38, -1.6, .8], [135, 84, -3, 1.2], [132, -46, -3.6, 1.4], [135, -72, -2, .9]]) { const o = new T.Mesh(isle, Y.clayM); o.position.set(x, y + 1.6, z); o.scale.setScalar(k); o.matrixAutoUpdate = true; o.userData.y = y + 1.6; Y.scene.add(o); Y.isles.push(o); Y.alive.push({ x, z, f: (dt, t) => { o.position.y = o.userData.y + Math.sin(t * .6 + x) * .35; o.rotation.y += dt * .08; } }); }
   const sea = Y.sea = clouds({ y: SEA, dark: '#4a3a80', light: '#ffd0b8', low: '#6a5088', far: 110 }); sea.matrixAutoUpdate = false; sea.visible = false; sea.renderOrder = 1; Y.scene.add(sea);
 }
 // Каждый кадр: облака внизу видны только у пропасти. Кто сел мимо земли, того облачко возвращает на берег
 export function farStep(Y) {
-  const f = Y.focus, p = Y.pos, s = Y.sea; s.visible = !Y.title && (f.x > FAR - 45 || f.x < EDGE + 45); if (s.visible) { s.position.set(f.x, SEA, f.z); s.updateMatrix(); s.matrixWorldNeedsUpdate = true; }
-  if (Y.title || Y.race) return; const low = p.x > FAR - 1 && deck(p.x, p.z) === null && deep(p.x, p.z) < -1.2; if (!low) { if (!Y.phys.busy(p.x, p.z, .45)) Y.safe = [p.x, p.z]; return; }
+  gulfStep(Y); const f = Y.focus, p = Y.pos, s = Y.sea; s.visible = !Y.title && f.x > FAR - 45 && f.x < ANTALYA.box[0] + 34; if (s.visible) { s.position.set(f.x, SEA, f.z); s.updateMatrix(); s.matrixWorldNeedsUpdate = true; }
+  if (Y.title || Y.race) return; const low = p.x > FAR - 1 && p.x < 262 && deck(p.x, p.z) === null && deep(p.x, p.z) < -1.2; if (!low) { if (!Y.phys.busy(p.x, p.z, .45)) Y.safe = [p.x, p.z]; return; }
   if (Y.ride?.D.h > .9 || Y.wonders.trip || Y.air > .3 || !Y.safe) return; const [x, z] = Y.safe, X = p.x, Z = p.z, dx = gap(x - X), dz = gapZ(z - Z), W = Y.wonders; if (Y.ride) Y.rides.drop();
   W.fly(1.2 + Math.hypot(dx, dz) / 14, k => [X + dx * k, Z + dz * k, Math.sin(k * Math.PI) * 4 + .02], () => W.trail(['#ffffff', '#ffe0e8'], 1, 2, .1)); Y.onJoy?.('Облачко вернуло тебя на берег!');
 }
