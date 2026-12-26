@@ -40,7 +40,7 @@ export const ANTALYA = {
     else { c.copy(C.pebble); set('sand', sand + soft(-228, -250, z) * .6); set('wet', soft(3, .5, d)); set('grass', soft(262, 256, x) + soft(2, 5, h) * .9); set('pine', soft(4, 9, h + W * 2) * .85); set('rock', soft(13, 21, h + W * 2)); if (z > 9 && z < 56) set('grass', soft(8, 11, h)); if (z < -8 && z > -62) set('stone', soft(6, 8, h)); }
     c.multiplyScalar(.93 + W * .07);
   },
-  air: { fog: '#a8d8f0', far: 150, up: '#d8f0ff', low: '#c8b890', k: 1.08, mk: 1.75, moon: '#fff0cc', sky: ['#2a7ad8', '#6ab8f0', '#d8f0fa', 0] },
+  air: { fog: '#a8d8f0', far: 150, up: '#d8f0ff', low: '#c8b890', k: .98, mk: 1.5, moon: '#fff0cc', sky: ['#2a7ad8', '#6ab8f0', '#d8f0fa', 0] },
   motes(S, at, n) { if (n(4)) S.add(...at(.4, 4), { color: '#fff8d8', kind: GLOW, size: rnd(.1, .2), life: 3, vx: rnd(.2, .8), vy: rnd(-.1, .3) }); if (n(1)) S.add(...at(2, 6), { color: pick(['#ff7ab8', '#ffb0d8', '#ffffff']), solid: 1, kind: LEAF, size: .2, life: 4, vy: -.6, vx: rnd(.4, 1.2), spin: 2 }); },
   decks: [[274, -47, 296, -47, 3, .001], [274, -21, 292, -21, 3, .001], [289.5, 8, 289.5, 54, 3.4, .001], [287, -120, 303, -120, 3, .001], [287, 92, 300, 92, 3, .001]],
   roads: SERP.slice(1).map((b, i) => [SERP[i][0], SERP[i][1], b[0], b[1], 3.2]), squares: [],

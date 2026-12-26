@@ -11,7 +11,7 @@ import { P, save } from './core/save.js';
 import { CITY_ACT, CITY_AURA, CITY_BITS, CITY_FLOCK, SIGHTS, cityMake, cityStep } from './tbilisi-life.js';
 import { landAt } from './far.js';
 import { GULL } from './data/antalya.js';
-import { JOYS, BAY_BITS, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
+import { JOYS, BAY_BITS, BAY_AURA, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';
 import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
@@ -111,7 +111,7 @@ const wing = (c, x, y, z) => LR.map(s => ['ball', c, s * x, y, z, [x, .03, x * .
   [['cone', ['#ffffff', '#c8d8ff'], 0, 0, 0, [.24, .6, .05], [Q, 0, 0]], ['slab', '#8ad0ff', 0, -.05, 0, [.03, .12, .5]]],
 ], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0'], ['#ffffff', '#d8e0ff'], ['#ffffff', '#ffd86a', '#ff9ab8', '#8ad8ff'], ['#ffffff']];
 
-Object.assign(AURA, CITY_AURA, STAGE_AURA); Object.assign(ACT, CITY_ACT, BOW, HELLO);
+Object.assign(AURA, CITY_AURA, STAGE_AURA, BAY_AURA); Object.assign(ACT, CITY_ACT, BOW, HELLO);
 export class Wonders {
   constructor(Y) {
     this.Y = Y; this.list = []; this.shakes = []; this.aura = this.trip = null; const s = Y.scene, mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = m === shinyMat; o.visible = false; s.add(o); return o; };
