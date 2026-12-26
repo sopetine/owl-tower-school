@@ -20,6 +20,7 @@ import { NORTH } from './data/north.js';
 import { CITIZENS } from './data/tbilisi.js';
 import { ARTISTS } from './data/circus.js';
 import { SEASIDE } from './data/antalya.js';
+import { COUNTRY } from './data/dacha.js';
 import { circusPose } from './circus-life.js';
 import { swimPose } from './antalya-life.js';
 import { Wonders } from './wonders.js';
@@ -101,7 +102,7 @@ export class Yard extends Mode {
     b.build(s); this.clean.build(s); this.town.build(s); this.townS.build(s); for (const g of G) g.y += lift(g.x, g.z); this.glows = new Glows(s, G); for (const L of this.early) this.shine(L); this.early = null;
     // Вещи, которые можно катать, жители, находки, поезд, мельница
     this.toys = new Toys(s, F, toyKinds()); for (const [k, x, z, q] of TOYS) this.toys.add(k, x, z, q); for (let i = 0; i < 11; i++) { const a = i * .75 + 1, r = rnd(2.5, 3.4); this.toys.add('gift' + i % 3, Math.sin(a) * r, -1 + Math.cos(a) * r, rnd(.75, 1.15)); }
-    place(); for (const k of NORTH) k.at = seat(k.zone, k.n, 3.4); this.crowd = new Crowd(s, [...FOLK, ...NORTH, ...CITIZENS, ...ARTISTS, ...SEASIDE, ...FOES], { free: this.free, sparks: this.sparks, on: (k, r) => this.greet(k, r) }); this.tracked = this.crowd.all.filter(r => ['cat','unicorn','hippo'].includes(r.K.k.id)); this.finds = new Finds(this); this.train = new Train(this); this.rides = new Rides(this); this.deeds = new Deeds(this); this.foes = new Foes(this); this.builds = new Builds(this); this.wonders = new Wonders(this); { const [x, z, r, k] = this.fan, n = 'building_windmill_yellow/building_windmill_top_fan_yellow', o = this.vane = new T.Mesh(geo(n), propMat), a = V3(0, .96, .33).multiplyScalar(k).applyAxisAngle(V3(0, 1, 0), r); o.position.set(x + a.x, a.y, z + a.z); o.rotation.set(0, r, 0, 'YXZ'); o.scale.setScalar(k); o.castShadow = true; s.add(o); }
+    place(); for (const k of NORTH) k.at = seat(k.zone, k.n, 3.4); this.crowd = new Crowd(s, [...FOLK, ...NORTH, ...CITIZENS, ...ARTISTS, ...SEASIDE, ...COUNTRY, ...FOES], { free: this.free, sparks: this.sparks, on: (k, r) => this.greet(k, r) }); this.tracked = this.crowd.all.filter(r => ['cat','unicorn','hippo'].includes(r.K.k.id)); this.finds = new Finds(this); this.train = new Train(this); this.rides = new Rides(this); this.deeds = new Deeds(this); this.foes = new Foes(this); this.builds = new Builds(this); this.wonders = new Wonders(this); { const [x, z, r, k] = this.fan, n = 'building_windmill_yellow/building_windmill_top_fan_yellow', o = this.vane = new T.Mesh(geo(n), propMat), a = V3(0, .96, .33).multiplyScalar(k).applyAxisAngle(V3(0, 1, 0), r); o.position.set(x + a.x, a.y, z + a.z); o.rotation.set(0, r, 0, 'YXZ'); o.scale.setScalar(k); o.castShadow = true; s.add(o); }
     this.man = new T.Mesh(clay(SNOWMAN), clayMat); this.man.position.set(-3.9, 0, 9.2); this.man.rotation.y = .5; this.man.castShadow = true; s.add(this.man); F.post(-3.9, 9.2, .7);
     this.ladle = new T.Mesh(clay([['tube', ['#7a4a28', '#c98a4e'], 0, .75, 0, [.05, 1.7, .05]], ['ball', '#e2b04a', 0, 1.62, 0, .09]]), clayMat); this.ladle.castShadow = true; s.add(this.ladle); // черпак сам мешает зелье
     this.heroes = S.kids.map(k => { const h = new Hero(k.hero); s.add(h.root); return h; }); this.body = F.hero(0, 10); this.walker = new Walker(this, { bounds: 25, free: (x, z) => !F.busy(x, z, .5), onTap: (x, y, g) => this.tap(x, y, g) });
