@@ -95,7 +95,8 @@ export default class Snitch extends Game {
   loc(x, y, z) { return V3(x, y, z).applyMatrix4(this.rig.matrixWorld); }
   // Искра в осях героя. carry = летит вместе с ним, 1 = не отстаёт и в поворотах
   spark(x, y, z, { carry = 0, vx = 0, vy = 0, vz = 0, ...o }) { if (carry === 1) return this.dust.add(x, y, z, { vx, vy, vz, ...o }); const p = this.loc(x, y, z), v = V3(vx, vy, vz - carry * this.v).applyQuaternion(this.rig.quaternion); this.sparks.add(p.x, p.y, p.z, { vx: v.x, vy: v.y, vz: v.z, ...o }); }
-  size(w, h) { super.size(w, h); this.lights.size(h * this.eng.dpr); }
+  size(w, h) { super.size(w, h); this.res(); }
+  res() { this.lights.size(this.h * this.eng.dpr); }
   frameUp(w, h) { this.wide = w / h > 1; this.X = this.wide ? 4.6 : 2.5; this.deep = this.wide ? -2.8 : -5.6; this.fov = this.wide ? 50 : 62; }
 
   // ——— Уровень

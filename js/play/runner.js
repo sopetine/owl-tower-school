@@ -46,7 +46,8 @@ export default class Runner extends Game {
     this.kd = e => { const k = KEYS[e.code]; if (k) { e.preventDefault(); if (!e.repeat) this.swipe(...k); } const g = this.gates['123'.indexOf(e.key)]; if (e.key && g) this.choose(g); }; this.eye = () => { if (document.hidden) this.halt(true); };
   }
   frameUp(w, h) { this.wide = w / h > 1; }
-  size(w, h) { super.size(w, h); for (const o of [this.lights, ...Object.values(this.made).flatMap(m => m.map(t => t.gl))]) o.size(h * this.eng.dpr); }
+  size(w, h) { super.size(w, h); this.res(); }
+  res() { for (const o of [this.lights, ...Object.values(this.made).flatMap(m => m.map(t => t.gl))]) o.size(this.h * this.eng.dpr); }
   leave() { super.leave(); removeEventListener('keydown', this.kd); document.removeEventListener('visibilitychange', this.eye); this.halt(false); this.hint(); this.clear(); env.bend.value.set(0, 0); env.snow.value = 1; for (const [i, o] of [this.hero, this.pal].entries()) if (o) { o.pose = null; o.gust = 0; this.brooms[i].removeFromParent(); } }
   clear() { for (const i of [...this.items ?? [], ...this.gates ?? []]) i.tag?.removeFromParent(); this.items = []; this.gates = []; this.doors.forEach(o => { o.visible = false; }); }
   reset() {

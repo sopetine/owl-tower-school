@@ -7,7 +7,7 @@ export const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.
 export const shuffle = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.floor(Math.random() * i--); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
-const LEVELS = [[2, 4], [1.6, 4], [1.3, 2], [1, 0]]; // [чёткость, сглаживание]
+const LEVELS = [[1, 4], [.9, 4], [.8, 4], [.7, 4], [.6, 4], [.5, 2]]; // [доля полной чёткости, сглаживание]
 const pass = (frag, u = {}) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: Object.fromEntries(Object.entries({ a: null, h: new T.Vector2(), ...u }).map(([k, value]) => [k, { value }])),
   vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 v; uniform sampler2D a; uniform vec2 h; vec3 g(float x, float y){ return texture2D(a, v + vec2(x, y) * h).rgb; }\n' + frag });
 
@@ -15,7 +15,7 @@ export class Engine {
   constructor(canvas) {
     const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.info.autoReset = false;
-    this.q = clamp(+localStorage.getItem('owl-tower-q') || 0, 0, LEVELS.length - 1); this.slow = 0; this.warm = 0; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
+    this.q = clamp(+localStorage.getItem('owl-tower-res') || 0, 0, LEVELS.length - 1); this.slow = this.warm = this.calm = 0; this.rest = 30; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.ortho = new T.Camera();
     this.down = pass('uniform float th; void main(){ vec3 c = (g(0.,0.) * 4. + g(-1.,-1.) + g(1.,1.) + g(1.,-1.) + g(-1.,1.)) / 8.; if (th > 0.) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(th, th * 2., m); c = min(c, 6.); } gl_FragColor = vec4(c, 1.); }', { th: 0 });
     this.up = pass('uniform float k; void main(){ vec3 c = g(-2.,0.) + g(2.,0.) + g(0.,2.) + g(0.,-2.) + (g(-1.,1.) + g(1.,1.) + g(1.,-1.) + g(-1.,-1.)) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }', { k: 1 }); this.up.blending = T.AdditiveBlending; this.up.transparent = true;
@@ -35,25 +35,38 @@ export class Engine {
     this.last = performance.now(); gl.setAnimationLoop(t => this.frame(t));
   }
   resize() {
-    const w = this.w = innerWidth, h = this.h = innerHeight, [d, aa] = LEVELS[this.q], dpr = this.dpr = Math.min(devicePixelRatio || 1, d, Math.sqrt(4.2e6 / (w * h)));
-    this.gl.setPixelRatio(dpr); this.gl.setSize(w, h, false); [this.rt, ...this.chain ?? []].forEach(r => r?.dispose());
-    const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa });
-    this.chain = [1, 2, 3, 4, 5].map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h; this.mode?.size(w, h);
+    const w = this.w = innerWidth, h = this.h = innerHeight; this.full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)));
+    this.gl.setPixelRatio(this.full); this.gl.setSize(w, h, false); this.sharp(); this.mode?.size(w, h);
   }
+  // Холст всегда полного размера, меняется только размер кадра внутри: поэтому смена чёткости не мигает
+  sharp() {
+    const { w, h } = this, [k, aa] = LEVELS[this.q], dpr = this.dpr = this.full * k; [this.rt, ...this.chain ?? []].forEach(r => r?.dispose());
+    const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, resolveDepthBuffer: false });
+    this.chain = [1, 2, 3, 4, 5].map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
+  }
+  step(d) { this.q += d; this.slow = this.warm = this.calm = 0; localStorage.setItem('owl-tower-res', this.q); this.sharp(); this.mode?.res?.(); }
+  // Глубина и точки сглаживания после кадра не нужны: телефон не тратит время на их запись в память
+  drop() { const c = this.gl.getContext(), f = this.gl.properties.get(this.rt).__webglMultisampledFramebuffer; if (!f) return; c.bindFramebuffer(c.READ_FRAMEBUFFER, f); c.invalidateFramebuffer(c.READ_FRAMEBUFFER, [c.COLOR_ATTACHMENT0, c.DEPTH_ATTACHMENT]); c.bindFramebuffer(c.READ_FRAMEBUFFER, null); }
   draw(mat, src, dst, k) { mat.uniforms.a.value = src.texture; mat.uniforms.h.value.set(.5 / src.width * (k || 1), .5 / src.height * (k || 1)); this.quad.material = mat; this.gl.setRenderTarget(dst); this.gl.render(this.quad, this.ortho); }
-  set(mode) { if (this.mode !== mode) this.mode?.leave?.(); this.mode = mode; mode.eng = this; mode.size(this.w, this.h); this.gl.shadowMap.needsUpdate = true; }
+  set(mode) { if (this.mode !== mode) { this.mode?.leave?.(); this.slow = this.warm = 0; } this.mode = mode; mode.eng = this; mode.size(this.w, this.h); this.gl.shadowMap.needsUpdate = true; }
   // Переход между сценами: звёздная диафрагма закрывается, работа выполняется в темноте, затем открывается.
   async go(work, x = .5, y = .5) { this.center.set(x, 1 - y); this.to = 0; await new Promise(r => { this.shut = r; }); await work(); await new Promise(r => setTimeout(r, 60)); this.center.set(.5, .5); this.to = 1; }
   frame(now) {
     const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms, c = this.chain; this.info = { ...g.info.render }; g.info.reset();
     m.tick(dt); this.iris = clamp(this.iris + Math.sign(this.to - this.iris) * dt * 2.6); if (this.iris === 0 && this.shut) { const f = this.shut; this.shut = null; f(); }
-    g.setRenderTarget(this.rt); g.render(m.scene, m.cam); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } const L = m.look;
+    g.setRenderTarget(this.rt); g.render(m.scene, m.cam); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } this.drop(); const L = m.look;
     this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < 5; i++) this.draw(this.down, c[i - 1], c[i]);
     g.autoClear = false; for (let i = 4; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
     u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); this.adapt(raw);
   }
-  // Если кадры заметно запаздывают, снижаем чёткость на ступень и запоминаем это.
-  adapt(dt) { if (dt > .2 || document.hidden) { this.warm = 0; return; } if ((this.warm += dt) < 2.5) return; this.slow = Math.max(0, this.slow + (dt > .0235 ? dt : -dt * .6)); if (this.slow > 2 && this.q < LEVELS.length - 1) { this.slow = this.warm = 0; localStorage.setItem('owl-tower-q', ++this.q); this.resize(); } }
+  // Кадры запаздывают: чёткость на ступень ниже. Долго всё плавно: на ступень выше. Не удержалась: следующая попытка вдвое позже.
+  adapt(dt) {
+    if (dt > .2 || document.hidden) { this.warm = 0; return; } if ((this.warm += dt) < 2.5) return; const late = dt > .0235, s = this.seen; s.n++; s.t += dt; if (late) s.late++;
+    this.slow = clamp(this.slow + (late ? dt : -dt * .6), 0, 2.1); this.calm = this.slow > 1 ? 0 : this.calm + dt;
+    if (this.slow > 2 && this.q < LEVELS.length - 1) { if (this.raised) this.rest = Math.min(600, this.rest * 2); this.raised = false; this.step(1); } else if (this.q && this.calm > this.rest) { this.raised = true; this.step(-1); }
+  }
+  // Для страницы взрослых: плавность с запуска игры
+  report() { const { n, t, late } = this.seen; return n ? `Плавность с запуска игры: ${Math.round(n / t)} кадров в секунду, с задержкой ${Math.round(late / n * 100)}% кадров, чёткость ${Math.round(LEVELS[this.q][0] * 100)}%.` : ''; }
 }
 
 // Основа любой сцены: камера, отложенные действия и плавные движения, которые сами отменяются при выходе.
