@@ -12,6 +12,18 @@ function cobbleTex(n = 512, c = 9) { // камни: rg наклон, b высо�
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const X = x / n * c, Y = y / n * c, i = X | 0, j = Y | 0; let d1 = 9, d2 = 9, id = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const I = (i + p + c) % c, J = (j + q + c) % c, s = P[J * c + I], d = Math.hypot(i + p + s[0] - X, j + q + s[1] - Y); if (d < d1) { d2 = d1; d1 = d; id = s[2]; } else if (d < d2) d2 = d; } const e = clamp((d2 - d1 - .05) / .3); h[y * n + x] = e * (2 - e); tone[y * n + x] = id; }
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = y * n + x, g = (p, q) => h[((y + q + n) % n) * n + (x + p + n) % n]; a.set([128 + (g(-2, 0) - g(2, 0)) * 120, 128 + (g(0, -2) - g(0, 2)) * 120, h[o] * 255, tone[o] * 255], o * 4); } return data(a, n);
 }
+// Пол цирка: ромбы в фойе, паркет в залах, ковёр арены со звездой, маты у акробатов. Размеры те же, что в js/circus.js
+const FLOOR = `uniform vec4 spA[6]; uniform vec3 spC[6]; float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+ float ln(float d, float w, float a){ return smoothstep(w + a, w - a, abs(d)); }
+ vec3 circus(vec2 w, float px, vec4 n1, vec4 n2, out vec3 se){ float a = px * .6, X = w.x - 183., Z = w.y, D = length(vec2(X, Z + 150.)); vec3 c, gold = vec3(.95, .62, .2), red = vec3(.52, .05, .09), cream = vec3(.84, .7, .52);
+  float id = floor(Z * 2.6), o = hs(vec2(id, 3.)), k = floor((w.x + o * 5.) / 2.6), tn = hs(vec2(id, k)); vec3 wood = mix(vec3(.26, .11, .06), vec3(.5, .25, .12), tn * .8 + n2.a * .3); wood *= 1. - .5 * max(ln(fract(Z * 2.6) - .5, .5, 0.) * 0. + smoothstep(.47, .5, abs(fract(Z * 2.6) - .5)), smoothstep(.492, .5, abs(fract((w.x + o * 5.) / 2.6) - .5))) * smoothstep(.12, .03, px); c = wood;
+  if (Z > -122.) { vec2 d = vec2(X + Z, X - Z) / 2.6; float ch = mod(floor(d.x) + floor(d.y), 2.); vec2 f = abs(fract(d) - .5); c = mix(cream * .8, vec3(.4, .06, .1), ch) * (.88 + n2.b * .24); c = mix(c, gold, smoothstep(.47 - a * .2, .485, max(f.x, f.y)) * .5); c = mix(c, gold, smoothstep(.12 + a, .12, length(.5 - f) )); }
+  if (Z < -222.) { vec2 d = w / 3.; float ch = mod(floor(d.x) + floor(d.y), 2.); vec2 f = abs(fract(d) - .5); c = mix(vec3(.07, .3, .42), vec3(.12, .42, .5), ch) * (.9 + n2.g * .2); c = mix(c, vec3(.7, .9, .9), smoothstep(.482, .495, max(f.x, f.y)) * .6); float t2 = abs(Z + 232.); c = mix(c, vec3(.78, .2, .22), step(t2, 1.7)); c = mix(c, vec3(1.), ln(t2 - 1.7, .09, a)); }
+  float cx = min(abs(X), D < 26. || Z < -122. && Z > -180. ? abs(Z + 150.) : 99.); if (D > 14.6 && Z > -222.) { float on = smoothstep(2.2 + a, 2.2 - a, cx); vec3 cp = red * (.85 + n2.a * .35); cp = mix(cp, gold, ln(cx - 1.85, .09, a)); cp = mix(cp, gold * .8, ln(cx - 1.55, .03, a)); c = mix(c, cp, on); }
+  if (D < 24.5 && D > 14. && cx > 2.2) c = mix(vec3(.2, .05, .13), gold * .7, smoothstep(.1, .0, abs(fract((D - 15.) / 1.9) - .5) - .42) * 0.);
+  if (D < 14.6) { float an = atan(X, Z + 150.), ry = step(.5, fract(an * 2.546)), st = abs(fract(an * .7958) - .5) * 2.; c = mix(vec3(.62, .07, .1), vec3(.86, .44, .13), ry) * (.86 + n2.a * .3); c = mix(c, vec3(.18, .06, .3), step(D, 5.2)); c = mix(c, gold * .68, smoothstep(a, -a, D - mix(4.6, 1.9, 1. - abs(1. - st)) )); c = mix(c, cream, max(ln(D - 5.4, .13, a), max(ln(D - 9.2, .08, a), ln(D - 12.7, .16, a)))); c = mix(c, vec3(.2, .05, .1), smoothstep(12.9, 13., D)); }
+  se = vec3(0.); for (int i = 0; i < 6; i++) { vec4 s = spA[i]; float d = length(w - s.xy); se += (c * .8 + .06) * spC[i] * s.w * (smoothstep(s.z, s.z - .35, d) + .35 * smoothstep(s.z * 1.7, s.z * .8, d)); }
+  return c; }`;
 let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
 // Лист земли для холмов: рядом с героем клетка в метр, дальше крупнее. Углы всегда попадают в целые метры, поэтому холмы не дрожат
@@ -35,7 +47,7 @@ export class Land {
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * nz * 4); for (let o = 0, q = 0; o < n * nz; o++) { m[q++] = clamp(.5 - Math.min(sd[o], sr[o]) / 3) * 255; m[q++] = clamp(.5 - si[o] / 3) * 255; m[q++] = ao[o] * 255; m[q++] = clamp(.5 - sr[o] / 3) * 255; }
     this.ln = lights; this.lz = Math.round(lights * long / size); this.acc = new Float32Array(this.ln * this.lz * 3); this.ld = new Uint8Array(this.ln * this.lz * 4); this.lt = data(this.ld, this.ln, false, this.lz); const mask = data(m, n, false, nz); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
@@ -46,7 +58,7 @@ export class Land {
 #ifdef HILL
  vec4 hq = HH(vW.xz); vHC = hq.rgb; vHN = vec3(HH(vW.xz - vec2(1., 0.)).a - HH(vW.xz + vec2(1., 0.)).a, 2., HH(vW.xz - vec2(0., 1.)).a - HH(vW.xz + vec2(0., 1.)).a); transformed.y += hq.a; vW.y += hq.a;
 #endif`);
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n#endif\n' + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + '\n#endif\n' + s.fragmentShader
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
           vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); vec4 n3 = vec4(.5), n4 = n3; if (gr > 0.) { n3 = texture2D(tN, q * vec2(1.7, 1.1)); n4 = texture2D(tN, q * vec2(4.9, 2.7) + n3.rg * .1); snow *= .34 + n4.a * .62 + n3.b * .62; snow = mix(snow, snow * vec3(1.35, 1.12, .66), smoothstep(.5, .78, n2.r) * .6); }
@@ -59,16 +71,21 @@ export class Land {
             st = mix(st, mix(vec3(.16, .15, .21), vec3(.46, .43, .52), cb.b * (.5 + .5 * cb.a)) * mix(vec3(1.), vHC, .3), on); edge = hue * hue * (smoothstep(.17, .06, abs(rd + .55)) * 1.1 + smoothstep(1.5, 0., rd) * smoothstep(-1.4, .2, rd) * .1);
           #endif
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
-          vec3 al = mix(mix(snow, st, path), ic, ice); al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
+          vec3 al = mix(mix(snow, st, path), ic, ice); float ci = 0.; vec3 se = vec3(0.);
+          #ifdef HILL
+            vec2 cw = vec2(mod(q.x + 75., 400.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
+            if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
+          #endif
+           al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
           #ifdef HILL
             gN = normalize(hn + vec3(sl.x, 0., sl.y));
           #endif
           
           vec2 g = mod(floor(q * 17.), 3400.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.0735, 1.2881))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
-          float sp = step(.965, h) * tw * smoothstep(.22, .03, length(f)) * (1. - path) * smoothstep(.07, .025, px) * 1.4; vec3 lm = texture2D(tL, mu).rgb; lm = lm * lm * 2.6;
+          float sp = step(.965, h) * tw * smoothstep(.22, .03, length(f)) * (1. - path) * smoothstep(.07, .025, px) * 1.4 * (1. - ci); vec3 lm = texture2D(tL, mu).rgb; lm = lm * lm * 2.6;
           vec4 a1 = texture2D(tN, q * .01 + vec2(t * .006, t * .003)); float ar = smoothstep(.45, .75, a1.r) * aur; vec3 ac = mix(vec3(.05, .7, .55), vec3(.45, .2, .95), smoothstep(.4, .65, a1.g));
-          gE = edge + al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
+          gE = edge + se * ci + al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
         .replace('#include <normal_fragment_maps>', '\n#ifdef HILL\n normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);\n#else\n if (abs(normalize(cross(dFdx(vW), dFdy(vW))).y) > .97) normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);\n#endif\n')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     };

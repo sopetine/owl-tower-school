@@ -11,7 +11,7 @@ const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a']
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)).flat(), D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), base = (r, c = ROCK) => ['disc', c, 0, .06, 0, [r, .14, r]], abs = (o, x, y, z) => o.position.set(x, y - lift(x, z), z);
 // Фигурка танцора для заводных сценок
 const doll = (c, x = 0, z = 0, a = 0) => { const s = Math.sin(a), k = Math.cos(a); return [['cone', c, x, .5, z, [.3, 1, .3]], ['ball', '#efc4a4', x, 1.12, z, .15], ['half', '#2a1c18', x, 1.15, z, .165], ...LR.map(e => ['pill', c, x + k * e * .32, .85, z - s * e * .32, [.09, .34, .09], [0, a, e * 1.2]])]; };
-const TUNE = [0, 2, 4, 4, 5, 4, 2, 0, 1, 3, 4, 2, 1, 0], tune = (Y, n = 14, gap0 = .19) => TUNE.slice(0, n).forEach((k, i) => Y.after(i * gap0, () => sfx.note(k)));
+const TUNE = [0, 2, 4, 4, 5, 4, 2, 0, 1, 3, 4, 2, 1, 0]; export const tune = (Y, n = 14, gap0 = .19) => TUNE.slice(0, n).forEach((k, i) => Y.after(i * gap0, () => sfx.note(k)));
 const jump = (Y, h) => { if (!Y.ride && !Y.air) Y.leap(h); }, HOT = ['#ff7a2a', '#ffd05a', '#ff4a2a'], JET = ['#8ae8ff', '#ffffff', '#5ab8ff'];
 
 // ——— Канатка и фуникулёр: две кабинки, одна вверх, другая вниз. where(k, side) = место, k от 0 до 1
@@ -22,7 +22,7 @@ const LINES = {
 };
 function board(q, W, Y) { const L = LINES[q.K.line], C = W.city[q.K.line], s = q.K.end; if (C.run !== null) { q.cool = 1; Y.onJoy?.('Кабинка в пути. Подожди чуть-чуть!'); return; } const e = C.at === s ? 1 : -1; C.run = 0; sfx.gate(); Y.onJoy?.(L.say); ride(W, Y, L.T, () => { const [x, y, z] = L.where(C.k(e), e); return [x, z, y + L.off - lift(x, z)]; }, () => W.trail(['#ffe0c0', '#ffffff'], STAR, .08), () => { const [x, z] = q.K.out; Y.carryTo?.(x, z); sfx.chime(4); }); }
 // Поездка сидя: ноги не болтаются, высота может быть и ниже земли (на реке)
-function ride(W, Y, time, path, fx, end) { path.low = 1; W.fly(time, path, k => { Y.hero.pose = 'sit'; fx?.(k); }, () => { Y.hero.pose = null; end?.(); }); }
+export function ride(W, Y, time, path, fx, end) { path.low = 1; W.fly(time, path, k => { Y.hero.pose = 'sit'; fx?.(k); }, () => { Y.hero.pose = null; end?.(); }); }
 
 // Кости: точки на гранях и поворот, при котором сверху нужное число
 function* pips() { const S = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, 1], [-1, 1], [1, -1]], 5: [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], 6: [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]] }, P = { 1: (a, b) => [a, .25, b], 6: (a, b) => [a, -.25, b], 2: (a, b) => [a, b, .25], 5: (a, b) => [a, b, -.25], 3: (a, b) => [.25, a, b], 4: (a, b) => [-.25, a, b] }; for (const n in S) for (const [a, b] of S[n]) yield ['ball', '#2a1a24', ...P[n](a * .13, b * .13), .045]; }

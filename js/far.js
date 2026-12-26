@@ -5,7 +5,8 @@ import { clay, LOW } from './core/clay.js';
 import { clouds } from './core/land.js';
 import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ, gap, gapZ } from './core/round.js';
 import { TBILISI } from './tbilisi.js';
-export const LANDS = [TBILISI], ABYSS = -26, SEA = -9;
+import { CIRCUS } from './circus.js';
+export const LANDS = [TBILISI, CIRCUS], ABYSS = -26, SEA = -9;
 const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = FAR + 200;
 const hash = (i, j) => { const s = Math.sin(i * 91.7 + j * 263.3) * 43758.5453; return s - Math.floor(s); };
 export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j = Math.floor(z), u = soft(0, 1, x - i), v = soft(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
@@ -16,6 +17,8 @@ export const landAt = (x, z) => { x = wrap(x); z = wrapZ(z); return x < FAR + 8 
 export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, END + 1.5, 62.4, 4.4, 0]], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
 
 export function farShape() {
+  // У моста в цирк старый склон опускается до моста
+  for (let z = -108; z < -84; z++) for (let x = 108; x < FAR; x++) { const o = (z - EZ) * SX + x - EDGE, k = soft(108, 119, x) * (1 - soft(4, 11, Math.abs(z + 96))); HILL[o] *= 1 - k; }
   const c = new T.Color(), rock = new T.Color('#8a7a9a');
   for (let j = 0; j < SZ; j++) for (let i = FAR - EDGE; i < SX; i++) {
     const o = j * SX + i, x = i + EDGE, z = j + EZ, n = noise(x, z, 9) * .65 + noise(x, z, 3.5) * .35, d = Math.min(x - FAR, END - x), side = HILL[j * SX + (x - FAR < 100 ? FAR - EDGE - 1 : 0)];
@@ -35,7 +38,8 @@ export function plantFar(Y) {
   // Перила вдоль старых земель
   const post = clay([['tube', WOOD, 0, .5, 0, [.09, 1.1, .09]], ['tube', WOOD, 0, .85, 1.5, [.05, 3, .05], [Math.PI / 2, 0, 0]], ['tube', WOOD, 0, .5, 1.5, [.05, 3, .05], [Math.PI / 2, 0, 0]]], LOW);
   for (const x of [FAR - 2.6, EDGE + 1.6]) for (let z = -74; z < 124; z += 3) if (Math.abs(z + 1.5 - 62.4) > 5 && (x < 0 || z > 3 || z + 3 < -3)) leaf.add(post, x, 0, z);
-  for (const s of LR) { F.box(FAR - 2.6, s * 64 + (s > 0 ? 0 : 0), .3, 61, 0, .6); F.box(EDGE + 1.6, s * 52, .3, 52, 0, .6); }
+  F.box(FAR - 2.6, 64, .3, 61, 0, .6); F.box(FAR - 2.6, -48, .3, 45, 0, .6); F.box(FAR - 2.6, -112, .3, 13, 0, .6); // проём на z = -96: мост в цирк
+  for (const s of LR) { F.box(EDGE + 1.6, s * 52, .3, 52, 0, .6); }
   // Каменный мост: быки уходят в облака, по краям перила и огни
   const [x0, z0, x1, , w] = GATE, L = x1 - x0, mx = (x0 + x1) / 2;
   b.add(clay([['slab', STONE, 0, -.3, 0, [L, .56, w]], ...LR.flatMap(s => [['slab', STONE, 0, .45, s * (w / 2 - .15), [L, .9, .3]], ...Array.from({ length: 8 }, (_, i) => ['slab', ['#8a8298', '#d8d0dc'], -L / 2 + 1 + i * (L - 2) / 7, .62, s * (w / 2 - .15), [.5, 1.25, .5]])]), ...[-6.6, 0, 6.6].map(x => ['slab', ['#3a3450', '#a098ac'], x, -8, 0, [2, 15, w - .6]]), ...[-9.9, -3.3, 3.3, 9.9].map(x => [new T.TorusGeometry(1, .28, 5, 12, Math.PI), STONE, x, -3, 0, [2.2, 2.2, w * 1.7]])], LOW), mx, 0, z0);
@@ -46,7 +50,7 @@ export function plantFar(Y) {
   for (const x of [FAR - 2, TBILISI.box[0] + 3.4, TBILISI.box[2] - 3.4, EDGE + 1.4]) F.box(x, 62.4, .3, 2.4, 0, 1);
   // Летающие островки с деревцами
   const isle = clay([['cone', ['#4a3a5a', '#9a86a8'], 0, -1.6, 0, [2.2, 3.4, 2.2], [Math.PI, 0, 0]], ['disc', ['#5a7a3a', '#9ac05a'], 0, .1, 0, [2.2, .4, 2.2]], ['tube', WOOD, .4, .9, 0, [.13, 1.5, .13]], ['low', ['#c85a2a', '#ffb45a'], .4, 2.1, 0, [.95, .85, .95]], ['low', ['#5a8a3a', '#b0d86a'], -.9, .5, .6, .42]], LOW); Y.isles = [];
-  for (const [x, z, y, k] of [[133, -14, -2.4, 1], [134, 16, -3.4, 1.3], [131, 38, -1.6, .8], [135, 84, -3, 1.2], [132, -46, -3.6, 1.4], [135, -72, -2, .9], [236, 0, -3, 1.5], [240, 34, -1.4, 1], [234, -40, -2.6, 1.3], [238, 92, -2.8, 1.2], [160, -92, -3, 1.4], [190, -90, -1.8, 1], [214, -96, -3.4, 1.5], [314, 10, -2, 1.2], [316, 40, -3, 1]]) { const o = new T.Mesh(isle, Y.clayM); o.position.set(x, y + 1.6, z); o.scale.setScalar(k); o.matrixAutoUpdate = true; o.userData.y = y + 1.6; Y.scene.add(o); Y.isles.push(o); Y.alive.push({ x, z, f: (dt, t) => { o.position.y = o.userData.y + Math.sin(t * .6 + x) * .35; o.rotation.y += dt * .08; } }); }
+  for (const [x, z, y, k] of [[133, -14, -2.4, 1], [134, 16, -3.4, 1.3], [131, 38, -1.6, .8], [135, 84, -3, 1.2], [132, -46, -3.6, 1.4], [135, -72, -2, .9], [236, 0, -3, 1.5], [240, 34, -1.4, 1], [234, -40, -2.6, 1.3], [238, 92, -2.8, 1.2], [314, 10, -2, 1.2], [316, 40, -3, 1]]) { const o = new T.Mesh(isle, Y.clayM); o.position.set(x, y + 1.6, z); o.scale.setScalar(k); o.matrixAutoUpdate = true; o.userData.y = y + 1.6; Y.scene.add(o); Y.isles.push(o); Y.alive.push({ x, z, f: (dt, t) => { o.position.y = o.userData.y + Math.sin(t * .6 + x) * .35; o.rotation.y += dt * .08; } }); }
   const sea = Y.sea = clouds({ y: SEA, dark: '#4a3a80', light: '#ffd0b8', low: '#6a5088', far: 110 }); sea.matrixAutoUpdate = false; sea.visible = false; sea.renderOrder = 1; Y.scene.add(sea);
 }
 // Каждый кадр: облака внизу видны только у пропасти. Кто сел мимо земли, того облачко возвращает на берег

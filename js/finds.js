@@ -6,6 +6,7 @@ import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, GLOW, words } from './core/fx.js';
 import { SOUVENIRS } from './data/tbilisi.js';
+import { PROPS } from './data/circus.js';
 import { landAt, LANDS } from './far.js';
 import { SIZE, EDGE, gap, wrap, gapZ, wrapZ } from './core/round.js';
 import { sfx } from './core/sound.js';
@@ -23,7 +24,7 @@ const FINDS = {
   wing: { w: 2, n: 10, fly: 1, shiny: 1, c: '#ffe07a', parts: [['ball', ['#c98a1e', '#ffe58a'], 0, 0, 0, .2], ...LR.flatMap(s => [0, 1, 2].map(i => ['ball', ['#cfe0ff', '#ffffff'], s * (.3 + i * .14), .06 + i * .05, 0, [.17, .03, .1 - i * .02], [0, 0, s * .3]]))] },
   potion: { w: 13, n: 0, shiny: 1, c: '#c88aff', charm: 1, parts: [['ball', ['#7a3cd8', '#e0b0ff'], 0, -.06, 0, .25], ['tube', '#e6f2ff', 0, .22, 0, [.08, .22, .08]], ['ring', '#f6faff', 0, .32, 0, [.09, .09, .3], [Q, 0, 0]], ['tube', '#9a6a3a', 0, .38, 0, [.06, .12, .06]], ['ball', '#ffffff', -.1, .04, .19, .045]] },
 };
-Object.assign(FINDS, TREATS, SOUVENIRS);
+Object.assign(FINDS, TREATS, SOUVENIRS, PROPS);
 // Зелья меняют героя на несколько секунд
 export const CHARMS = { grow: ['Зелье роста', '#8dff7a'], tiny: ['Зелье крошки', '#ffb0e0'], fast: ['Зелье скорости', '#ffe04a'], rainbow: ['Радужное зелье', '#ff8ad8'], hop: ['Прыгучее зелье', '#6affc8'], magnet: ['Зелье притяжения', '#6ab8ff'], light: ['Зелье сияния', '#fff0b0'] };
 const bag = z => Object.entries(FINDS).filter(([, f]) => f.z === z).flatMap(([k, f]) => Array(f.w).fill(k)), BAG = bag(undefined), BAGS = [0, 1, 2, 3, 4, 5, ...LANDS.map((_, i) => 6 + i)].map(bag);
