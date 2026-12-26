@@ -45,6 +45,9 @@ def girl(p):
             else: tx=np.clip(q[0]*1.25,-.24,.24); tz=np.interp(y,ys,zb)-.035-off*.7
             x=q[0]*(1-f)+tx*f; z=q[2]*(1-f)+tz*f; path.append([x,y,z]); nr.append(unit(o*(1-g*.7)+np.array([s1*.25,0,1. if kind=='f' else -1.])*g*.9))
         X=np.r_[X,path]; Nm=np.r_[Nm,nr]
+        # Чуть смещённый пробор и мягкий изгиб прядей у висков.
+        X[:n1,0]+=.014*(1-t)**2+.013*np.sin(t*np.pi)*np.sin(ph)-s1*.004*(1-t)
+        X[:n1,1]+=(.012*np.cos(ph)+.014)*np.sin(t*np.pi)
         for _ in range(7): X[1:-1]=X[1:-1]*.5+(X[:-2]+X[2:])*.25; Nm[1:-1]=Nm[1:-1]*.5+(Nm[:-2]+Nm[2:])*.25
         L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(X,axis=0),axis=1))]; T=L/L[-1]; A=ss(.3,.95,T)*1.25*amp; wv=c['wave']; Sd=unit(np.cross(unit(np.gradient(X,axis=0)),Nm)); an=L/wv[1]*2*np.pi+ph; X=X+Sd*(np.sin(an)*wv[0]*A)[:,None]+Nm*((np.cos(an)*.75+.5)*wv[0]*A)[:,None]
         W=w*(.45+.55*ss(0,.18,T))*(1+.12*np.sin(an*1.0))*(1-.9*ss(.86,1,T)**1.5); k=rng.uniform(.86,1.12); col=np.array([np.interp(T,[0,.3,.62,1],[root[j],mid[j]*.94,mid[j],tip[j]]) for j in range(3)]).T*k; 
@@ -57,8 +60,8 @@ def girl(p):
             if f<.75: az0=np.sign(u)*(.012/np.sin(max(p0,.12))) if f<.5 else np.sign(u)*(np.pi-.35)
             strand(az0,p0,az1+rng.normal()*.03,off+rng.normal()*.004,w*rng.uniform(.85,1.2),c['long']*rng.uniform(.86,1.06)*(1 if kind=='f' else 1.04),kind,az1*2.3+lay*1.7+rng.normal()*.35)
     for s1 in (1,-1):
-        for i in range(7): strand(s1*.012,1.0-.05*i+rng.normal()*.01,s1*(.86+.045*i),.028+.008*(i%3),.05*rng.uniform(.8,1.1),c['long']*rng.uniform(.9,1.04),'f',s1*2+i*.5,bl=True)
-        for i in range(3): strand(s1*.012,1.0,s1*(.8+.03*i),.016+.006*i,.016,c['long']*rng.uniform(.55,.8),'f',i*2.,bl=i<2,amp=.7)
+        for i in range(7): strand(s1*.012,1.0-.05*i+rng.normal()*.01,s1*(.86+.045*i),.028+.008*(i%3),.05*rng.uniform(.8,1.1),c['long']*rng.uniform(.9,1.04),'f',s1*2+i*.5,bl=i in (0,3))
+        for i in range(3): strand(s1*.012,.97+.028*i,s1*(.61+.078*i),.022+.006*i,.007+.002*i,c['long']*rng.uniform(.55,.8),'f',i*2.,bl=i==0,amp=.7)
     return H.out()
 def boy(p):
     sk=Skull(p); H=Hair(); rng=np.random.default_rng(9); c=p.c; root,mid,tip=[hexc(x) for x in c['hair'][:3]]; E=p.eye['l']; hl=lambda a: np.interp(abs(a),[0,.5,.85,1.15,1.5,1.9,2.5,np.pi],[1.08,1.12,1.2,1.55,1.6,1.95,2.12,2.15]); cap(H,sk,hl,root*.62,off=.008)
@@ -67,11 +70,11 @@ def boy(p):
     def strand(d0,d1,off,w,lift,sweep):
         a=np.arccos(np.clip(d0@d1,-1,1)); 
         if a<.05: return
-        n=9; t=np.linspace(0,1,n); ax=unit(np.cross(d0,d1)); D0=np.array([(np.sin((1-x)*a)*d0+np.sin(x*a)*d1)/np.sin(a) for x in t]); D0=unit(D0+ax*(np.sin(t*np.pi)*sweep)[:,None]); X=sk.at(D0,0)+D0*(off*(.3+.7*np.sin(np.minimum(1,t*2.2+.1)*np.pi/2))+lift*np.sin(t*np.pi)*.5-.012*ss(.75,1,t))[:,None]; W=w*(.5+.5*ss(0,.25,t))*(1-.88*ss(.6,1,t)); k=rng.uniform(.84,1.14); col=np.array([np.interp(t,[0,.45,1],[root[j],mid[j],tip[j]]) for j in range(3)]).T*k; w4=np.zeros((n,4)); w4[:,0]=1; H.ribbon(X,D0,W,col,w4,rng,tw=rng.normal()*.3,bulge=.36)
+        n=9; t=np.linspace(0,1,n); ax=unit(np.cross(d0,d1)); D0=np.array([(np.sin((1-x)*a)*d0+np.sin(x*a)*d1)/np.sin(a) for x in t]); D0=unit(D0+ax*(np.sin(t*np.pi)*sweep)[:,None]); X=sk.at(D0,0)+D0*(off*(.3+.7*np.sin(np.minimum(1,t*2.2+.1)*np.pi/2))+lift*np.sin(t*np.pi)*.5-.012*ss(.75,1,t))[:,None]; W=w*(.5+.5*ss(0,.25,t))*(1-.88*ss(.6,1,t)); k=rng.uniform(.84,1.14); col=np.array([np.interp(t,[0,.45,1],[root[j],mid[j],tip[j]]) for j in range(3)]).T*k; w4=np.zeros((n,4)); w4[:,0]=1; H.ribbon(X,D0,W,col,w4,rng,tw=rng.normal()*.3,bulge=.28)
     for lay,(n,p0,off,w,ln) in enumerate(((44,.95,.014,.07,1.),(46,.62,.026,.066,1.),(44,.3,.04,.062,1.),(26,.04,.05,.058,.8))):
         for i in range(n):
-            az=-np.pi+(i+.5+rng.normal()*.18)/n*2*np.pi; e=end(az)+rng.normal()*.035; d1=pol(az+(.1 if abs(az)<.9 else 0),e*ln+(1-ln)*.9); b=unit(crown*(1-p0)+pol(az,max(.3,p0+.15))*p0) if p0>.1 else unit(crown+pol(az,.5)*.12); strand(b,d1,off+rng.normal()*.004,w*rng.uniform(.8,1.2),.012*lay,rng.normal()*.035+(.05 if abs(az)<1 else 0))
-    for i in range(16): az=(i/15-.5)*1.5; strand(unit(crown*.55+pol(az,.7)*.6),pol(az+.1+rng.normal()*.05,end(az)+rng.uniform(-.02,.07)),.05+rng.normal()*.005,.034*rng.uniform(.7,1.2),.018,.05+rng.normal()*.05)
+            az=-np.pi+(i+.5+rng.normal()*.18)/n*2*np.pi; e=end(az)+np.clip(rng.normal()*.047,-.08,.06)+.042*np.cos(az*9)*np.exp(-az**2/.45); d1=pol(az+(.08*np.cos(az*5) if abs(az)<.9 else 0),e*ln+(1-ln)*.9); b=unit(crown*(1-p0)+pol(az,max(.3,p0+.15))*p0) if p0>.1 else unit(crown+pol(az,.5)*.12); strand(b,d1,off+rng.normal()*.004,w*rng.uniform(.8,1.2),.012*lay,rng.normal()*.035+(.05 if abs(az)<1 else 0))
+    for i in range(16): az=(i/15-.5)*1.5; strand(unit(crown*.55+pol(az,.7)*.6),pol(az+.1+rng.normal()*.05,end(az)+rng.uniform(-.065,.045)),.05+rng.normal()*.005,.021*rng.uniform(.6,1.35),.018,.05+rng.normal()*.05)
     for i in range(7): az=rng.uniform(-np.pi,np.pi); strand(unit(crown+pol(az,.4)*.2),unit(crown+pol(az,.9)*.9),.062,.026,.03,rng.normal()*.1)
     return H.out()
 def streaks(n=256):

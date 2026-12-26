@@ -9,7 +9,7 @@ def ao(P,Nr,T,name='',rays=64,occ=None,cell=.011):
         u=unit(np.cross(d,[.3,1,.2])); v=np.cross(d,u); g=lambda R:((R@np.c_[u,v])/cell+400).astype(int); q=g(Q); m=np.full((800,800),-9.); np.maximum.at(m,(q[:,0],q[:,1]),Q@d); w=np.maximum(Nr@d,0)*(.75+.25*d[1]); x=g(X); vis+=w*(m[x[:,0],x[:,1]]<X@d+.006); tot+=w
     return vis/np.maximum(tot,1e-6)
 EX=lambda n:f'expression/units/caucasian/{n}'
-MORPH={'blink':{'eye-left-closure':1,'eye-right-closure':1},'smile':{'mouth-corner-puller':1.,'eye-left-slit':.25,'eye-right-slit':.25},'open':{'mouth-open':.75},'sad':{'eyebrows-left-inner-up':1,'eyebrows-right-inner-up':1,'mouth-depression':.8},'brow':{'eyebrows-left-up':1,'eyebrows-right-up':1,'eye-left-opened-up':.7,'eye-right-opened-up':.7}}
+MORPH={'blink':{'eye-left-closure':1,'eye-right-closure':1},'smile':{'mouth-corner-puller':.64,'eye-left-slit':.16,'eye-right-slit':.16},'open':{'mouth-open':.75},'sad':{'eyebrows-left-inner-up':1,'eyebrows-right-inner-up':1,'mouth-depression':.8},'brow':{'eyebrows-left-up':1,'eyebrows-right-up':1,'eye-left-opened-up':.7,'eye-right-opened-up':.7}}
 def split(F,uvf):
     """вершины с развёрткой: шов сзади раздваиваем"""
     key={}; P=[];U=[];T=[]
@@ -28,11 +28,13 @@ def morphs(p,ix,extra=None):
     for n,m in MORPH.items(): d=sum(k*p.T(EX(t)) for t,k in m.items()); o[n]=d[ix]
     return o
 def head_mesh(G,p,skin=None,parent=None,only=None):
-    V=p.V; F=[[a for a,_ in q] for q in HF]; sk=Skin(p); im=sk.paint(); im.save(f'skin_{p.c["name"]}.png'); uvf=np.zeros((N,2)); uvf[sk.fv]=sk.uv(V[sk.fv]); ix,U,T=split(F,uvf); Tn=tris(F); Nr=normals(V,Tn); A=np.ones(N); A[sk.fv]=ao(V[sk.fv],Nr[sk.fv],np.searchsorted(sk.fv,Tn)); a=.42+.58*ss(.08,.95,A); C=np.c_[a**.8,a**1.12,a**1.2]
-    inner={v for q in HF for v,t in q if find(t)!=main}; ear=set(np.where(np.abs(V[:,0])>p.eye['l'][0]*1.9)[0]); mo={v for v in inner if np.linalg.norm(V[v]-p.mouth)<p.er*3.2 and V[v,2]<p.mouth[2]+.01 and v not in ear}; lip0=set(loops[0]); C[[v for v in mo if v not in lip0]]*=np.array([.42,.16,.17]); 
+    V=p.V; F=[[a for a,_ in q] for q in HF]; sk=Skin(p); im=sk.paint(); im.save(f'skin_{p.c["name"]}.png'); uvf=np.zeros((N,2)); uvf[sk.fv]=sk.uv(V[sk.fv]); ix,U,T=split(F,uvf); Tn=tris(F); Nr=normals(V,Tn); A=np.ones(N); A[sk.fv]=ao(V[sk.fv],Nr[sk.fv],np.searchsorted(sk.fv,Tn)); a=.59+.41*ss(.08,.9,A); C=np.c_[a**.8,a**1.12,a**1.2]
+    # Затемняем весь внутренний остров рта, включая дальнюю стенку при улыбке.
+    lips=set(loops[0]); mouth={find(t) for q in HF for v,t in q if v in lips}-{main}
+    C[list({v for q in HF for v,t in q if find(t) in mouth}-lips)]*=np.array([.16,.035,.044])
     j,w=top4(SW[ix]); m=G.mat('skin',G.img(im,q=90),rough=.55); return G.mesh('head',V[ix],T,Nr[ix],U,C[ix],j if skin is not None else None,w,m,morphs(p,ix),skin,parent)
 def eyes(G,p,parent=None):
-    tx=G.mat('eye',G.img(eyetex(p.c),q=92),rough=.1); r=p.er*p.c.get('eyek',1.); P=[];U=[];T=[]; A,Bn=14,22
+    tx=G.mat('eye',G.img(eyetex(p.c),q=92),rough=.26); r=p.er*p.c.get('eyek',1.); P=[];U=[];T=[]; A,Bn=14,22
     for i in range(A+1):
         for k in range(Bn+1): a=i/A*1.75; b=k/Bn*2*np.pi; P.append((np.sin(a)*np.cos(b)*r,np.sin(a)*np.sin(b)*r,np.cos(a)*r+r*.09*np.exp(-(a/.42)**4))); q=min(1,np.sin(min(a,np.pi/2))); U.append((.5+q*np.cos(b)*.5,.5-q*np.sin(b)*.5))
     for i in range(A):

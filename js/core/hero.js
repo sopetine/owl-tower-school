@@ -30,7 +30,7 @@ export const HAT_IDS = Object.keys(HATS), hatModel = id => clay(HATS[id]);
 const COVER = { witch: [.62, -.12, .5], beanie: [.05, .3, .49], owl: [.05, .3, .49], dragon: [.05, .3, .49], pumpkin: [.62, -.12, .5], top: [.62, -.12, .5], cake: [.7, -.1, .5] }; // край шапки: высота, наклон, радиус. Выше края волосы прижаты
 
 // Настроение = веса гримас: blink, smile, open, sad, brow
-const MOOD = { calm: { smile: .15 }, joy: { smile: 1, open: .4 }, wow: { open: .85, brow: 1 }, sad: { sad: 1 }, talk: { smile: .3 }, think: { brow: .45 } };
+const MOOD = { calm: { smile: .15 }, joy: { smile: 1, open: .26 }, wow: { open: .85, brow: 1 }, sad: { sad: 1 }, talk: { smile: .3 }, think: { brow: .45 } };
 // Палочки: модель, цвета лучей, форма искр, сколько лучей летит сразу
 const shaft = (a, b, L = .42) => [['tube', [a, b], 0, L / 2 - .05, 0, [.0105, L, .0105]], ['tube', a, 0, -.02, 0, [.016, .13, .016]]];
 export const WANDS = {
@@ -111,7 +111,9 @@ export class Hero {
     // лицо: гримаса, моргание, речь, взгляд
     if ((this.moodT -= dt) < 0) this.mood = 'calm'; const M = MOOD[this.mood] ?? MOOD.calm, F = this.face0; for (const k in F) F[k] = damp(F[k], M[k] ?? 0, 13, dt); const open = this.mood === 'talk' ? .3 + .3 * Math.sin(t * 17) * Math.sin(t * 6.1 + 1) : F.open, bl = t % 3.7, blink = Math.max(F.blink, bl < .16 ? Math.sin(bl / .16 * Math.PI) : 0);
     for (const m of this.masks) { const d = m.morphTargetDictionary, i = m.morphTargetInfluences; i[d.blink] = blink; i[d.smile] = F.smile; i[d.open] = open; i[d.sad] = F.sad; i[d.brow] = F.brow; } this.hands.forEach(m => { m.morphTargetInfluences[0] = p === 'sit' || this.wand.visible && m.name === 'hand_R' ? 1 : .12; });
-    if ((this.lookT -= dt) < 0) { this.lookT = rnd(.9, 3.2); this.lx = rnd(-.22, .22); this.ly = rnd(-.08, .1); } const th = this.mood === 'think'; this.gx = damp(this.gx, th ? .3 : this.lx, 18, dt); this.gy = damp(this.gy, th ? .24 : this.ly, 18, dt); for (const e of this.eyes) e.rotation.set(-this.gy, this.gx, 0);
+    if ((this.lookT -= dt) < 0) { this.lookT = rnd(.9, 3.2); this.lx = rnd(-.22, .22); this.ly = rnd(-.08, .1); } const th = this.mood === 'think', drift = this.look ? .22 : 1;
+    // Шея и голова уже повернулись на 85% угла. Глаза доводят взгляд до цели.
+    this.gx = damp(this.gx, th ? .3 : this.hx * .15 + this.lx * drift, 18, dt); this.gy = damp(this.gy, th ? .24 : this.hy * .15 + this.ly * drift, 18, dt); for (const e of this.eyes) e.rotation.set(-this.gy, this.gx, 0);
     { // голова и глаза поворачиваются к точке look
       let x = 0, y = 0; if (this.look) { const b = this.bone; b.head.getWorldPosition(v); v.sub(this.look).negate().applyQuaternion(q.copy(this.root.quaternion).invert()); x = clamp(Math.atan2(v.x, v.z), -.9, .9); y = clamp(Math.atan2(v.y, Math.hypot(v.x, v.z)), -.5, .75); }
       this.hx = damp(this.hx, x, 7, dt); this.hy = damp(this.hy, y, 7, dt); if (Math.abs(this.hx) + Math.abs(this.hy) > .001) for (const [n, k] of [['neck', .35], ['head', .5]]) this.bone[n].quaternion.premultiply(q.setFromEuler(E.set(-this.hy * k, this.hx * k, 0, 'YXZ')));

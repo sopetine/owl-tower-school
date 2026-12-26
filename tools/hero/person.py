@@ -23,5 +23,10 @@ class Person:
         body=shape('male',c['years']); head=shape(c['sex'],c['years'],weight=c.get('fat',.5),face={**c['face'],**{'expression/units/caucasian/'+k:v for k,v in c.get('mimic',{}).items()}}); head=head+(joint(body,'neck')-joint(head,'neck'))
         V=body+(head-body)*ss(.05,.9,hw)[:,None]; piv=joint(V,'head')*.6+joint(V,'neck')*.4; V=V+(V-piv)*((c['big']-1)*ss(0,1,HW))[:,None]
         leg=joint(V,'l-upper-leg')[1]; g=V[:,1].min(); V[:,1]=np.where(V[:,1]<leg,leg+(V[:,1]-leg)*c.get('leg',1),V[:,1]); g=V[:13380,1].min(); top=V[:13380,1].max(); k=c['tall']/(top-g); s.k=k; V=(V-[0,g,0])*k; s.V=V; s.c=c; s.T=lambda n:target(n)*k*c['big']
+        # Немного раздвигаем глаза вместе с веками и суставами, опускаем кончик носа.
+        eye=joint(V,'l-eye'); h=eye[1]-V[loops[0],1].mean(); x,y,z=(V-eye*[0,1,1]).T/h
+        front=ss(-.35,0,z); lateral=ss(.08,.34,abs(x))*ss(1.25,.78,abs(x))
+        V[:,0]+=np.sign(x)*h*.041*lateral*ss(.58,.2,abs(y))*front
+        V[:,1]-=h*.091*ss(.48,.16,abs(x))*ss(.5,.12,abs(y+.49))*front
         s.J=np.array([joint(V,b[2]) for b in BONES]); n,cz=s.J[BI['neck']],s.J[BI['chest']][2]; s.J=np.r_[s.J,[[0,n[1]-.12,cz-.13],[0,.86,cz-.22],[.17,n[1]+.1,.06],[-.17,n[1]+.1,.06],[0,n[1]+.1,-.12]]]; s.eye={q:joint(V,q+'-eye') for q in 'lr'}; s.er=float(np.median(np.linalg.norm(V[sorted({a for q in GR['helper-l-eye'] for a,_ in q})]-s.eye['l'],axis=1)))
         s.mouth=V[loops[0]].mean(0)

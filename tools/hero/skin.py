@@ -33,11 +33,11 @@ class Skin:
             I=[v for v,q in src.items() if q==k]; Q=V[I]; o=np.argsort(np.arctan2(Q[:,1]-cen[1],Q[:,0]-cen[0])); return Q[o]
         o=ring(c['lipring']); L=layer(); d=ImageDraw.Draw(L); d.polygon(px(o),fill=255); put(L,c['lip'],c.get('lipa',.55),4.5); up=o.copy(); up[:,1]=np.maximum(up[:,1],mc[1]); L=layer(); d=ImageDraw.Draw(L); d.polygon(px(up),fill=255); put(L,c['lipdark'],.2,4)
         L=layer(); d=ImageDraw.Draw(L); low=ring(2); lo=low[low[:,1]<mc[1]]; q=lo.mean(0); u=np.array(px(q)[0]); d.ellipse([u[0]-60*K,u[1]-5*K,u[0]+60*K,u[1]+9*K],fill=255); put(L,'#ffd9cf',.32,7)
-        L=layer(); d=ImageDraw.Draw(L); z=ring(0); d.line(px(z)+px(z[:1]),fill=255,width=7*K); put(L,'#7c3336',.55,1.8)
+        L=layer(); d=ImageDraw.Draw(L); z=ring(0); d.line(px(z)+px(z[:1]),fill=255,width=7*K); put(L,'#893f38',.38,2.3)
         # веки: линия ресниц и складка
         for n,L0 in enumerate(loops[2:4]):
             cen=V[L0].mean(0); r2=rings(L0,11); z=ring(2,r2,cen); upm=z[:,1]>cen[1]-.001
-            L=layer(); d=ImageDraw.Draw(L); w=z[upm]; w=w[np.argsort(w[:,0])]; d.line(px(w),fill=255,width=int(c['liner']*K)); put(L,'#3a2320',.8,1.8); L=layer(); d=ImageDraw.Draw(L); w=z[~upm]; w=w[np.argsort(w[:,0])]; d.line(px(w),fill=255,width=5*K); put(L,'#7a4a40',.55,1.8)
+            L=layer(); d=ImageDraw.Draw(L); w=z[upm]; w=w[np.argsort(w[:,0])]; d.line(px(w),fill=255,width=int(c['liner']*K)); put(L,'#482f25',.62,2.1); L=layer(); d=ImageDraw.Draw(L); w=z[~upm]; w=w[np.argsort(w[:,0])]; d.line(px(w),fill=255,width=3*K); put(L,'#915e4d',.35,2.2)
             cr=ring(9,r2,cen); cr=cr[cr[:,1]>cen[1]+.006]; cr=cr[np.argsort(cr[:,0])]; L=layer(); d=ImageDraw.Draw(L); d.line(px(cr[1:-1]),fill=255,width=4*K); put(L,'#9a5c50',.34,3.2)
         # брови: короткие волоски вдоль дуги
         B=c['brow']; pts=np.array(B['pts'])
@@ -55,9 +55,9 @@ class Skin:
             x=rng.normal()*E[0]*1.05; y=E[1]-h*(.36+abs(rng.normal())*.13)-abs(x)*.12; a,b=th(x,y); u,v=(.5+np.sign(a)*.4*abs(a/rad)/(np.pi/2))*SZ*K,(s.y1-b)/(s.y1-s.y0)*SZ*K; z=rng.uniform(1.4,2.9)*K; d.ellipse([u-z,v-z*.9,u+z,v+z*.9],fill=int(rng.uniform(110,230)))
         put(L,'#a8643f',.5,.9); im+=rng.normal(size=(SZ,SZ,1))*.006; return Image.fromarray((im.clip(0,1)*255).astype('u1'))
 def eyetex(c,n=256):
-    y,x=np.mgrid[0:n,0:n]; x=(x+.5)/n*2-1; y=(y+.5)/n*2-1; r=np.hypot(x,y); an=np.arctan2(y,x); rng=np.random.default_rng(4); im=np.ones((n,n,3))*hexc('#f3efee'); im*=1-.3*ss(.5,1,r)[...,None]*np.array([.5,1,1]); I=c['irisr']; q=np.clip(r/I,0,1); f=np.zeros_like(r)
+    y,x=np.mgrid[0:n,0:n]; x=(x+.5)/n*2-1; y=(y+.5)/n*2-1; r=np.hypot(x,y); an=np.arctan2(y,x); rng=np.random.default_rng(4); im=np.ones((n,n,3))*hexc('#e5ded9'); im*=1-.3*ss(.5,1,r)[...,None]*np.array([.5,1,1]); I=c['irisr']; q=np.clip(r/I,0,1); f=np.zeros_like(r)
     for k in range(60): f+=np.maximum(0,np.cos(an*1+rng.uniform(0,6.28)))**rng.integers(200,900)*rng.uniform(.3,1)
-    ir=hexc(c['iris'][0])*(1-ss(.35,.95,q))[...,None]+hexc(c['iris'][1])*ss(.35,.95,q)[...,None]; ir=ir*(1+.5*(f.clip(0,1)*ss(.3,.6,q)*(1-ss(.8,1,q)))[...,None]); ir=ir+hexc(c['iris'][2])*(.5*np.exp(-((q-.5)/.12)**2))[...,None]; ir*=(1-.62*ss(.82,1,q))[...,None]; ir*=(1+.35*ss(-.1,.5,y/I)*ss(1,.5,q))[...,None]
-    m=ss(I+.02,I-.02,r)[...,None]; im=im*(1-m)+ir*m; p=ss(I*.44+.015,I*.44-.015,r)[...,None]; im=im*(1-p)+np.array([.03,.025,.035])*p; sh=(1-.5*ss(-.12,-.62,y))[...,None]; im*=sh
-    for (a,b,w,al) in ((.17,-.2,.085,1.),(-.17,.17,.05,.45)): g=al*np.exp(-(((x-a)/w)**4+((y-b)/w)**4)); im=im*(1-g[...,None])+g[...,None]
+    ir=hexc(c['iris'][0])*(1-ss(.35,.95,q))[...,None]+hexc(c['iris'][1])*ss(.35,.95,q)[...,None]; ir=ir*(1+.5*(f.clip(0,1)*ss(.3,.6,q)*(1-ss(.8,1,q)))[...,None]); ir=ir+hexc(c['iris'][2])*(.24*np.exp(-((q-.5)/.16)**2))[...,None]; ir*=(1-.62*ss(.82,1,q))[...,None]; ir*=(1+.35*ss(-.1,.5,y/I)*ss(1,.5,q))[...,None]
+    m=ss(I+.02,I-.02,r)[...,None]; im=im*(1-m)+ir*m; p=ss(I*.49+.015,I*.49-.015,r)[...,None]; im=im*(1-p)+np.array([.03,.025,.035])*p; sh=(1-.5*ss(-.12,-.62,y))[...,None]; im*=sh
+    for (a,b,w,al) in ((-.15,-.17,.068,.96),(.14,.13,.029,.4)): g=al*np.exp(-(((x-a)/w)**2+((y-b)/w)**2)); im=im*(1-g[...,None])+g[...,None]
     return Image.fromarray((im.clip(0,1)*255).astype('u1'))
