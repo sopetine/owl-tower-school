@@ -3,8 +3,8 @@ import { V3, clamp } from './engine.js';
 const joy = document.createElement('div'); joy.id = 'joy'; joy.innerHTML = '<i></i>';
 const KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 export class Walker {
-  // free(x, z) = можно ли встать; bounds = [x0, z0, x1, z1]
-  constructor(mode, { speed = 5.6, free, bounds, onTap } = {}) { Object.assign(this, { mode, speed, free, bounds, onTap, path: [], keys: new Set(), dir: V3(), on: true }); this.kd = e => { if (KEY[e.code]) { this.keys.add(e.code); this.path = []; e.preventDefault(); } }; this.ku = e => this.keys.delete(e.code); }
+  // free(x, z) = можно ли встать; bounds = [x0, z0, x1, z1] или одно число: столько метров вокруг героя
+  constructor(mode, { speed = 5.6, free, bounds, onTap } = {}) { Object.assign(this, { mode, speed, free, bounds, onTap, path: [], keys: new Set(), dir: V3(), on: true }); mode.multi = true; this.kd = e => { if (KEY[e.code]) { this.keys.add(e.code); this.path = []; e.preventDefault(); } }; this.ku = e => this.keys.delete(e.code); }
   attach() { addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); document.body.append(joy); }
   detach() { removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); joy.remove(); this.stop(); }
   stop() { this.ptr = null; this.path = []; this.keys.clear(); joy.classList.remove('on'); }
@@ -13,12 +13,14 @@ export class Walker {
   up(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; if (!p.moved && performance.now() - p.t < 420) { const g = this.mode.ground(p.x, p.y); if (g && !this.onTap?.(p.x, p.y, g)) this.go(g.x, g.z); } this.ptr = null; joy.classList.remove('on'); }
   // Поиск пути по клеткам (A*), затем спрямление
   go(tx, tz) {
-    const [x0, z0, x1, z1] = this.bounds, C = .7, W = Math.ceil((x1 - x0) / C), H = Math.ceil((z1 - z0) / C), me = this.mode.pos, cell = (x, z) => [clamp(Math.floor((x - x0) / C), 0, W - 1), clamp(Math.floor((z - z0) / C), 0, H - 1)], at = (i, j) => [x0 + (i + .5) * C, z0 + (j + .5) * C], memo = new Map(), ok = (i, j) => { const k = j * W + i; if (!memo.has(k)) memo.set(k, this.free(...at(i, j))); return memo.get(k); };
+    const B = this.bounds, o = this.mode.pos, [x0, z0, x1, z1] = B.length ? B : [o.x - B, o.z - B, o.x + B, o.z + B], C = .7, W = Math.ceil((x1 - x0) / C), H = Math.ceil((z1 - z0) / C), me = this.mode.pos, cell = (x, z) => [clamp(Math.floor((x - x0) / C), 0, W - 1), clamp(Math.floor((z - z0) / C), 0, H - 1)], at = (i, j) => [x0 + (i + .5) * C, z0 + (j + .5) * C], memo = new Map(), ok = (i, j) => { const k = j * W + i; if (!memo.has(k)) memo.set(k, this.free(...at(i, j))); return memo.get(k); };
     let [gi, gj] = cell(tx, tz); const [si, sj] = cell(me.x, me.z); if (!ok(gi, gj)) { let b = 1e9, bi, bj; for (let r = 1; r < 9 && b > 1e8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = gi + i, c = gj + j; if (a < 0 || c < 0 || a >= W || c >= H || !ok(a, c)) continue; const d = i * i + j * j; if (d < b) { b = d; bi = a; bj = c; } } if (bi === undefined) return; gi = bi; gj = bj; [tx, tz] = at(gi, gj); }
     const open = [[0, si, sj]], G = new Map([[sj * W + si, 0]]), from = new Map(); let n = 0, best = null, bh = 1e9; while (open.length && n++ < 5000) { let m = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i; const [, i, j] = open.splice(m, 1)[0], k = j * W + i, h = Math.hypot(i - gi, j - gj); if (h < bh) { bh = h; best = k; } if (i === gi && j === gj) break; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { if (!p && !q) continue; const a = i + p, b = j + q; if (a < 0 || b < 0 || a >= W || b >= H || !ok(a, b) || p && q && !(ok(a, j) && ok(i, b))) continue; const o = b * W + a, g = G.get(k) + (p && q ? 1.414 : 1); if (g < (G.get(o) ?? 1e9)) { G.set(o, g); from.set(o, k); open.push([g + Math.hypot(a - gi, b - gj), a, b]); } } }
     const P = []; for (let k = best; k !== undefined; k = from.get(k)) P.unshift(at(k % W, Math.floor(k / W))); if (bh < 1) P.push([tx, tz]); const see = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.ceil(L / .35); for (let i = 1; i < m; i++) if (!this.free(a[0] + (b[0] - a[0]) * i / m, a[1] + (b[1] - a[1]) * i / m)) return false; return true; };
     const out = []; let cur = [me.x, me.z]; for (let i = 0; i < P.length;) { let j = Math.min(P.length - 1, i + 14); while (j > i && !see(cur, P[j])) j--; out.push(cur = P[j]); i = j + 1; } this.path = out; this.stuck = 0; return out.at(-1);
   }
+  // Мир без края: герой перешёл на другую сторону, путь переходит вместе с ним
+  shift(x, z) { for (const p of this.path) { p[0] += x; p[1] += z; } }
   // Желаемая скорость: { x, z, v }
   want(dt) {
     let x = 0, z = 0, k = 1; const p = this.ptr, me = this.mode.pos; if (!this.on) return { x: 0, z: 0, v: 0 };

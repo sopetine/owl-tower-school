@@ -3,7 +3,7 @@ import { T, V3, rnd, pick, clamp, back } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, GLOW, words } from './core/fx.js';
-import { HALF, SOUTH } from './world.js';
+import { SIZE, EDGE, gap, wrap } from './core/round.js';
 import { sfx } from './core/sound.js';
 const Q = Math.PI / 2, LR = [-1, 1];
 // w = как часто встречается, n = монет, act = что случится
@@ -23,18 +23,19 @@ const FINDS = {
 export const CHARMS = { grow: ['Зелье роста', '#8dff7a'], tiny: ['Зелье крошки', '#ffb0e0'], fast: ['Зелье скорости', '#ffe04a'], rainbow: ['Радужное зелье', '#ff8ad8'], hop: ['Прыгучее зелье', '#6affc8'], magnet: ['Зелье притяжения', '#6ab8ff'], light: ['Зелье сияния', '#fff0b0'] };
 const BAG = Object.entries(FINDS).flatMap(([k, f]) => Array(f.w).fill(k));
 export class Finds {
-  constructor(Y) { this.Y = Y; this.list = []; this.wait = 6; for (const f of Object.values(FINDS)) f.geo = clay(f.parts, LOW); for (let i = 0; i < 90; i++) { const x = rnd(-HALF + 3, HALF - 3), z = rnd(-60, SOUTH - 1); if (Y.free(x, z)) this.put(pick(BAG), x, z, false); } }
-  put(kind, x, z, fresh = true, y = 0) { const f = FINDS[kind], o = new T.Mesh(f.geo, f.shiny ? shinyMat : clayMat); o.position.set(x, .8, z); o.castShadow = true; this.Y.scene.add(o); const q = { kind, f, o, x, z, y, t: fresh ? 0 : 9, a: rnd(6.28), hop: 0 }; this.list.push(q); if (fresh) { sfx.pop(); this.Y.sparks.burst(V3(x, .8, z), 16, { color: [f.c, '#fff'], speed: 2.2, kind: STAR, spin: 4 }); } return q; }
-  // Рядом с героем появляется что-нибудь новое
-  near(p, r0 = 4.5, r1 = 10) { for (let i = 0; i < 12; i++) { const a = rnd(6.28), r = rnd(r0, r1), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (Math.abs(x) < HALF - 1 && z > -61 && z < SOUTH - .6 && this.Y.free(x, z)) return this.put(pick(BAG), x, z); } }
-  update(dt, t, p, pal, still) {
-    const Y = this.Y; if (!still && (this.wait -= dt) < 0) { this.wait = rnd(2.6, 5.5); this.near(p); if (this.list.length > 110) { const far = this.list.find(q => Math.hypot(q.x - p.x, q.z - p.z) > 30); if (far) this.drop(far); } }
+  constructor(Y) { this.Y = Y; this.list = []; this.way = 0; for (const f of Object.values(FINDS)) f.geo = clay(f.parts, LOW); for (let i = 0; i < 210; i++) { const x = rnd(EDGE, EDGE + SIZE), z = rnd(EDGE, EDGE + SIZE); if (Y.free(x, z)) this.put(pick(BAG), x, z, false); } }
+  put(kind, x, z, fresh = true, y = 0) { x = wrap(x); z = wrap(z); const f = FINDS[kind], o = new T.Mesh(f.geo, f.shiny ? shinyMat : clayMat); o.position.set(x, .8, z); o.castShadow = true; this.Y.scene.add(o); const q = { kind, f, o, x, z, y, t: fresh ? 0 : 9, a: rnd(6.28), hop: 0 }; this.list.push(q); if (fresh) { sfx.pop(); this.Y.sparks.burst(V3(x, .8, z), 16, { color: [f.c, '#fff'], speed: 2.2, kind: STAR, spin: 4 }); } return q; }
+  // Впереди героя появляется что-нибудь новое. Стоит герой на месте = ничего не появляется; рядом лежит не больше MANY
+  near(p, a0, r0 = 6, r1 = 11) { for (let i = 0; i < 12; i++) { const a = a0 + rnd(-1, 1), r = rnd(r0, r1), x = wrap(p.x + Math.sin(a) * r), z = wrap(p.z + Math.cos(a) * r); if (this.Y.free(x, z)) { this.put(pick(BAG), x, z).life = 40; return; } } }
+  update(dt, t, p, pal, go) {
+    const Y = this.Y, MANY = 6; if ((this.way += go.v * dt) > 16) { this.way = 0; if (this.list.filter(q => Math.hypot(gap(q.x - p.x), gap(q.z - p.z)) < 13).length < MANY) this.near(p, go.a); }
     for (const q of [...this.list]) {
-      const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), f = q.f; if (d > 32) continue; q.t += dt; let y = .8 + Math.sin(t * 2.2 + q.a) * .12, k = q.t < .5 ? back(clamp(q.t / .5)) : 1; if (q.y > 0) { q.y = Math.max(0, q.y - dt * 5); y += q.y; }
+      const dx = gap(p.x - q.x), dz = gap(p.z - q.z), d = Math.hypot(dx, dz), f = q.f; if (q.life && (q.life -= dt) < 0 && (d > 5 || q.life < -20)) { if (d < 30) Y.sparks.burst(V3(q.x, .8, q.z), 12, { color: [f.c, '#fff'], speed: 1.6, kind: STAR, spin: 4 }); this.drop(q); continue; }
+      if (d > 32) continue; q.t += dt; let y = .8 + Math.sin(t * 2.2 + q.a) * .12, k = q.t < .5 ? back(clamp(q.t / .5)) : 1; if (q.y > 0) { q.y = Math.max(0, q.y - dt * 5); y += q.y; }
       if (f.hop) { y = .22; if (q.hop > 0) { q.hop -= dt * 2.1; y += Math.sin(Math.max(0, q.hop) * 3.14) * .8; const x = q.x + q.vx * dt, z = q.z + q.vz * dt; if (Y.free(x, z)) { q.x = x; q.z = z; } } else if ((q.rest = (q.rest ?? 1) - dt) < 0) { const run = d < 4.4, a = run ? Math.atan2(-dx, -dz) + rnd(-.7, .7) : rnd(6.28), v = run ? 4.2 : 1.6; q.rest = run ? .2 : rnd(.8, 2.6); q.hop = 1; q.vx = Math.sin(a) * v; q.vz = Math.cos(a) * v; q.o.rotation.y = a; if (run) sfx.hop(); } }
       else if (f.fly) { q.a += dt * 1.5; q.x += Math.cos(q.a * 1.3) * dt * 3.4 + (d > 9 ? dx / d * dt * 2 : 0); q.z += Math.sin(q.a * .9) * dt * 3.4 + (d > 9 ? dz / d * dt * 2 : 0); y = 1.5 + Math.sin(t * 3) * .4; q.o.rotation.z = Math.sin(t * 30) * .25; if (Math.random() < dt * 14) Y.sparks.add(q.x, y, q.z, { color: '#ffe07a', kind: STAR, size: .2, life: .8, spin: 3 }); }
       if (!f.hop) q.o.rotation.y = t * 1.7 + q.a; if (Y.charm?.id === 'magnet' && d < 8 && q.t > .5) { q.x += dx / d * dt * 9; q.z += dz / d * dt * 9; }
-      q.o.position.set(q.x, y, q.z); q.o.scale.setScalar(k * (f.fly ? 1 + Math.sin(t * 24) * .05 : 1)); const mate = pal && Math.hypot(pal.x - q.x, pal.z - q.z) < .8; if (q.t > .45 && (d < 1.15 || mate)) this.take(q);
+      q.o.position.set(q.x, y, q.z); q.o.scale.setScalar(k * (f.fly ? 1 + Math.sin(t * 24) * .05 : 1)); const mate = pal && Math.hypot(gap(pal.x - q.x), gap(pal.z - q.z)) < .8; if (q.t > .45 && (d < 1.15 || mate)) this.take(q);
     }
   }
   drop(q) { this.Y.scene.remove(q.o); this.list.splice(this.list.indexOf(q), 1); }

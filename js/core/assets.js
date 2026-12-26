@@ -1,8 +1,9 @@
 // Модели и материалы. Всё неподвижное склеивается в несколько кусков, свет фонарей и снег добавляет материал.
 import { T } from './engine.js';
 import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
+import { near } from './round.js';
 // Модели лежат сжатыми (.gz), распаковывает их сам браузер
-const unzip = async u => { const r = await fetch(u + '.gz'); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+export const unzip = async u => { const r = await fetch(u + '.gz'); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export const loadGLB = async u => new GLTFLoader().parseAsync(await unzip(u), '');
 // see = где на экране герой: ели перед ним становятся прозрачными; nz = шум для фактуры, lm = карта света двора (её видят все предметы), ls = 1 / размер карты, 0 = карты нет
 export const env = { t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, bend: { value: new T.Vector2() } };
@@ -42,7 +43,7 @@ export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = fa
         #ifdef USE_COLOR
           diffuseColor.rgb *= vColor.rgb;
         #endif
-        ${snow ? `float sn = smoothstep(.5, .72, normalize(vWN).y + sin(vWP.x * 7.3) * sin(vWP.z * 6.1 + vWP.y * 5.) * .1) * uSnow * ${snow.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.6, .7, .9), vec3(.92, .95, 1.), clamp(gz.b * .8 + gf.b * .5, 0., 1.)), sn);` : ''} diffuseColor.rgb *= vTint.a;`)
+        ${snow ? `float sn = smoothstep(.5, .72, normalize(vWN).y + sin(vWP.x * 7.288495) * sin(vWP.z * 6.09469 + vWP.y * 5.) * .1) * uSnow * ${snow.toFixed(2)}; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.6, .7, .9), vec3(.92, .95, 1.), clamp(gz.b * .8 + gf.b * .5, 0., 1.)), sn);` : ''} diffuseColor.rgb *= vTint.a;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + (viewMatrix * vec4((gf.rgb - .5) * ${(grain * .5).toFixed(2)}, 0.)).xyz);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -64,14 +65,15 @@ export class Field {
     const g = typeof what === 'string' ? geo(what) : what; if (!this.kinds.has(g)) this.kinds.set(g, { list: [] });
     const it = { x, z, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, sy ?? s, s)), c: new T.Color(tint) }; this.kinds.get(g).list.push(it); return it;
   }
-  near(x0, z0, x1, z1, max = 260) {
-    for (const [g, k] of this.kinds) {
+  // round = мир без края: берётся ближайшая копия каждой вещи
+  near(x0, z0, x1, z1, max = 260, round = false) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (const [g, k] of this.kinds) {
       if (!k.o) { k.o = new T.InstancedMesh(g, this.mat, Math.min(k.list.length, max)); k.o.setColorAt(0, k.list[0].c); k.o.castShadow = k.o.receiveShadow = true; k.o.frustumCulled = false; this.scene.add(k.o); }
-      let n = 0; for (const i of k.list) { if (i.x < x0 || i.x > x1 || i.z < z0 || i.z > z1 || n >= k.o.instanceMatrix.count) { i.slot = -1; continue; } k.o.setMatrixAt(i.slot = n, i.m); k.o.setColorAt(n++, i.c); } k.o.count = n; k.o.visible = n > 0; k.o.instanceMatrix.needsUpdate = k.o.instanceColor.needsUpdate = true;
+      let n = 0; for (const i of k.list) { const x = i.ax = round ? near(i.x, cx) : i.x, z = i.az = round ? near(i.z, cz) : i.z; if (x < x0 || x > x1 || z < z0 || z > z1 || n >= k.o.instanceMatrix.count) { i.slot = -1; continue; } k.o.setMatrixAt(i.slot = n, i.m); const a = k.o.instanceMatrix.array; a[n * 16 + 12] += x - i.x; a[n * 16 + 14] += z - i.z; k.o.setColorAt(n++, i.c); } k.o.count = n; k.o.visible = n > 0; k.o.instanceMatrix.needsUpdate = k.o.instanceColor.needsUpdate = true;
     }
   }
   // Качнуть одну вещь: наклон a вокруг оси поперёк направления dir
-  tilt(it, a, dir) { if (!(it.slot >= 0)) return; for (const k of this.kinds.values()) if (k.list.includes(it)) { M.makeTranslation(-it.x, 0, -it.z).premultiply(new T.Matrix4().makeRotationAxis(A.set(Math.cos(dir), 0, -Math.sin(dir)), a)).premultiply(new T.Matrix4().makeTranslation(it.x, 0, it.z)); k.o.setMatrixAt(it.slot, M.multiply(it.m)); k.o.instanceMatrix.needsUpdate = true; return; } }
+  tilt(it, a, dir) { if (!(it.slot >= 0)) return; for (const k of this.kinds.values()) if (k.list.includes(it)) { M.makeTranslation(-it.x, 0, -it.z).premultiply(new T.Matrix4().makeRotationAxis(A.set(Math.cos(dir), 0, -Math.sin(dir)), a)).premultiply(new T.Matrix4().makeTranslation(it.ax, 0, it.az)); k.o.setMatrixAt(it.slot, M.multiply(it.m)); k.o.instanceMatrix.needsUpdate = true; return; } }
 }
 
 const M = new T.Matrix4(), P = new T.Vector3(), N = new T.Matrix3(), A = new T.Vector3();
@@ -98,6 +100,8 @@ export class Batch {
     }
     this.list.clear(); return this;
   }
+  // Мир без края: каждый кусок встаёт в ближайшую к точке копию
+  fold(x, z) { for (const o of this.meshes) { const c = o.geometry.boundingSphere.center, e = o.matrix.elements, a = near(c.x, x) - c.x, b = near(c.z, z) - c.z; if (e[12] !== a || e[14] !== b) { e[12] = a; e[14] = b; o.matrixWorldNeedsUpdate = true; } } }
   // Добавить свет одной лампы к вершинам вокруг неё: { x, y, z, r, c: Color, k }
   light(L) {
     for (const o of this.meshes) { const b = o.geometry.boundingSphere; if (b.center.distanceTo(P.set(L.x, L.y, L.z)) > b.radius + L.r) continue;

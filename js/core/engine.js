@@ -26,7 +26,12 @@ export class Engine {
         c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.); }`,
       { b: null, k: .8, ex: 1, vg: .5, sat: 1.14, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
     this.resize(); addEventListener('resize', () => this.resize());
-    for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => { x.preventDefault(); if (f === 'down') canvas.setPointerCapture?.(x.pointerId); if (f === 'down' && this.mode?.gala?.touch(x.clientX, x.clientY)) return; this.mode?.[f]?.(x.clientX, x.clientY, x); });
+    // Новый палец завершает жест прежнего, и предмет не зависает. Где нужны оба (multi), игра различает их сама
+    for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => {
+      x.preventDefault(); const m = this.mode, p = this.finger, other = !m?.multi && p && p.id !== x.pointerId;
+      if (f === 'down') { canvas.setPointerCapture?.(x.pointerId); if (m?.gala?.touch(x.clientX, x.clientY)) return; if (other) m?.up?.(p.x, p.y, x); } else if (other) return;
+      this.finger = f === 'up' || f === 'move' && !p ? null : { id: x.pointerId, x: x.clientX, y: x.clientY }; m?.[f]?.(x.clientX, x.clientY, x);
+    });
     this.last = performance.now(); gl.setAnimationLoop(t => this.frame(t));
   }
   resize() {

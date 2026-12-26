@@ -1,5 +1,5 @@
 // Земля и небо: снег с блёстками, брусчатка, лёд, пятна света от фонарей, северное сияние.
-import { T, clamp, lerp } from './engine.js';
+import { T, clamp, lerp, rnd } from './engine.js';
 import { env, BEND } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const data = (a, n, rep = true) => { const t = new T.DataTexture(a, n, n); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
@@ -15,17 +15,17 @@ function cobbleTex(n = 512, c = 9) { // камни: rg наклон, b высо�
 let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
 export class Land {
-  // hills = откуда поднимаются холмы, box = считать от квадрата; paths: [x1, z1, x2, z2, ширина], plazas и ice: [x, z, радиус], blobs: [x, z, радиус, сила] (мягкие тени у предметов)
-  constructor(scene, { size = 90, paths = [], plazas = [], ice = [], blobs = [], hills = 1e9, box = false, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'], lights = 256 } = {}) {
-    this.size = size; this.res = res; const n = res, k = size / n, sd = new Float32Array(n * n).fill(9), si = new Float32Array(n * n).fill(9), ao = new Float32Array(n * n), W = i => (i + .5) * k - size / 2, I = w => clamp(Math.floor((w + size / 2) / k), 0, n - 1);
-    const area = (x0, z0, x1, z1, f) => { for (let j = I(z0); j <= I(z1); j++) for (let i = I(x0); i <= I(x1); i++) f(j * n + i, W(i), W(j)); };
+  // round = рисунок повторяется, и земля не кончается; paths: [x1, z1, x2, z2, ширина], plazas и ice: [x, z, радиус], blobs: [x, z, радиус, сила] (мягкие тени у предметов)
+  constructor(scene, { size = 90, paths = [], plazas = [], ice = [], blobs = [], round = false, res = 512, snow = ['#6d84da', '#c9d6fb'], stone = ['#221f36', '#6a6486'], lights = 256 } = {}) {
+    this.size = size; this.res = res; this.round = round; const n = res, k = size / n, sd = new Float32Array(n * n).fill(9), si = new Float32Array(n * n).fill(9), ao = new Float32Array(n * n), W = i => (i + .5) * k - size / 2, I = this.cell(n), M = i => (i % n + n) % n;
+    const area = (x0, z0, x1, z1, f) => { for (let j = I(z0); j <= I(z1); j++) for (let i = I(x0); i <= I(x1); i++) f(M(j) * n + M(i), W(i), W(j)); };
     for (const [a, b, c, d, w] of paths) { const L = (c - a) ** 2 + (d - b) ** 2 || 1, m = w + 2; area(Math.min(a, c) - m, Math.min(b, d) - m, Math.max(a, c) + m, Math.max(b, d) + m, (o, x, z) => { const t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L), q = Math.hypot(x - a - t * (c - a), z - b - t * (d - b)) - w / 2; if (q < sd[o]) sd[o] = q; }); }
     for (const [x0, z0, r] of plazas) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { sd[o] = Math.min(sd[o], Math.hypot(x - x0, z - z0) - r); });
     for (const [x0, z0, r] of ice) area(x0 - r - 2, z0 - r - 2, x0 + r + 2, z0 + r + 2, (o, x, z) => { const a = Math.atan2(z - z0, x - x0); si[o] = Math.min(si[o], Math.hypot(x - x0, z - z0) - r * (1 + Math.sin(a * 3 + 1) * .06 + Math.sin(a * 5) * .04)); });
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * n * 4); for (let o = 0; o < n * n; o++) m.set([clamp(.5 - sd[o] / 3) * 255, clamp(.5 - si[o] / 3) * 255, ao[o] * 255, 255], o * 4);
-    this.ln = lights; this.acc = new Float32Array(this.ln * this.ln * 3); this.ld = new Uint8Array(this.ln * this.ln * 4); this.lt = data(this.ld, this.ln, false); COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: data(m, n, false) }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: size }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; // gr = трава вместо снега
+    this.ln = lights; this.acc = new Float32Array(this.ln * this.ln * 3); this.ld = new Uint8Array(this.ln * this.ln * 4); this.lt = data(this.ld, this.ln, false); const mask = data(m, n, false); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: size }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 } }; this.u = U; // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed, 1.)).xyz;');
       s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform float uS, t, aur, gr; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n' + s.fragmentShader
@@ -36,21 +36,27 @@ export class Land {
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
           vec3 al = mix(mix(snow, st, path), ic, ice); al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
-          vec2 g = floor(q * 17.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.1, 1.3))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
+          vec2 g = mod(floor(q * 17.), 3400.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.0735, 1.2881))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
           float sp = step(.965, h) * tw * smoothstep(.22, .03, length(f)) * (1. - path) * smoothstep(.07, .025, px) * 1.4; vec3 lm = texture2D(tL, mu).rgb; lm = lm * lm * 2.6;
-          vec4 a1 = texture2D(tN, q * .011 + vec2(t * .006, t * .003)); float ar = smoothstep(.45, .75, a1.r) * aur; vec3 ac = mix(vec3(.05, .7, .55), vec3(.45, .2, .95), smoothstep(.4, .65, a1.g));
+          vec4 a1 = texture2D(tN, q * .01 + vec2(t * .006, t * .003)); float ar = smoothstep(.45, .75, a1.r) * aur; vec3 ac = mix(vec3(.05, .7, .55), vec3(.45, .2, .95), smoothstep(.4, .65, a1.g));
           gE = al * lm + sp * (1. - gr * .75) * (vec3(.9, 1.1, 1.5) + lm * 2.) + al * ac * ar * (.35 + ice * .8);`)
         .replace('#include <normal_fragment_maps>', 'if (abs(normalize(cross(dFdx(vW), dFdy(vW))).y) > .97) normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gE;');
     };
-    const seg = hills < 1e8 ? 90 : 1, g = new T.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2); if (seg > 1) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(0, (box ? Math.max(Math.abs(x), Math.abs(z)) : Math.hypot(x, z)) - hills); p.setY(i, d * .3 + Math.sin(x * .35 + z * .2) * Math.min(1, d * .3) * .9); } g.computeVertexNormals(); }
+    const g = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2);
     this.mesh = new T.Mesh(g, mat); this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
-  light(L) { const n = this.ln, k = this.size / n, W = i => (i + .5) * k - this.size / 2, I = w => clamp(Math.floor((w + this.size / 2) / k), 0, n - 1), c = L.c.toArray(); for (let j = I(L.z - L.r); j <= I(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, W(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = j * n + i; for (let q = 0; q < 3; q++) { this.acc[o * 3 + q] = Math.max(0, this.acc[o * 3 + q] + c[q] * f); this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] / 5) * 255); } } this.lt.needsUpdate = true; }
+  // Номер клетки карты: у круглого мира он не ограничен, у обычного упирается в край
+  cell(n) { const k = n / this.size; return w => { const i = Math.floor((w + this.size / 2) * k); return this.round ? i : clamp(i, 0, n - 1); }; }
+  // Земля всегда под ногами
+  under(x, z) { this.mesh.position.set(x, 0, z); }
+  light(L) { const n = this.ln, k = this.size / n, W = i => (i + .5) * k - this.size / 2, I = this.cell(n), M = i => (i % n + n) % n, c = L.c.toArray(); for (let j = I(L.z - L.r); j <= I(L.z + L.r); j++) for (let i = I(L.x - L.r); i <= I(L.x + L.r); i++) { const d = Math.hypot(W(i) - L.x, W(j) - L.z, L.y * .5); if (d > L.r) continue; const f = (1 - d / L.r) ** 2 * L.k, o = M(j) * n + M(i); for (let q = 0; q < 3; q++) this.acc[o * 3 + q] = Math.max(0, this.acc[o * 3 + q] + c[q] * f); const e = this.soft(o * 3); for (let q = 0; q < 3; q++) this.ld[o * 4 + q] = Math.min(255, Math.sqrt(this.acc[o * 3 + q] * e / 5) * 255); } this.lt.needsUpdate = true; }
+  // Много вспышек рядом не выжигают картинку добела: яркость растёт всё медленнее
+  soft(o) { const m = Math.max(this.acc[o], this.acc[o + 1], this.acc[o + 2]); return m > 1.3 ? (1.3 + (m - 1.3) / (1 + (m - 1.3) * .6)) / m : 1; }
   // Этой картой светятся и предметы
   share(on) { env.lm.value = this.lt; env.ls.value = on ? 1 / this.size : 0; }
   // Освещённость точки: ею подсвечиваем героев
-  at(x, z) { const n = this.ln, i = clamp(Math.floor((x / this.size + .5) * n), 0, n - 1), j = clamp(Math.floor((z / this.size + .5) * n), 0, n - 1), o = (j * n + i) * 3; return [this.acc[o], this.acc[o + 1], this.acc[o + 2]]; }
+  at(x, z) { const n = this.ln, I = this.cell(n), M = i => (i % n + n) % n, o = (M(I(z)) * n + M(I(x))) * 3, e = this.soft(o); return [this.acc[o] * e, this.acc[o + 1] * e, this.acc[o + 2] * e]; }
 }
 
 export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora = 1 } = {}) {
@@ -67,6 +73,13 @@ export function clouds({ y = -5, dark = '#2b1d7a', light = '#c3a8ff', low = '#6a
   const m = new T.Mesh(new T.CircleGeometry(170, 48).rotateX(-Math.PI / 2), new T.ShaderMaterial({ fog: false, uniforms: { t: env.t, n: { value: noise() }, a: { value: new T.Color(dark) }, b: { value: new T.Color(light) }, c: { value: new T.Color(low) }, off: { value: new T.Vector2() }, far: { value: far } }, vertexShader: 'varying vec3 p; void main(){ vec4 w = modelMatrix * vec4(position, 1.); p = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 p; uniform sampler2D n; uniform vec3 a, b, c; uniform vec2 off; uniform float t, far; float H(vec2 q){ return texture2D(n, q + t * .0009).r * .62 + texture2D(n, q * 2.3 - t * .0014).g * .3 + texture2D(n, q * 5.1 + t * .002).b * .08; }
       void main(){ vec2 q = (p.xz + off) * .0085; vec3 V = normalize(p - cameraPosition); vec2 dq = V.xz / max(.16, -V.y) * .034; vec2 s = q; float h = .5; for (int i = 0; i < 4; i++) { h = H(s); s = q - dq * (h - .35) * .55; } float l = (h - H(s + vec2(-.014, -.022))) * 3.2; vec3 k = mix(a, b, smoothstep(.05, 1.05, smoothstep(.18, .82, h) * .85 + l + .06)); k += b * pow(max(0., h - .52), 2.) * 2.2; float d = length(p.xz - cameraPosition.xz); gl_FragColor = vec4(mix(k, c, smoothstep(far * .25, far, d)), 1.); }` })); m.position.y = y; return m;
+}
+// Пушистые облака из мягких клубов, цвет берут у неба o. list = [x, y, z, размер]: дальние первыми
+export function puffs(list, o, n = 9) {
+  const q = new T.PlaneGeometry(2, 2), g = new T.InstancedBufferGeometry(), A = [], B = []; g.index = q.index; g.setAttribute('position', q.attributes.position); for (const [x, y, z, k] of list) for (let i = 0; i < n; i++) { const a = rnd(6.28), r = i ? rnd(.35, 1.25) : 0, u = i ? rnd(-.22, .4) * (1.4 - r) : .2; A.push(x + Math.cos(a) * r * k * 1.3, y + u * k, z + Math.sin(a) * r * k, k * rnd(.6, 1) * (1.15 - r * .4)); B.push(rnd(9), .5 + u); }
+  g.setAttribute('at', new T.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('u', new T.InstancedBufferAttribute(new Float32Array(B), 2)); const { a, b, c } = o.material.uniforms;
+  const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { n: { value: noise() }, t: env.t, a, b, c }, vertexShader: 'attribute vec4 at; attribute vec2 u; varying vec2 v, w; varying float d; void main(){ v = position.xy; w = u; vec4 m = viewMatrix * vec4(at.xyz, 1.); d = -m.z; m.xy += v * at.w; gl_Position = projectionMatrix * m; }',
+    fragmentShader: 'varying vec2 v, w; varying float d; uniform sampler2D n; uniform float t; uniform vec3 a, b, c; void main(){ vec4 q = texture2D(n, v * .16 + w.x + t * .004); float r = length(v) + (q.b - .5) * .55 + (q.g - .5) * .3, k = smoothstep(1., .35, r) * smoothstep(2.5, 11., d); if (k < .01) discard; vec3 s = mix(mix(a, b, .75), c * .7 + vec3(.34, .33, .36), smoothstep(.1, .95, w.y * .75 + v.y * .32 + (q.b - .5) * .5 + .12)); gl_FragColor = vec4(mix(s, c, smoothstep(55., 175., d)), k * .94); }' })); m.frustumCulled = false; m.renderOrder = 3; return m;
 }
 // Погода и время суток для всех игр. Новая погода = новая строка: небо (верх, середина, низ), облака (тень, свет), свет (небо, земля, солнце), сияние, сила света, что падает
 export const AIR = [

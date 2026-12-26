@@ -1,6 +1,6 @@
 # Что и как произносить: ключ записи, текст для голоса, образец для сверки
 import json,re
-L=json.load(open('lines.json')); key=lambda s: re.sub(r'\s+',' ',re.sub(r'[«»"!?.,:;…()]','',str(s).lower())).strip()
+L=json.load(open('lines.json')); key=lambda s: re.sub(r'\s+',' ',re.sub(r'[«»"!?.,:;…()—]','',str(s).lower())).strip()
 U='ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать'.split(); D=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто']; H=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот']
 def num(n):
     if n==1000: return 'тысяча'
@@ -16,14 +16,15 @@ def speak(x):
     if ('duel.syl' in src or 'duel.root' in src) and re.search(r'[а-яё]-[а-яё]',t) and ' ' not in t: t=t.replace('-',', ')
     t=re.sub(r'(?<![А-Яа-яЁё])(ЧК|ЧН|НЧ|ЩН|НЩ)(?![А-Яа-яё])',lambda m:'-'.join(NM[c] for c in m[1]),t)
     t=re.sub(r'(?<![А-Яа-яЁё])(ЧА|ЩА|ЖИ|ШИ|ЧУ|ЩУ|КАК|СЛОВНО|БУДТО)(?![А-Яа-яё])',lambda m:m[1].lower(),t)
-    t=re.sub(r'(?<=[^\s])\s([А-ЯЁ])(?![А-Яа-яЁё])',lambda m:' '+NM.get(m[1],m[1].lower()),t); t=re.sub(r'^([БВГДЖЗКЛМНПРСТФХЦЧШЩЙ])(?=,|\.|$)',lambda m:NM[m[1]],t)
-    t=re.sub(r'\s+,',',',t); end=re.search(r'[.!?…]$',t); t=t.rstrip(' .')
+    t=re.sub(r'(?<=[^\s])\s([А-ЯЁ])(?![А-Яа-яЁё])',lambda m:' '+NM.get(m[1],m[1].lower()),t); t=re.sub(r'^([БВГДЖЗКЛМНПРСТФХЦЧШЩЙ])(?=[,!]|\.|$)',lambda m:NM[m[1]],t)
+    t=re.sub(r'\s+,',',',t).rstrip(' ,:;.—'); end=re.search(r'[!?…]$',t)
     if not (end and end[0] in '!?'): t+= '?' if x['f']>=x['m'] and Q.match(t) and not re.search(r'значит|столько',t) else ',' if x['m']>x['f'] else '.'
+    t=re.sub(r'[А-ЯЁ]{4,}',lambda m:m[0].lower(),t) # слово из одних заглавных голос читает хуже
     return t[0].upper()+t[1:]
 def items():
     out=[]
     for x in L['L']:
-        en=bool(re.search('[a-z]',x['k'])); t=speak(x) if not en else re.sub(r'\s*…\s*',' ... ',x['t']).strip(); t=t if not en or re.search(r'[.!?]$',t) else t+'.'
+        en=bool(re.search('[a-z]',x['k'])); t=speak(x) if not en else re.sub(r'\s*…\s*',' ... ',x['t']).strip(' ,:;'); t=t if not en or re.search(r'[.!?]$',t) else t[0].upper()+t[1:]+(',' if x['m']>x['f'] else '.')
         out.append(dict(k=x['k'],t=t,v='en' if en else 'ru',mid=x['m']>x['f'],n=2))
     for t in L['X']['narr']: out.append(dict(k=key(t),t=t if re.search(r'[.!?]$',t) else t+',',v='ru',mid=not re.search(r'[.!?]$',t),n=3))
     for t in L['X']['mid']: out.append(dict(k=key(t),t=t.capitalize()+',',v='ru',mid=True,n=3))

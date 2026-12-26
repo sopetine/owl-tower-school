@@ -2,9 +2,10 @@
 import { T, V3, rnd, pick, clamp, damp } from './engine.js';
 import { dress } from './assets.js';
 import { clay, LOW } from './clay.js';
-import { FOLK } from '../data/folk.js';
+import { FOLK, BEASTS } from '../data/folk.js';
+import { near, gap } from './round.js';
 
-const solid = dress(new T.MeshLambertMaterial(), { rim: .4, limb: true, grain: .7 });
+export const solid = dress(new T.MeshLambertMaterial(), { rim: .4, limb: true, grain: .7 });
 const ghost = dress(new T.MeshLambertMaterial({ transparent: true, opacity: .4, depthWrite: false, emissive: '#5a86d8', emissiveIntensity: .5 }), { rim: 3.4, limb: true, grain: 0 });
 // Модель жителя: восьмое поле детали = сустав [тип, x, y, z, красится ли]
 export function creature(parts) {
@@ -15,7 +16,7 @@ export function creature(parts) {
 // Один житель для игр и представлений: та же модель и суставы. amp = размах шага, f = частота, look = поворот головы, wave = взмах рукой
 const MODELS = {};
 export class Being {
-  constructor(id, tint) { const k = this.k = FOLK.find(q => q.id === id), m = MODELS[id] ??= creature(k.parts), g = new T.BufferGeometry(), gh = k.mat === 'ghost'; for (const n in m.attributes) g.setAttribute(n, m.attributes[n]); g.setIndex(m.index); g.setAttribute('anim', this.a = new T.InstancedBufferAttribute(new Float32Array(4), 4)); const o = this.o = new T.InstancedMesh(g, gh ? ghost : solid, 1); o.setMatrixAt(0, new T.Matrix4()); if (k.tint) o.setColorAt(0, new T.Color(tint ?? pick(k.tint))); o.castShadow = !gh; o.receiveShadow = !gh; o.frustumCulled = false; if (gh) o.renderOrder = 5; o.scale.setScalar(k.s ?? 1); this.ph = rnd(6); this.amp = k.amp ?? (k.mode === 'fly' ? .7 : 0); this.look = this.wave = 0; this.f = k.f || 10; }
+  constructor(id, tint) { const k = this.k = FOLK.find(q => q.id === id) ?? BEASTS.find(q => q.id === id), m = MODELS[id] ??= creature(k.parts), g = new T.BufferGeometry(), gh = k.mat === 'ghost'; for (const n in m.attributes) g.setAttribute(n, m.attributes[n]); g.setIndex(m.index); g.setAttribute('anim', this.a = new T.InstancedBufferAttribute(new Float32Array(4), 4)); const o = this.o = new T.InstancedMesh(g, gh ? ghost : solid, 1); o.setMatrixAt(0, new T.Matrix4()); if (k.tint) o.setColorAt(0, new T.Color(tint ?? pick(k.tint))); o.castShadow = !gh; o.receiveShadow = !gh; o.frustumCulled = false; if (gh) o.renderOrder = 5; o.scale.setScalar(k.s ?? 1); this.ph = rnd(6); this.amp = k.amp ?? (k.mode === 'fly' ? .7 : 0); this.look = this.wave = 0; this.f = k.f || 10; }
   update(dt) { this.ph += dt * this.f; this.a.setXYZW(0, this.ph, this.amp, this.look, this.wave); this.a.needsUpdate = true; }
   // Ушёл насовсем: общая модель остаётся, освобождается только своё
   free() { const g = this.o.geometry; for (const n in MODELS[this.k.id].attributes) g.deleteAttribute(n); g.setIndex(null); g.dispose(); this.o.dispose(); }
@@ -27,14 +28,18 @@ export class Crowd {
   constructor(scene, kinds, { free, on, sparks }) {
     Object.assign(this, { free, on, sparks, n: 0 }); this.all = [];
     this.kinds = kinds.map(k => {
-      const g = creature(k.parts), o = new T.InstancedMesh(g, k.mat === 'ghost' ? ghost : solid, k.n); g.setAttribute('anim', this.anim = new T.InstancedBufferAttribute(new Float32Array(k.n * 4), 4)); o.castShadow = k.mat !== 'ghost' && !AIR[k.mode === 'fly' ? 'fly' : '']; o.receiveShadow = k.mat !== 'ghost'; o.frustumCulled = false; o.count = 0; o.visible = false; if (k.mat === 'ghost') o.renderOrder = 5; if (k.tint) o.setColorAt(0, col.set('#fff')); scene.add(o);
+      const g = creature(k.parts), o = new T.InstancedMesh(g, k.mat === 'ghost' ? ghost : solid, k.n); g.setAttribute('anim', this.anim = new T.InstancedBufferAttribute(new Float32Array(k.n * 4), 4)); o.castShadow = k.mat !== 'ghost' && (k.shade || k.mode !== 'fly'); o.receiveShadow = k.mat !== 'ghost'; o.frustumCulled = false; o.count = 0; o.visible = false; if (k.mat === 'ghost') o.renderOrder = 5; if (k.tint) o.setColorAt(0, col.set('#fff')); scene.add(o);
       const K = { k, o, a: g.attributes.anim, list: [] }; for (let i = 0; i < k.n; i++) { const [cx, cz, R] = k.at[i % k.at.length], r = { K, i, cx, cz, R, x: cx, z: cz, y: 0, a: k.face ?? rnd(6.28), v: 0, ph: rnd(9), w: rnd(1, 4), look: 0, wave: 0, up: 0, hot: 0, s: (k.s ?? 1) * (k.mode === 'still' && k.n === 1 ? 1 : rnd(.93, 1.07)), c: new T.Color(k.tint ? k.tint[i % k.tint.length] : '#fff'), p: rnd(6.28), q: rnd(6.28), f: rnd(.8, 1.2) }; this.place(r); K.list.push(r); this.all.push(r); } return K; });
   }
   place(r) { const { k } = r.K; if (k.mode === 'still') { if (r.R) { const a = r.i / k.n * 6.28; r.x = r.cx + Math.sin(a) * r.R * (.5 + r.i % 2 * .4); r.z = r.cz + Math.cos(a) * r.R * (.5 + r.i % 2 * .4); } else if (k.face === undefined) r.a = r.x < r.cx + 1 && r.x < 0 ? Math.PI / 2 : -Math.PI / 2; return; } this.goal(r); r.x = r.tx; r.z = r.tz; this.goal(r); }
   goal(r, x, z) { for (let i = 0; i < 9; i++) { const a = rnd(6.28), d = Math.sqrt(Math.random()) * r.R; r.tx = x ?? r.cx + Math.sin(a) * d; r.tz = z ?? r.cz + Math.cos(a) * d; if (this.free(r.tx, r.tz)) return; x = z = undefined; } }
+  // Заклинание на жителе: t секунд каждый кадр работает step(r, dt, k), k идёт от 0 до 1; hold = сам он пока не живёт.
+  // step меняет r.dy = подъём, r.k = рост, r.tw = поворот, r.tip = наклон, r.hide = не виден, r.col = цвет
+  hex(r, t, step, end, hold) { this.unhex(r); r.hex = { t, T: t, step, hold, end }; }
+  unhex(r) { const H = r.hex; if (!H) return; r.hex = null; r.dy = r.tw = r.tip = 0; r.k = 1; r.hide = false; r.col = null; H.end?.(r); }
   // Один шаг жизни. d = расстояние до героя
   live(r, dt, hx, hz, t, flyHero) {
-    const { k } = r.K, dx = hx - r.x, dz = hz - r.z, d = Math.hypot(dx, dz), see = (k.see ?? 3.2) * Math.max(1, (k.s ?? 1) * .75), mode = k.mode; r.hot -= dt; r.wave = Math.max(0, r.wave - dt); r.up = Math.max(0, r.up - dt * 1.4); let amp = k.amp ?? 0, f = k.f ?? 0;
+    const { k } = r.K, dx = gap(hx - r.x), dz = gap(hz - r.z), d = Math.hypot(dx, dz), see = (k.see ?? 3.2) * Math.max(1, (k.s ?? 1) * .75), mode = k.mode; r.hot -= dt; r.wave = Math.max(0, r.wave - dt); r.up = Math.max(0, r.up - dt * 1.4); let amp = k.amp ?? 0, f = k.f ?? 0;
     if (mode === 'fly' || mode === 'skate' || mode === 'run') { // плавные петли вокруг своего места
       r.p += dt * k.v * r.f / r.R * (1 + r.wave * .6); const px = r.x, pz = r.z, n = mode === 'fly'; r.x = r.cx + Math.sin(r.p) * r.R * (.72 + .28 * Math.sin(r.p * .31 + r.q)); r.z = r.cz + Math.cos(r.p * (n ? .83 : 1) + r.q * (n ? 1 : .1)) * r.R * (.72 + .28 * Math.cos(r.p * .23 + r.q)); const vx = r.x - px, vz = r.z - pz; if (Math.abs(vx) + Math.abs(vz) > 1e-5) { const a = Math.atan2(vx, vz), o = r.a; turn(r, a, dt * 7); r.bank = damp(r.bank ?? 0, clamp(Math.atan2(Math.sin(a - o), Math.cos(a - o)) * 6, -.7, .7), 4, dt); }
       r.y = n ? k.h * (1 + .22 * Math.sin(r.p * 1.7 + r.q)) + Math.sin(r.up * 6) * r.up : mode === 'run' ? Math.abs(Math.sin(r.ph)) * .22 : 0; amp = n ? (k.f > 20 ? .6 : .45 + .55 * Math.max(0, Math.sin(t * .7 + r.q))) : mode === 'run' ? 1.1 : .45; f = f || (mode === 'run' ? 9 : 3.4); r.pitch = mode === 'skate' ? .12 : 0; if (d < see * 1.4 && r.hot < 0) { r.hot = 8; r.wave = 1.4; r.up = n ? 1 : 0; this.on(k, r); }
@@ -52,12 +57,12 @@ export class Crowd {
   }
   // rect = [x0, z0, x1, z1], что видно; дальние живут реже
   update(dt, t, hx, hz, rect, flyHero) {
-    const [x0, z0, x1, z1] = rect; this.n++;
+    const [x0, z0, x1, z1] = rect, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; this.n++;
     for (const { k, o, a, list } of this.kinds) {
       let n = 0; for (const r of list) {
-        const far = Math.abs(r.x - hx) > 34 || Math.abs(r.z - hz) > 34; if (far) { if ((this.n + r.i) % 10) continue; this.live(r, Math.min(.25, dt * 10), hx, hz, t, true); continue; } this.live(r, dt, hx, hz, t, flyHero); if (r.x < x0 || r.x > x1 || r.z < z0 || r.z > z1) continue;
-        if (k.spark && Math.random() < dt * 9) this.sparks.add(r.x + rnd(-.3, .3), r.y + rnd(.1, .8) * r.s, r.z + rnd(-.3, .3), { color: k.spark, kind: 1, size: .22, life: 1.1, vy: -.2, spin: 3 });
-        const u = k.do === 'boo' ? 1 + Math.sin(Math.min(1, r.wave) * 3.14) * .35 : 1, st = Math.sin(t * 2.1 + r.q) * .012; m4.compose(p3.set(r.x, r.y, r.z), q4.setFromEuler(e3.set(r.pitch || 0, r.a, -(r.bank || 0), 'YXZ')), s3.set(r.s * u, r.s * u * (1 + st), r.s * u)); o.setMatrixAt(n, m4); if (k.tint) o.setColorAt(n, r.c); a.setXYZW(n++, r.ph, r.amp ?? 0, r.look, r.wave > 0 && 'wave cast nod'.includes(k.do) ? Math.min(1, r.wave * 3) * (.8 + .2 * Math.sin(t * 12)) : 0);
+        const far = Math.abs(gap(r.x - hx)) > 34 || Math.abs(gap(r.z - hz)) > 34; if (r.gone > 0) { if ((r.gone -= dt) <= 0) { if (far) this.place(r); else r.gone = 1; } continue; } if (far) { if (r.hex) this.unhex(r); if ((this.n + r.i) % 10) continue; this.live(r, Math.min(.25, dt * 10), hx, hz, t, true); continue; } const H = r.hex; if (H) { H.t -= dt; if (H.t > 0) H.step(r, dt, 1 - H.t / H.T); else this.unhex(r); } if (!r.hex?.hold) this.live(r, dt, hx, hz, t, flyHero); const x = near(r.x, cx), z = near(r.z, cz), Y = r.y + (r.dy ?? 0); r.seen = false; if (r.hide || x < x0 || x > x1 || z < z0 || z > z1 + Y * .95) continue; r.seen = true;
+        if (k.spark && Math.random() < dt * 9) this.sparks.add(r.x + rnd(-.3, .3), Y + rnd(.1, .8) * r.s, r.z + rnd(-.3, .3), { color: k.spark === 1 ? '#' + r.c.getHexString() : k.spark, kind: 1, size: .22, life: 1.1, vy: -.2, spin: 3 });
+        const u = (r.k ?? 1) * (k.do === 'boo' ? 1 + Math.sin(Math.min(1, r.wave) * 3.14) * .35 : 1), st = Math.sin(t * 2.1 + r.q) * .012; m4.compose(p3.set(x, Y, z), q4.setFromEuler(e3.set((r.pitch || 0) + (r.tip || 0), r.a + (r.tw || 0), -(r.bank || 0), 'YXZ')), s3.set(r.s * u, r.s * u * (1 + st), r.s * u)); o.setMatrixAt(n, m4); if (k.tint) o.setColorAt(n, r.col ?? r.c); a.setXYZW(n++, r.ph, r.amp ?? 0, r.look, r.wave > 0 && 'wave cast nod'.includes(k.do) ? Math.min(1, r.wave * 3) * (.8 + .2 * Math.sin(t * 12)) : 0);
       }
       o.count = n; o.visible = n > 0; if (n) { o.instanceMatrix.needsUpdate = a.needsUpdate = true; if (k.tint) o.instanceColor.needsUpdate = true; }
     }
