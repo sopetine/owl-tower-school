@@ -95,7 +95,7 @@ export class Land {
             if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
           #endif
           #ifdef HILL
-            { float ga = smoothstep(230., 233., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); vec3 cl = mix(vec3(.36, .27, .2), vec3(.78, .66, .5), n2.g * .5 + n1.b * .3 + .2 * sin(vW.y * 2.4 + n1.r * 6.)); gg = mix(gg, cl, sp0); al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
+            { float ga = smoothstep(230., 233., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); vec3 cl = mix(vec3(.36, .27, .2), vec3(.78, .66, .5), n2.g * .5 + n1.b * .3 + .2 * sin(vW.y * 2.4 + n1.r * 6.)); gg = mix(gg, cl, sp0); al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
           #endif
            al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
