@@ -71,6 +71,7 @@ export class Land {
             st = mix(st, mix(vec3(.16, .15, .21), vec3(.46, .43, .52), cb.b * (.5 + .5 * cb.a)) * mix(vec3(1.), vHC, .3), on); edge = hue * hue * (smoothstep(.17, .06, abs(rd + .55)) * 1.1 + smoothstep(1.5, 0., rd) * smoothstep(-1.4, .2, rd) * .1);
           #endif
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
+          if (ice > .01) ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;
           vec3 al = mix(mix(snow, st, path), ic, ice); float ci = 0.; vec3 se = vec3(0.);
           #ifdef HILL
             vec2 cw = vec2(mod(q.x + 75., 400.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);

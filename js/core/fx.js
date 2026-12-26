@@ -68,7 +68,8 @@ export class Prints {
     this.o = new T.InstancedMesh(g, m, n); this.o.frustumCulled = false; this.o.renderOrder = 1; scene.add(this.o); this.n = n; this.i = 0; this.m4 = new T.Matrix4(); this.last = null; this.side = 1;
   }
   shift(x, z) { const a = this.o.instanceMatrix.array; for (let i = 0; i < this.n; i++) { a[i * 16 + 12] += x; a[i * 16 + 14] += z; } this.o.instanceMatrix.needsUpdate = true; if (this.last) { this.last.x += x; this.last.z += z; } }
-  step(p, dir, s = 1, y = .015) { if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) < .55 * s) return false; this.last = p.clone(); this.side *= -1; this.i = (this.i + 1) % this.n; this.m4.makeRotationY(dir).scale(new T.Vector3(s, 1, s)).setPosition(p.x + Math.cos(dir) * .15 * s * this.side, y + lift(p.x, p.z), p.z - Math.sin(dir) * .15 * s * this.side); this.o.setMatrixAt(this.i, this.m4); this.o.instanceMatrix.needsUpdate = true; this.b.array[this.i] = env.t.value; this.b.needsUpdate = true; return true; }
+  step(p, dir, s = 1, y = .015) { if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) < .55 * s) return false; this.last = p.clone(); this.side *= -1; return this.stamp(p, dir, s, y, this.side); }
+  stamp(p, dir, s, y, side) { this.i = (this.i + 1) % this.n; this.m4.makeRotationY(dir).scale(new T.Vector3(s, 1, s)).setPosition(p.x + Math.cos(dir) * .15 * s * side, y + lift(p.x, p.z), p.z - Math.sin(dir) * .15 * s * side); this.o.setMatrixAt(this.i, this.m4); this.o.instanceMatrix.needsUpdate = true; this.b.array[this.i] = env.t.value; this.b.needsUpdate = true; return true; }
 }
 // Рунный круг: рисунок из выдуманных знаков, медленно вращается и светится.
 const runes = paint(512, 512, g => { g.translate(256, 256); g.strokeStyle = '#fff'; g.lineCap = 'round'; const arc = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }; arc(246, 6); arc(192, 3); arc(120, 2.5); let s = 7; const q = () => (s = s * 16807 % 2147483647) / 2147483647;

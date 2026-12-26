@@ -160,3 +160,33 @@ body:has(.meet):has(.mini) .place { top: 236px; } @media (min-aspect-ratio: 1/1)
 .steeds img { width: 64px; height: 64px; object-fit: contain; }
 .steeds small { display: flex; align-items: center; gap: 3px; }
 .steeds + .line { margin-top: 4px; }
+
+/* Фотоохота и секреты мира */
+.hunt-btn { background: #285563; color: #fff1c1; border-color: #ffdc85; }
+.bar:has(.hunt-btn) { gap: 6px; }
+.bar:has(.hunt-btn) .purse { gap: 6px; padding: 0 8px; font-size: 15px; }
+.quests { max-width: 860px; margin: auto; }
+.quests p { color: #e2dcff; margin: 6px 0 14px; }
+.quests h2 { margin-top: 22px; color: #ffe1a1; }
+.quests > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(137px, 44%), 1fr)); gap: 10px; }
+.quest-card { position: relative; padding: 6px 6px 12px; background: #ffffff0d; border: 1px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; touch-action: pan-y; }
+.quest-card span { width: 100%; height: clamp(75px, 14vh, 134px); display: grid; place-items: center; background: radial-gradient(ellipse at center, #7486b7, #374078); border-radius: 15px; overflow: hidden; }
+.quest-card img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.quest-card:not(.got) img { filter: brightness(.24) saturate(.6); }
+.quest-card span .i { color: #bdf4ff; font-size: 32px; }
+.quest-card > .i { position: absolute; right: 9px; top: 9px; color: #203848; background: #92f5c5; border-radius: 50%; }
+.quest-card b { font-size: 16px; line-height: 1.15; }
+.quest-card small { color: #ffe098; font-size: 14px; margin-top: auto; }
+.keepsake { flex: 1; min-height: 0; object-fit: contain; margin: 15px; }
+.seeking .bar b, .seeking .tip { padding: 8px 14px; border-radius: 18px; background: #1a123beb; color: #fff6cd; font-size: 16px; }
+.seeking .tip { margin: auto auto 0; min-height: 50px; min-width: 148px; }
+.seeking .tip:enabled { color: #3d1f00; background: var(--gold); font-size: 20px; box-shadow: 0 4px #ad6522; }
+.seeking .tip:disabled { pointer-events: none; }
+.seeking .focus, .seeking .direction { position: absolute; left: 0; top: 0; width: 56px; height: 56px; margin: -28px; color: #ffe378; }
+.seeking .focus { outline: 2px solid #31244399; border: 3px solid #fff0ac; border-radius: 17px; box-shadow: 0 0 12px #ffbe3a; }
+.seeking .focus .i { position: absolute; top: -14px; right: -14px; padding: 4px; width: 29px; height: 29px; border-radius: 12px; background: #342451; }
+.seeking .direction { left: 50%; top: 50%; padding: 10px; pointer-events: none; filter: drop-shadow(0 2px 3px #291646); }
+.seeking .direction .i { width: 100%; height: 100%; }
+.found .box { align-self: center; display: grid; justify-items: center; gap: 10px; padding: 16px; border-radius: 24px; background: #211a49ee; border: 1px solid #ffd475; }
+.print { width: min(52vw, 41vh, 256px); border: 5px solid #fff6e4; border-radius: 8px; transform: rotate(-3deg); }
+@media (max-width: 370px) { .bar:has(.hunt-btn) .round { width: 46px; height: 46px; flex: none; } .bar:has(.hunt-btn) .purse { font-size: 13px; padding: 0 4px; } }

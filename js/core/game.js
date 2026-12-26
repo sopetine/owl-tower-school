@@ -18,7 +18,7 @@ const PASSERS = [['bat', 7, 1.7, 5, 'flap', 'cross'], ['pixie', 6, 1.7, 7, 'gigg
 export class Game extends Mode {
   constructor(fov, sparks = 700) { super(fov); this.bowK = null; this.bowAt = { side: .3, rise: 1.2, far: 1, aim: 1.06 }; this.sparks = new Sparks(this.scene, sparks); this.heroes = {}; this.guests = []; this.soon = 7; }
   // Начать уровень: run = ход учёбы, exit(итог) = вернуться в меню
-  begin(run, exit) { this.leave(); this.bowK = null; this.run = run; this.exit = exit; this.lock = false; this.hud = new Hud({ back: () => { this.lock = true; exit(null); }, repeat: () => this.speak(), cls: this.hudCls || '' }); this.dress(); this.reset?.(); this.next(); }
+  begin(run, exit) { this.leave(); this.bowK = null; this.run = run; this.celebrations = 0; this.exit = exit; this.lock = false; this.hud = new Hud({ back: () => { this.lock = true; exit(null); }, repeat: () => this.speak(), cls: this.hudCls || '' }); this.dress(); this.reset?.(); this.next(); }
   size(w, h) { super.size(w, h); this.gala = show(this); }
   leave() { super.leave(); for (const b of [...this.guests]) b.gone(); this.gala?.reset(); this.hud?.remove(); this.hud = null; hush(); }
   // Герой ребёнка в его наряде и совёнок
@@ -38,7 +38,13 @@ export class Game extends Mode {
   // Что сыплется вокруг точки p, v = скорость навстречу; в дождь вспыхивает молния
   fall(dt, p, v = 0) { const f = this.air?.fall; if (!f) return; const n = { rain: 130, snow: 45, leaf: 8 }[f], z = v ? [-26, 4] : [-9, 5]; for (let i = dt * n; i > 0; i--) if (Math.random() < i) this.sparks.add(p.x + rnd(-9, 9), rnd(3, v ? 11 : 6), p.z + rnd(...z), f === 'rain' ? { color: '#a8bccc', solid: .5, size: .15, vy: -19, vz: v * .5, life: v ? .8 : .3, a: .7 } : f === 'snow' ? { color: '#ffffff', solid: .7, kind: FLAKE, size: rnd(.14, .34), vy: v ? -2.6 : -1.5, vx: rnd(-1, 1), vz: v * .8, life: v ? 2.4 : 3.4, spin: 2 } : { color: pick(['#d8802e', '#b8502a', '#d8b23a']), solid: 1, size: rnd(.16, .3), vy: -1.2, vx: rnd(-1, 1), vz: v * .8, life: v ? 2.6 : 4, spin: 3 }); if (f === 'rain' && Math.random() < dt * .14) { this.zap = this.t + .13; this.after(.5, () => sfx.thud()); } if (this.zap > this.t) { this.skies.hemi.intensity = 4.5; this.skies.fog?.color.lerp(FLASH, .3); } }
   // Чудо за три верных ответа подряд (дошкольнику за два). Игра зовёт его после своей радости
-  async wow() { const n = this.run.streak; if (n && n % (P.grade ? 3 : 2) === 0 && !this.run.done && this.hud) await this.gala.play({ answer: this.task.show ?? (String(this.task.a).length < 6 ? this.task.a : '') }); }
+  async wow() { const n = this.run.streak; if (!n || n % (P.grade ? 3 : 2) || this.run.done || !this.hud) return;
+    // Между большими праздниками короткое поздравление без паузы в задании.
+    if (this.celebrations++ % 2 && this.hero?.root.visible) {
+      this.sparks.ring(this.hero.root.position, 20, { kind: STAR, color: ['#ffcf58','#fff4b9'], speed: 3, vy: 2, spin: 4 });
+      this.hero.face('joy', 1.2); return;
+    }
+    await this.gala.play({ answer: this.task.show ?? (String(this.task.a).length < 6 ? this.task.a : '') }); }
   next() { if (this.run.done) return this.finish(); this.goldLost = false; this.task = this.run.next(); this.gold = this.run.res.length > 1 && !this.wasGold && Math.random() < .2; this.wasGold = this.gold; this.tick0 = this.t; this.lock = false; this.marks(); this.show(this.task); if (this.gold) { this.hud?.golden(); sfx.king(); } this.speak(); }
   finish() { this.lock = true; this.exit(this.run.finish()); }
   marks() { this.hud?.dots(this.run.res, this.run.len, this.run.streak, Math.max(P.best[this.run.g] || 0, this.run.streak)); }

@@ -27,15 +27,16 @@ const JOINT = `attribute vec4 limb, anim; vec3 jAt; mat3 jR;
   void joint(){ float k = floor(limb.w + .02), s = sin(anim.x), a = 0.; jAt = limb.xyz; jR = mat3(1.); if (k < .5) return;
     if (k < 4.5) a = k < 1.5 ? s * .75 * anim.y : k < 2.5 ? -s * .75 * anim.y : k < 3.5 ? -s * .6 * anim.y - anim.w * 2.5 : s * .6 * anim.y; else if (k < 6.5) a = (k < 5.5 ? 1. : -1.) * (s * .75 * anim.y + .15); else if (k < 7.5) a = sin(anim.x * .5) * .45; else a = anim.z;
     float c = cos(a); s = sin(a); jR = k < 4.5 ? mat3(1., 0., 0., 0., c, s, 0., -s, c) : k < 6.5 ? mat3(c, s, 0., -s, c, 0., 0., 0., 1.) : mat3(c, 0., -s, 0., 1., 0., s, 0., c); }\n`;
-export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false } = {}) {
+export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false, wind = false } = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
-    s.vertexShader = (see ? 'uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(s.uniforms, { uGust: env.t, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
+    s.vertexShader = (see ? 'uniform float uGust; uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vOP = position; vON = normal;
       vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); mat4 wm = modelMatrix;
       #ifdef USE_INSTANCING
         wm = modelMatrix * instanceMatrix;
       #endif
+      ${wind ? 'transformed.x += .017 * max(position.y, 0.) * sin(uGust * 1.4 + wm[3].x * .42 + wm[3].z * .28);' : ''}
       ${see ? 'vec2 io = wm[3].xz - uMe.xy; vHide = uMe.z * smoothstep(7., 5.5, io.y) * smoothstep(-.1, .7, io.y) * smoothstep(3.6, 2.4, abs(io.x)) * .8;' : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
     s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uUp; uniform vec2 uLS; uniform vec4 uSee; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
       .replace('#include <color_fragment>', `${see ? 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > .14 + e) discard; }' : ''} vec3 an = abs(vON); vec2 gu = an.y > an.x && an.y > an.z ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; float gd = length(vViewPosition); vec4 gz = textureLod(uNz, gu * .33, max(0., log2(gd * .047))), gf = textureLod(uNz, gu * 1.7 + .3, max(0., log2(gd * .24)));
@@ -50,12 +51,12 @@ export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = fa
         if (uLS.x > 0.) { vec3 lq = texture2D(uLM, (vWP.xz + normalize(vWN).xz * 1.1) * uLS + .5).rgb; totalEmissiveRadiance += diffuseColor.rgb * lq * lq * 2.4 * exp(-max(0., vWP.y - uUp - 2.2) * .3); }
         float rm = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += uRim * rm * ${rim.toFixed(2)} * (.35 + .65 * vTint.a) * (.4 + .6 * clamp(normalize(vWN).y + .5, 0., 1.)); ${lit ? 'totalEmissiveRadiance += diffuseColor.rgb * vLit;' : ''}`);
   };
-  m.customProgramCacheKey = () => `dress${[snow, rim, lit, grain, limb, see]}`; return m;
+  m.customProgramCacheKey = () => `dress${[snow, rim, lit, grain, limb, see, wind]}`; return m;
 }
 export const propMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, lit: true });
-export const leafMat = dress(new T.MeshLambertMaterial(), { rim: .3, see: true }); // деревья без снега: тоже пропускают взгляд к герою
+export const leafMat = dress(new T.MeshLambertMaterial(), { rim: .3, see: true, wind: true }); // деревья без снега: тоже пропускают взгляд к герою
 export const inMat = dress(new T.MeshLambertMaterial(), { rim: .16, lit: true });   // то же без снега, для помещений
-export const woodMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, see: true }); // ели: пропускают взгляд к герою
+export const woodMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, see: true, wind: true }); // ели: пропускают взгляд к герою
 export const clayMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55 });
 export const wallMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55, see: true }); // дома в тесных улицах: крыша перед героем просвечивает
 export const shinyMat = dress(new T.MeshStandardMaterial({ roughness: .22, metalness: .1 }), { rim: .8 });

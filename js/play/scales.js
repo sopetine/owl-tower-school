@@ -156,7 +156,10 @@ export default class Scales extends Game {
   // Сундук открывается, из него выпрыгивает житель
   async unbox() { const i = this.items.find(q => q.x && !q.off); if (!i) return; const p = i.o.position.clone(); sfx.knock(); await this.tween(.6, k => { i.m.rotation.z = Math.sin(k * 40) * .14 * k; }, line); sfx.crack(); this.sparks.burst(p, 50, { color: ['#ffd24a', '#fff', '#ffb03a'], speed: 5, kind: STAR, spin: 5, life: 1.3 }); const b = this.guest(pick(PETS), .8), x = p.x < 0 ? 1 : -1; i.o.visible = false; i.off = 1; this.free1(i); await this.tween(1, k => { b.o.position.set(p.x + (x * .3 - p.x) * k, p.y + Math.sin(k * 3.14) * 2 - p.y * k, p.z + 1.9 * k); b.o.rotation.y = k * 12.57; }, line); sfx.boing(); this.after(3.6, () => { this.sparks.burst(b.o.position, 18, { color: '#fff', speed: 3, kind: STAR }); b.gone(); }); }
   async fail() {
-    this.phase = 'fail'; const d = this.sum(0) - this.sum(1), up = d > 0 ? 1 : 0; this.eyeAt = this.pans[up].g.position; this.mood('oops', 3); this.shake = .12; this.heroes2(q => { q.face('sad', 2); q.play('Hit_A'); }); this.items.forEach(i => i.side === up && i.b?.applyImpulse({ x: 0, y: i.b.mass() * rnd(2.5, 4.5), z: 0 }, true)); await this.wait(.9); await this.wrong(); if (!this.hud) return; this.retry();
+    this.phase = 'fail'; const d = this.sum(0) - this.sum(1), up = d > 0 ? 1 : 0; const extra = !this.task.pick && this.items.find(i => !i.off && i.side === 1-up && i.v === Math.abs(d));
+    this.eyeAt = extra ? extra.o.position : this.pans[1-up].g.position;
+    if (d) this.sparks.ring(this.eyeAt, 22, { color: '#ffe285', speed: extra ? 1.3 : 3, size: .27, kind: STAR });
+    this.mood('oops', 3); this.shake = .12; this.heroes2(q => { q.face('sad', 2); q.play('Hit_A'); }); this.items.forEach(i => i.side === up && i.b?.applyImpulse({ x: 0, y: i.b.mass() * rnd(2.5, 4.5), z: 0 }, true)); await this.wait(.9); await this.wrong(); if (!this.hud) return; this.retry();
   }
   // Вернуть всё, как было: чаши снова на руках, рассыпавшееся на месте
   retry() { this.eyeAt = null; const t = this.task; if (t.take || t.pick) { this.show(t); this.lock = false; return; } this.free = false; this.hold(true); for (const i of this.items) if (i.b && !this.inside(i)) { this.free1(i); this.bring(i); } this.signs2('?'); this.phase = 'load'; this.lock = false; this.count(); }

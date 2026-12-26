@@ -43,7 +43,7 @@ export class Engine {
   sharp() {
     const { w, h } = this, [k, aa] = LEVELS[this.q], dpr = this.dpr = this.full * k; [this.rt, ...this.chain ?? []].forEach(r => r?.dispose());
     const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, resolveDepthBuffer: false });
-    this.chain = [1, 2, 3, 4, 5].map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
+    this.chain = (this.q >= 4 ? [1, 2, 3] : [1, 2, 3, 4, 5]).map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
   }
   step(d) { this.q += d; this.slow = this.warm = this.calm = 0; localStorage.setItem(storagePrefix + 'owl-tower-res', this.q); this.sharp(); this.mode?.res?.(); }
   // Глубина и точки сглаживания после кадра не нужны: телефон не тратит время на их запись в память
@@ -56,9 +56,9 @@ export class Engine {
     const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms, c = this.chain; this.info = { ...g.info.render }; g.info.reset();
     m.tick(dt); this.iris = clamp(this.iris + Math.sign(this.to - this.iris) * dt * 2.6); if (this.iris === 0 && this.shut) { const f = this.shut; this.shut = null; f(); }
     m.hillUp?.(); g.setRenderTarget(this.rt); g.render(m.scene, m.cam); m.hillDown?.(); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } this.drop(); const L = m.look;
-    this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < 5; i++) this.draw(this.down, c[i - 1], c[i]);
-    g.autoClear = false; for (let i = 4; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
-    u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); this.adapt(raw);
+    this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < c.length; i++) this.draw(this.down, c[i - 1], c[i]);
+    g.autoClear = false; for (let i = c.length - 1; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
+    u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); m.snapshot?.(g.domElement); this.adapt(raw);
   }
   // Кадры запаздывают: чёткость на ступень ниже. Долго всё плавно: на ступень выше. Не удержалась: следующая попытка вдвое позже.
   adapt(dt) {
