@@ -30,9 +30,10 @@ export const GEAR = {
   turt: [['half', ['#2a6a4a', '#8ad88a'], 0, -.1, 0, [.9, .5, 1.1]], ...round(6, (i, a) => [['low', '#c8e88a', Math.sin(a) * .5, .22, Math.cos(a) * .6, [.2, .08, .22]]]), ['ball', '#8ac87a', 0, 0, 1.3, .3], ...LR.flatMap(s => [['ball', '#1a2420', s * .16, .12, 1.52, .06], ['ball', '#6ab86a', s * 1, -.1, .5, [.7, .07, .3], [0, s * .5, 0]], ['ball', '#6ab86a', s * .6, -.1, -.9, [.4, .06, .22], [0, -s * .6, 0]]])],
   krug: [['ring', ['#ff5a6a', '#ffffff'], 0, .15, 0, [.8, .8, 1.2], [Q, 0, 0]]]
 };
-export function trip(W, id, time, path, { fx, end, pose = 'sit', c = SPLASH, foam } = {}) {
+export function trip(W, id, time, path, { fx, end, pose = 'sit', c = SPLASH, foam, dest } = {}) {
+  if (W.trip?.path.dest) return false;
   const Y = W.Y; if (Y.ride) { Y.onJoy?.('Сначала слезь с транспорта!'); return false; } gearOff(W); const G = W.gulf, o = G.gear = new T.Mesh(G.geo[id] ??= clay(GEAR[id], LOW), shinyMat); o.castShadow = true; o.scale.setScalar(1 / Y.hero.L.scale); Y.hero.root.add(o); G.id = id;
-  const p = k => { const [x, z, y] = path(k); return [x, z, y - lift(x, z)]; }; p.low = 1; W.fly(time, p, k => { Y.hero.pose = pose; if (foam) for (let i = 0; i < 2; i++) { const r = Y.hero.root, a = r.rotation.y, u = foam - 1; Y.sparks.add(Y.pos.x + Math.sin(a) * u + rnd(-.6, .6), SEA_Y - lift(Y.pos.x, Y.pos.z) + .1, Y.pos.z + Math.cos(a) * u + rnd(-.6, .6), { color: '#ffffff', kind: SMOKE, solid: .8, size: rnd(.3, .7), life: 1, vy: rnd(.3, 1.6), grav: 3 }); } fx?.(k); }, () => { gearOff(W); end?.(); }); return true;
+  const p = k => { const [x, z, y] = path(k); return [x, z, y - lift(x, z)]; }; p.low = 1; p.dest = dest; W.fly(time, p, k => { Y.hero.pose = pose; if (foam) for (let i = 0; i < 2; i++) { const r = Y.hero.root, a = r.rotation.y, u = foam - 1; Y.sparks.add(Y.pos.x + Math.sin(a) * u + rnd(-.6, .6), SEA_Y - lift(Y.pos.x, Y.pos.z) + .1, Y.pos.z + Math.cos(a) * u + rnd(-.6, .6), { color: '#ffffff', kind: SMOKE, solid: .8, size: rnd(.3, .7), life: 1, vy: rnd(.3, 1.6), grav: 3 }); } fx?.(k); }, () => { gearOff(W); end?.(); }); return true;
 }
 export function gearOff(W) { const G = W.gulf; if (!G.gear) return; G.gear.removeFromParent(); G.gear = null; G.hold = 0; W.Y.hero.pose = null; W.Y.hero.root.rotation.z = W.Y.hero.root.rotation.x = 0; }
 // Гладкий путь по точкам [x, z, высота]
