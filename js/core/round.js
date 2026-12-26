@@ -1,6 +1,6 @@
 // Мир без края: кто ушёл за правый край, выходит слева. По x круг длиной SX начинается с EDGE, по z круг длиной SZ начинается с EZ.
 // Старые земли: x от EDGE до FAR (SIZE метров), южнее EDGE двор и посёлок, севернее Большое кольцо с холмами (js/ring.js). За обрывом, от FAR, новые земли (js/far.js).
-export const SIZE = 200, EDGE = -75, SX = 400, SZ = 400, EZ = -275, FAR = EDGE + SIZE;
+export const SIZE = 200, EDGE = -75, SX = 560, SZ = 400, EZ = -275, FAR = EDGE + SIZE;
 export const wrap = v => v - SX * Math.floor((v - EDGE) / SX), wrapZ = v => v - SZ * Math.floor((v - EZ) / SZ);        // настоящее место на карте
 export const gap = v => v - SX * Math.round(v / SX), gapZ = v => v - SZ * Math.round(v / SZ);                          // кратчайшая разница двух мест
 export const near = (v, o) => v - SX * Math.round((v - o) / SX), nearZ = (v, o) => v - SZ * Math.round((v - o) / SZ);  // ближайшая к o копия места

@@ -7,15 +7,16 @@ import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ
 import { TBILISI } from './tbilisi.js';
 import { CIRCUS } from './circus.js';
 import { ANTALYA, gulfStep } from './antalya.js';
-export const LANDS = [TBILISI, CIRCUS, ANTALYA], ABYSS = -26, SEA = -9;
-const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = FAR + 200;
+import { DACHA } from './dacha.js';
+export const LANDS = [TBILISI, CIRCUS, ANTALYA, DACHA], ABYSS = -26, SEA = -9;
+const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = EDGE + SX;
 const hash = (i, j) => { const s = Math.sin(i * 91.7 + j * 263.3) * 43758.5453; return s - Math.floor(s); };
 export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j = Math.floor(z), u = soft(0, 1, x - i), v = soft(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
 // Сколько метров до края мира, внутри больше нуля
 const inside = ([a, b, c, d], x, z) => { const X = Math.min(x - a, c - x), Z = Math.min(z - b, d - z), r = 12; return X < r && Z < r ? r - Math.hypot(r - X, r - Z) : Math.min(X, Z); };
 export const landAt = (x, z) => { x = wrap(x); z = wrapZ(z); return x < FAR + 8 ? undefined : LANDS.find(L => inside(L.box, x, z) > -8); };
 // Мосты через пропасть: [x1, z1, x2, z2, ширина, подъём]. Поезд идёт по виадукам
-export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, END + 1.5, 62.4, 4.4, 0]], EAST = [TBILISI.box[2] - 4, 0, ANTALYA.box[0] + 4, 0, 5.4, 0], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
+export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, 336, 62.4, 4.4, 0], [END - 12, 62.4, END + 1.5, 62.4, 4.4, 0]], EAST = [TBILISI.box[2] - 4, 0, ANTALYA.box[0] + 4, 0, 5.4, 0], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
 
 export function farShape() {
   // У моста в цирк старый склон опускается до моста
@@ -56,7 +57,7 @@ export function plantFar(Y) {
 }
 // Каждый кадр: облака внизу видны только у пропасти. Кто сел мимо земли, того облачко возвращает на берег
 export function farStep(Y) {
-  gulfStep(Y); const f = Y.focus, p = Y.pos, s = Y.sea; s.visible = !Y.title && f.x > FAR - 45 && f.x < ANTALYA.box[0] + 34; if (s.visible) { s.position.set(f.x, SEA, f.z); s.updateMatrix(); s.matrixWorldNeedsUpdate = true; }
+  gulfStep(Y); const f = Y.focus, p = Y.pos, s = Y.sea; s.visible = !Y.title && (f.x > FAR - 45 && f.x < ANTALYA.box[0] + 34 || f.x > 440 || f.x < EDGE + 45); if (s.visible) { s.position.set(f.x, SEA, f.z); s.updateMatrix(); s.matrixWorldNeedsUpdate = true; }
   if (Y.title || Y.race) return; const low = p.x > FAR - 1 && p.x < 262 && deck(p.x, p.z) === null && deep(p.x, p.z) < -1.2; if (!low) { if (!Y.phys.busy(p.x, p.z, .45)) Y.safe = [p.x, p.z]; return; }
   if (Y.ride?.D.h > .9 || Y.wonders.trip || Y.air > .3 || !Y.safe) return; const [x, z] = Y.safe, X = p.x, Z = p.z, dx = gap(x - X), dz = gapZ(z - Z), W = Y.wonders; if (Y.ride) Y.rides.drop();
   W.fly(1.2 + Math.hypot(dx, dz) / 14, k => [X + dx * k, Z + dz * k, Math.sin(k * Math.PI) * 4 + .02], () => W.trail(['#ffffff', '#ffe0e8'], 1, 2, .1)); Y.onJoy?.('Облачко вернуло тебя на берег!');

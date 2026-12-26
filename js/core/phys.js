@@ -5,7 +5,7 @@ let ok; export const physics = () => ok ??= RAPIER.init(); export { RAPIER };
 const CELL = 5, D = RAPIER.ColliderDesc, key = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
 export class Phys {
   // round = мир без края: преграды у края стоят и с другой стороны, а места считаются по кругу
-  constructor(g = -20, round = false) { this.round = round; this.w = new RAPIER.World({ x: 0, y: g, z: 0 }); this.dyn = []; this.grid = new Map(); this.w.createCollider(D.cuboid(330, 1, 330).setTranslation(125, -1, 0).setFriction(.8)); }
+  constructor(g = -20, round = false) { this.round = round; this.w = new RAPIER.World({ x: 0, y: g, z: 0 }); this.dyn = []; this.grid = new Map(); this.w.createCollider(D.cuboid(420, 1, 330).setTranslation(205, -1, 0).setFriction(.8)); }
   twins(x, z, m = 18) { if (!this.round) return [[x, z]]; const f = (v, E, L) => v < E + m ? [v, v + L] : v > E + L - m ? [v, v - L] : [v]; return f(x, EDGE, SX).flatMap(a => f(z, EZ, SZ).map(b => [a, b])); }
   // Преграды разложены по клеткам: в большом мире их сотни, а проверять нужно только соседние
   mark(o, r) { const m = r + 1.6; for (let x = Math.floor((o.x - m) / CELL); x <= (o.x + m) / CELL; x++) for (let z = Math.floor((o.z - m) / CELL); z <= (o.z + m) / CELL; z++) { const k = x * 4096 + z; this.grid.has(k) ? this.grid.get(k).push(o) : this.grid.set(k, [o]); } return o; }

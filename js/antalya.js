@@ -23,7 +23,7 @@ export const TRAIL = [
   [252, 5, 1, 249, 19, PLATE, 2.4], [249, 19, PLATE, 264, 32, PLATE, 4]]; // подъём на плато
 export const SEA_Y = -.35;
 export const ANTALYA = {
-  id: 'antalya', name: 'Анталия', box: [229, -300, 326, 150],
+  id: 'antalya', name: 'Анталия', box: [229, -300, 342, 150],
   h(x, z) {
     const c = coast(z), d = c - x, W = wave(x, z); let h;
     if (d < 0) { h = -.5 - 1.4 * soft(0, 6, -d) - 6 * soft(7, 24, -d) + W * .7 * soft(8, 18, -d); const q = Math.hypot(x - ISLE[0], z - ISLE[1]); h = Math.max(h, -7 + 12.5 * (1 - soft(2.5, 13, q)) + W * .3); }
@@ -46,7 +46,7 @@ export const ANTALYA = {
   roads: SERP.slice(1).map((b, i) => [SERP[i][0], SERP[i][1], b[0], b[1], 3.2]), squares: [],
   places: [['ahar', 'Старая гавань', 248, -36, 18, [262, 0], '#e87a4a'], ['adud', 'Водопад Дюден', 270, 30, 18, [264, 32], '#3ac0e0'], ['alar', 'Песчаный берег', 278, 96, 20, [272, 92], '#f0c050'], ['akon', 'Залив Коньяалты', 278, -126, 24, [272, -120], '#3a9af0'], ['abich', 'Бич-парк', 281, -104, 15, [276, -100], '#ffa03a'], ['aserp', 'Серпантин', 255, -80, 13, [247, -64], '#8a94a8'], ['atun', 'Гора Тюнектепе', 249, -234, 20, [268, -196], '#6ab04a']].map(([id, name, x, z, r, at, c]) => ({ id, name, x, z, r, at, c })),
   // Море и берег на большой карте
-  chart({ g, X, U }) { g.fillStyle = '#3aa8e0'; g.beginPath(); for (let z = -268; z <= 118; z += 4) g.lineTo(X(coast(z)), X(z)); g.lineTo(X(325), X(118)); g.lineTo(X(325), X(-268)); g.closePath(); g.fill(); g.fillStyle = '#8ab85a'; g.beginPath(); g.arc(X(ISLE[0]), X(ISLE[1]), 7 * U, 0, 7); g.fill(); }
+  chart({ g, X, U }) { g.fillStyle = '#3aa8e0'; g.beginPath(); for (let z = -268; z <= 118; z += 4) g.lineTo(X(coast(z)), X(z)); g.lineTo(X(341), X(118)); g.lineTo(X(341), X(-268)); g.closePath(); g.fill(); g.fillStyle = '#8ab85a'; g.beginPath(); g.arc(X(ISLE[0]), X(ISLE[1]), 7 * U, 0, 7); g.fill(); }
 };
 const C = Object.fromEntries(Object.entries({ pebble: '#d8d0c0', sand: '#f8dc9c', wet: '#a89878', grass: '#9ac85a', pine: '#5a9048', rock: '#c8b8a4', stone: '#e8d8b8', seabed: '#e8dcb0', deep: '#6a9aa8', weed: '#4a8a6a' }).map(([k, v]) => [k, new T.Color(v)]));
 
@@ -54,10 +54,10 @@ const C = Object.fromEntries(Object.entries({ pebble: '#d8d0c0', sand: '#f8dc9c'
 const seaMat = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: env.hill, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') } },
   vertexShader: `varying vec3 w; uniform float t; uniform vec2 uBend; void main(){ vec4 p = modelMatrix * vec4(position, 1.); p.y += sin(p.x * .35 + t * 1.1) * .07 + sin(p.z * .27 - t * .9 + p.x * .1) * .08; w = p.xyz; vec4 m = viewMatrix * p; float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m; }`,
   fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D n, tH; uniform vec3 fogC;
-  void main(){ vec2 q = mod(w.xz + vec2(75., 275.), 400.); if (q.x < 300.) discard; float d = w.y - texture2D(tH, (q + .5) / 400.).a; if (d < -.05) discard; vec4 a = texture2D(n, w.xz * .06 + t * .012), b = texture2D(n, w.xz * .17 - t * .02 + a.rg * .1);
+  void main(){ vec2 q = mod(w.xz + vec2(75., 275.), vec2(560., 400.)); if (q.x < 300.) discard; float d = w.y - texture2D(tH, (q + .5) / vec2(560., 400.)).a; if (d < -.05) discard; vec4 a = texture2D(n, w.xz * .06 + t * .012), b = texture2D(n, w.xz * .17 - t * .02 + a.rg * .1);
     vec3 V = normalize(cameraPosition - w), N = normalize(vec3((a.r - .5) * .7 + (b.r - .5) * .5, 1., (a.g - .5) * .7 + (b.g - .5) * .5)); float fr = pow(1. - max(dot(N, V), 0.), 3.), k = smoothstep(.1, 5., d);
-    vec3 c = mix(vec3(.08, .66, .68), vec3(.01, .16, .46), k); c += (b.b - .45) * .14; c = mix(c, vec3(.6, .85, 1.), fr * .55); vec3 L = normalize(vec3(-.4, .6, -.6)); c += vec3(1.3, 1.2, .9) * pow(max(dot(reflect(-L, N), V), 0.), 90.);
-    float ed = d + (b.g - .5) * .5, s = sin(d * 5. - t * 1.5 + a.b * 5.), f = smoothstep(.38, .08, ed) + smoothstep(.72, .95, s) * smoothstep(1.7, .3, d) * .7 + smoothstep(.76, .84, b.a * .5 + a.b * .5) * .2; c = mix(c, vec3(1.), clamp(f, 0., .95));
+    float lk = step(424., q.x); vec3 c = mix(mix(vec3(.08, .66, .68), vec3(.01, .16, .46), k), mix(vec3(.34, .3, .16), vec3(.03, .13, .19), smoothstep(.1, 2.4, d)), lk); c += (b.b - .45) * .14; c = mix(c, vec3(.6, .85, 1.), fr * .55); vec3 L = normalize(vec3(-.4, .6, -.6)); c += vec3(1.3, 1.2, .9) * pow(max(dot(reflect(-L, N), V), 0.), 90.);
+    float ed = d + (b.g - .5) * .5, s = sin(d * 5. - t * 1.5 + a.b * 5.), f = smoothstep(.38, .08, ed) + smoothstep(.72, .95, s) * smoothstep(1.7, .3, d) * .7 + smoothstep(.76, .84, b.a * .5 + a.b * .5) * .2; f *= 1. - lk * .8; c = mix(c, vec3(1.), clamp(f, 0., .95));
     c = mix(c, fogC, smoothstep(55., 150., distance(cameraPosition, w))); gl_FragColor = vec4(c, clamp(.5 + k * .42 + f * .5 + fr * .2, 0., .97)); }` });
 export function shoreMap() { const a = new Float32Array(SZ); for (let i = 0; i < SZ; i++) a[i] = coast(EZ + i + .5) - 285; const t = new T.DataTexture(T.DataUtils ? Uint16Array.from(a, v => T.DataUtils.toHalfFloat(v)) : a, SZ, 1, T.RedFormat, T.HalfFloatType); t.wrapS = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 // ——— Постройки. Образцы: фото набережной Коньяалты (белые беседки, ряды пальм, деревянные бары, велосипеды у перил)
@@ -118,4 +118,4 @@ export function plantAntalya(Y, { lit }) {
   N.build(s, { cast: false }); M.build(s); void lit;
 }
 export const CABIN = [[263, -187], [251.4, -228.6]], WRECK = [313, -92];
-export function gulfStep(Y) { const f = Y.focus, o = Y.gulf; Y.land.u.tK.value ??= shoreMap(); o.visible = !Y.title && WET.y > -2 && Math.abs(near(300, f.x) - f.x) < 125; if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }
+export function gulfStep(Y) { const f = Y.focus, o = Y.gulf; Y.land.u.tK.value ??= shoreMap(); o.visible = !Y.title && WET.y > -2 && (Math.abs(near(300, f.x) - f.x) < 125 || Math.abs(near(408, f.x) - f.x) < 90); if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }

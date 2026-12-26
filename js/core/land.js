@@ -68,7 +68,7 @@ export class Land {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
- uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(400., 400.)); return texelFetch(tH, ivec2(i), 0); }
+ uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(560., 400.)); return texelFetch(tH, ivec2(i), 0); }
 #endif
 ` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
  vW = (modelMatrix * vec4(transformed, 1.)).xyz;
@@ -91,11 +91,14 @@ export class Land {
           if (ice > .01) ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;
           vec3 al = mix(mix(snow, st, path), ic, ice); float ci = 0.; vec3 se = vec3(0.);
           #ifdef HILL
-            vec2 cw = vec2(mod(q.x + 75., 400.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
+            vec2 cw = vec2(mod(q.x + 75., 560.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
             if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
           #endif
           #ifdef HILL
-            { float ga = smoothstep(230., 233., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); vec3 cl = mix(vec3(.36, .27, .2), vec3(.78, .66, .5), n2.g * .5 + n1.b * .3 + .2 * sin(vW.y * 2.4 + n1.r * 6.)); gg = mix(gg, cl, sp0); al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
+            { float ga = smoothstep(230., 233., cw.x) * smoothstep(344., 341., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); vec3 cl = mix(vec3(.36, .27, .2), vec3(.78, .66, .5), n2.g * .5 + n1.b * .3 + .2 * sin(vW.y * 2.4 + n1.r * 6.)); gg = mix(gg, cl, sp0); al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
+          #endif
+          #ifdef HILL
+            { float dc = smoothstep(344., 346., cw.x); if (dc > 0.) { vec3 way = mix(mix(vec3(.5, .36, .2), vec3(.82, .64, .4), n2.g * .7 + n1.b * .3), snow * .92, smoothstep(-168., -178., cw.y)); al = mix(al, way, path * dc * .9); path *= 1. - dc; } }
           #endif
            al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
