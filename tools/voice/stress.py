@@ -119,7 +119,7 @@ def hint(t, bad, way):  # подсказать голосу ударение в 
             o += c; p = w[i].lower()
         return o
     return re.sub('[А-Яа-яЁё]+', one, t) if way else t
-def recorded(idx, items): files = [open(f'{HERE}/../../voice/{f}', 'rb').read() if os.path.exists(f'{HERE}/../../voice/{f}') else b'' for f in ('voice.bin', 'more.bin')]; return [(i, files[(idx[i['k']] + [0])[2]][idx[i['k']][0]:sum(idx[i['k']][:2])]) for i in items if i['v'] == 'ru' and i['k'] in idx and words(i['t'])]
+def recorded(idx, items): files = [open(f'{HERE}/../../voice/{f}', 'rb').read() if os.path.exists(f'{HERE}/../../voice/{f}') else b'' for f in ('voice.bin', 'more.bin', 'world.bin')]; return [(i, files[(idx[i['k']] + [0])[2]][idx[i['k']][0]:sum(idx[i['k']][:2])]) for i in items if i['v'] == 'ru' and i['k'] in idx and words(i['t'])]
 def audit(idx, items, log=print):  # слух и записанные фразы с неверным ударением {ключ: номера слов}
     L = recorded(idx, items); ear = Ear([(i['t'], b) for i, b in L], log); bad = {}
     for (i, _), (t, f) in zip(L, ear.data):

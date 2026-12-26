@@ -9,7 +9,7 @@ import { zoo, ZOO } from './data/zoo.js';
 import { PLACES } from './world.js';
 import { P, save } from './core/save.js';
 import { near, nearZ } from './core/round.js';
-import { sfx, speak } from './core/sound.js';
+import { sfx, say } from './core/sound.js';
 export const NEEDS = { food: ['Сытость', 'food', '#ff9a4a', 13], water: ['Вода', 'water', '#5ac8ff', 11], clean: ['Чистота', 'soap', '#8fe8d0', 18], joy: ['Радость', 'ball', '#ff8ac8', 14], rest: ['Силы', 'sleep', '#b89aff', 20] }; // последнее число: за сколько минут прогулки шкала пустеет
 export const GROW = [0, 0, 70, 220], WARM = 6, PRICE = { treat: 5, med: 5 }; // дружба, нужная для возраста; сколько раз согреть яйцо; цены
 const SIZE = [.8, .55, .75, 1], ASK = { food: 'Хочу кушать!', water: 'Можно мне попить?', clean: 'Ой, сколько пыли! Помоешь меня?', joy: 'Скучно… Давай поиграем!', rest: 'Глазки закрываются. Хочу спать.' };
@@ -32,7 +32,12 @@ export class Tama {
     if (this.id !== id) { this.id = id; this.act = null; if (P.owned.includes(id)) this.wake(id); }
   }
   hide() { if (!this.b) return; this.Y.scene.remove(this.b.o); this.b = this.key = this.id = null; this.halo.visible = false; for (const m of Object.values(this.prop)) m.visible = false; }
-  say(text, quiet) { const z = this.z; if (!z) return; if (this.Y.care) this.onSay?.(text); else { this.Y.bubble(text, this.pos, this.pos.y + 1.1); this.Y.bub.t = Math.max(3.4, 1.4 + text.length * .075); } sfx[z.cry]?.(); if (!quiet) speak(text, z); }
+  say(text, quiet) {
+    const z = this.z; if (!z) return;
+    if (this.Y.care) { this.onSay?.(text); if (!quiet) say(text, { voice: z }); }
+    else if (!this.Y.onNote?.(text, 0, quiet ? false : z)) return;
+    sfx[z.cry]?.();
+  }
   get mood() { const d = this.data(); if (d.sick) return 'Болеет'; const [k, v] = Object.entries(d.n).sort((a, b) => a[1] - b[1])[0]; return v < 25 ? { food: 'Хочет есть', water: 'Хочет пить', clean: 'Нужно помыть', joy: 'Скучает', rest: 'Хочет спать' }[k] : v > 60 ? 'Сияет от счастья' : 'Всё хорошо'; }
   get task() { const d = this.data(), c = this.z?.story[d.ch]; return d.g > d.ch && c ? c : null; }
   // Дружба растёт от настоящей заботы: сытого кормить бесполезно

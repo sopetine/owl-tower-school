@@ -5,7 +5,7 @@ import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, RING, paint, film } from './core/fx.js';
 import { gap, near, gapZ, nearZ, wrap, wrapZ } from './core/round.js';
-import { sfx, mutter, speak } from './core/sound.js';
+import { sfx, mutter } from './core/sound.js';
 import { SPELLS } from './core/spells.js';
 import { P, save } from './core/save.js';
 import { FOES, BOSSES } from './data/foes.js';
@@ -27,9 +27,12 @@ export class Foes {
   }
   // Где злюка сейчас, в той копии мира, что рядом с героем
   at(r, h = 0) { const f = this.Y.focus; return V3(near(r.x, f.x), r.y + (r.dy ?? 0) + h * r.s, nearZ(r.z, f.z)); }
-  // ——— Голос: сначала свой говор, потом фраза в облачке; боссы и первая встреча ещё и вслух
+  // ——— Голос: свой говор у обычных жителей, запись для боссов и первой встречи
   voice(r, what, loud) {
-    const k = r.K.k, L = k.say[what], Y = this.Y; if (!L) return; mutter(k.talk, what); if (!loud && Y.t < this.said) return; this.said = Y.t + (k.boss ? 3.4 : 2.6); const s = pick(L); Y.bubble(s, r, r.y + (k.bar + .25) * r.s); if (loud || k.boss) Y.after(.42, () => speak(s, { pitch: k.talk.pitch, rate: k.talk.pace }));
+    const k = r.K.k, L = k.say[what], Y = this.Y; if (!L || !loud && Y.t < this.said) return;
+    this.said = Y.t + (k.boss ? 3.4 : 2.6);
+    const voice = loud || k.boss ? { pitch: k.talk.pitch, rate: k.talk.pace } : false;
+    if (Y.onNote?.(pick(L), voice ? 1 : 0, voice) && !voice) mutter(k.talk, what);
   }
 
   // ——— Один шаг жизни. d = расстояние до героя

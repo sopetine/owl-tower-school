@@ -1,6 +1,6 @@
-"""Озвучивает фразы, которых ещё нет в voice/, проверяет их распознаванием, слушает ударения (stress.py) и дописывает лучшие записи в voice/more.bin.
+"""Озвучивает фразы, которых ещё нет в voice/, проверяет их распознаванием, слушает ударения (stress.py) и дописывает лучшие записи в voice/world.bin.
 Неразборчивые записи и записи с неверным ударением пробует улучшить и заменяет, только если вышло лучше.
-Старый voice.bin не меняется: тем, кто уже играет, не придётся качать его заново.
+Старые voice.bin и more.bin не меняются: тем, кто уже играет, не придётся качать их заново.
   node tools/check/lab.mjs start && node tools/voice/lines.mjs   собрать все фразы игры в lines.json
   python tools/voice/make.py [кругов]                            озвучить новые
 Нужны Mac с Apple Silicon, ffmpeg и пакеты mlx-audio, soundfile. Голоса придуманы нейросетью: образцы лежат в ref_*.wav."""
@@ -49,7 +49,7 @@ def mp3(i, a):  # одинаковая громкость, без тишины �
     a *= min(.14 / np.sqrt((e[e > np.percentile(e, 95) * .25] ** 2).mean()), .96 / np.abs(a).max()); n = min(120, len(a) // 4); a[:n] *= np.linspace(0, 1, n); n = min(360, len(a) // 4); a[-n:] *= np.linspace(1, 0, n); p = TMP + '/b'; sf.write(p + '.wav', a, 24000)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', p + '.wav', '-ac', '1', '-ar', '24000', '-c:a', 'libmp3lame', '-b:a', '32k', '-write_id3v1', '0', '-id3v2_version', '0', p + '.mp3'], check=True); return open(p + '.mp3', 'rb').read()
 
-def pcm(idx, k): o, n, *f = idx[k]; b = open(OUT + ('more.bin' if f else 'voice.bin'), 'rb'); b.seek(o); return np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'mp3', '-i', '-', '-f', 's16le', '-ac', '1', '-ar', '24000', '-'], input=b.read(n), capture_output=True).stdout, '<i2').astype('f4') / 32768
+def pcm(idx, k): o, n, *f = idx[k]; b = open(OUT + ('voice.bin', 'more.bin', 'world.bin')[f[0] if f else 0], 'rb'); b.seek(o); return np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'mp3', '-i', '-', '-f', 's16le', '-ac', '1', '-ar', '24000', '-'], input=b.read(n), capture_output=True).stdout, '<i2').astype('f4') / 32768
 
 if __name__ == '__main__':
     from mlx_audio.stt.utils import load_model as load_stt
@@ -57,7 +57,7 @@ if __name__ == '__main__':
     STT, TTS = 'mlx-community/parakeet-tdt-0.6b-v3', 'mlx-community/Qwen3-TTS-12Hz-1.7B-Base-6bit'; free = lambda: (gc.collect(), mx.clear_cache()); save = lambda: json.dump(idx, open(OUT + 'voice.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     N = int(sys.argv[1]) if len(sys.argv) > 1 else 4; I = items(); idx = json.load(open(OUT + 'voice.json')) if os.path.exists(OUT + 'voice.json') else {}; EAR, wrong = audit(idx, I, log); best = {}; st = load_stt(STT)
     for i in I:  # записанное раньше: что звучит нечисто или с неверным ударением
-        if i['k'] in idx and (i['k'] in wrong or len(idx[i['k']]) > 2): best[i['k']] = {**measure(st, i, pcm(idx, i['k'])), 'old': True}
+        if i['k'] in idx and (i['k'] in wrong or idx[i['k']][2:] == [2]): best[i['k']] = {**measure(st, i, pcm(idx, i['k'])), 'old': True}
     del st; free(); rest = [i for i in I if i['k'] not in idx or i['k'] in best and (best[i['k']]['ok'] < .9 or best[i['k']]['p'] < .25)]; log('новых фраз', sum(i['k'] not in idx for i in rest), 'улучшить', sum(i['k'] in idx for i in rest))
     hard = {i['k']: {0} if len(words(i['t'])) == 1 else set() for i in rest}  # слова, где голос ошибался: дальше подсказываем в них ударение
     for k in hard: hard[k] |= wrong.get(k, set()) | best.get(k, {}).get('bad', set())
@@ -75,12 +75,12 @@ if __name__ == '__main__':
             del m; free(); st = load_stt(STT)
             for i, a in got: r = measure(st, i, a); hard[i['k']] |= r['bad']; best[i['k']] = max(best.get(i['k'], r), r, key=lambda r: r['s'])
             del st; free(); log('часть', c // 640 + 1, 'круг', R + 1, 'удачных', sum(best.get(i['k'], {}).get('fine', False) for i in new), 'из', len(new))
-        with open(OUT + 'more.bin', 'ab') as f:
+        with open(OUT + 'world.bin', 'ab') as f:
             for i in new:
                 r = best.get(i['k']); r and r['fine'] or print('послушайте:', i['t'], '→', f"{r['h']} (ударение {r['p']:.2f})" if r else 'не получилось')
-                if r and not r.get('old'): b = mp3(i, r['a']); idx[i['k']] = [f.tell(), len(b), 1]; f.write(b)
+                if r and not r.get('old'): b = mp3(i, r['a']); idx[i['k']] = [f.tell(), len(b), 2]; f.write(b)
         save()
-    old = open(OUT + 'more.bin', 'rb').read(); out = b''  # записи, которые больше не нужны, не храним
+    old = open(OUT + 'world.bin', 'rb').read(); out = b''  # записи, которые больше не нужны, не храним
     for v in idx.values():
-        if len(v) > 2: v[0], out = len(out), out + old[v[0]:v[0] + v[1]]
-    open(OUT + 'more.bin', 'wb').write(out); save(); log('more.bin', round(len(out) / 1e6, 1), 'МБ')
+        if len(v) > 2 and v[2] == 2: v[0], out = len(out), out + old[v[0]:v[0] + v[1]]
+    open(OUT + 'world.bin', 'wb').write(out); save(); log('world.bin', round(len(out) / 1e6, 1), 'МБ')

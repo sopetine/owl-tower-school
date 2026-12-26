@@ -105,7 +105,7 @@ export class Builds {
     // Сборки
     for (const s of this.sites) {
       const d = D3(s, p); if (d > 60) { if (s.n === s.parts.length && s.rest < t && s.t < 0) this.scatter(s); for (const w of s.parts) { const o = w.q; w.g.visible = false; if (!o.fixed && this.hold !== o && this.seek?.q !== o && Math.hypot(gap(o.o.position.x - o.home[0]), gapZ(o.o.position.z - o.home[1])) > 14) this.home(o); } if (s.stand) s.stand.visible = false; s.base.visible = false; continue; } if (s.stand) s.stand.visible = true; s.base.visible = true;
-      if (d < 7 && !s.hi && s.n < s.parts.length) { s.hi = 1; Y.onJoy?.(s.m.hint); } else if (d > 25) s.hi = 0;
+      if (d < 7 && !s.hi && s.n < s.parts.length) { s.hi = 1; Y.onNote?.(s.m.hint); } else if (d > 25) s.hi = 0;
       s.parts.forEach((w, i) => { const o = w.q, at = o.part.at; w.g.visible = !o.fixed && s.t < 0; w.g.scale.setScalar(1 + Math.sin(t * 3 + i) * .03); if (o.fixed || s.t >= 0) return; const e = D3(o.o.position, s); if (e < 2.4 || this.hold === o && Math.min(e, d) < 4.2 && o.o.position.y > .9) this.snap(s, w, at); });
       if (s.t >= 0) this.feast(s, dt, t);
     }

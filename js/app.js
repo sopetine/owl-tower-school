@@ -1,13 +1,13 @@
 // Оболочка: заставка, прогулка по двору, меню игр, итоги, башня с нарядами, настройки.
 import { album } from './hunt.js';
 import { fresh } from './fresh.js';
-import { Engine, T, V3, int, pick } from './core/engine.js';
+import { Engine, T, int, pick } from './core/engine.js';
 import { loadPack } from './core/assets.js';
 import { loadHero, LOOK } from './core/hero.js';
 import { physics } from './core/phys.js';
 import { S, P, save, setKid, owlStage } from './core/save.js';
 import { screen, btn, round, purse, icon, h, esc, toast, coins, refresh } from './core/ui.js';
-import { sfx, unlock, play, say, hush, setMusic } from './core/sound.js';
+import { sfx, unlock, play, say, announce, hush, setMusic } from './core/sound.js';
 import { GAMES, gameOf } from './data/games.js';
 import { HATS } from './data/shop.js';
 import { open, onWalk, shop, tower, leaveShop, face, hatPic, ridePic } from './shop.js';
@@ -30,7 +30,7 @@ function who() { hush(); walking = false; yard.title = 1; yard.enter(); eng.set(
 function home(quiet) { walking = false; yard.title = 2; yard.enter(); eng.set(yard); play('yard'); go(null); if (!quiet) hush(); screen(`<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack">${btn('walk', 'walk', 'Гулять по миру', 'gold')}${btn('menu', 'grid', 'Все игры')}<div class="line">${round('pet', 'paw', 'Мой питомец')}${round('who', 'swap', 'Сменить игрока')}${round('shop', 'shop', 'Лавка чудес')}${round('tower', 'cup', 'Успехи и альбом')}${round('set', 'gear', 'Настройки')}${round('adult', 'family', 'Для родителей')}</div></div>`, { walk, pet: () => { walk(); pet(); }, menu: () => menu(home), who, shop: () => { go(() => leaveShop(home)); shop(home); }, tower: () => { go(() => leaveShop(home)); tower(home); }, set: () => settings(home), adult: () => adult(home) }, 'home'); }
 
 // ——— Прогулка
-function walk() { closePet(); eng.set(yard); yard.enter(); if (!walking) yard.walkOn(); else yard.walker.attach(); walking = true; play('yard'); yard.wonders.city.on = yard.wonders.circ.on = false; go(home); const el = screen(`<div class="bar">${round('home', 'home', 'Главное меню')}${purse()}<span class="grow"></span>${round('hunt','camera','Фотоохота и секреты','hunt-btn')}${round('menu', 'grid', 'Все игры')}</div><button class="mini" data-go="map" aria-label="Карта"><canvas width="208" height="208"></canvas></button><div id="word"></div>${pad()}<div id="near"></div>`, { home, hunt: () => album(yard, walk, go), map: () => { yard.walker.detach(); map(); }, menu: () => { yard.walker.detach(); menu(walk); }, enter: v => enter(v) }); if (!P.seen.walk) { P.seen.walk = 1; save(); toast('Веди пальцем, и герой пойдёт. Двумя пальцами можно отодвинуть камеру.', 5200); say('веди пальцем и герой пойдёт'); } yard.mini = el.querySelector('canvas'); near(yard.near?.g); arm(el); word(yard.deeds.word().toLowerCase(), P.word.n); }
+function walk() { closePet(); eng.set(yard); yard.enter(); if (!walking) yard.walkOn(); else yard.walker.attach(); walking = true; play('yard'); yard.wonders.city.on = yard.wonders.circ.on = false; go(home); const el = screen(`<div class="bar">${round('home', 'home', 'Главное меню')}${purse()}<div id="news"><div id="near"></div></div>${round('hunt','camera','Фотоохота и секреты','hunt-btn')}${round('menu', 'grid', 'Все игры')}</div><button class="mini" data-go="map" aria-label="Карта"><canvas width="208" height="208"></canvas></button><div id="word"></div>${pad()}`, { home, hunt: () => album(yard, walk, go), map: () => { yard.walker.detach(); map(); }, menu: () => { yard.walker.detach(); menu(walk); }, enter: v => enter(v) }, 'stroll'); if (!P.seen.walk) { P.seen.walk = 1; save(); toast('Веди пальцем, и герой пойдёт. Два пальца меняют масштаб.', 5200, 3); say('веди пальцем и герой пойдёт'); } yard.mini = el.querySelector('canvas'); near(yard.near?.g); arm(el); word(yard.deeds.word().toLowerCase(), P.word.n); }
 // Все кнопки одним столбиком слева, справа пусто: там ведут героя. Редкие прячутся под «Ещё».
 // Срабатывают сразу по касанию, пока другой палец ведёт героя
 const pad = () => `<div class="pad"><div class="extra"><button class="act hit" data-act="hit" aria-label="Взмах посохом">${icon('hit')}${icon('boom')}</button><button class="act book" data-act="book" aria-label="Выбрать заклинание">${icon('book')}</button></div><button class="act more" data-act="more" aria-label="Ещё">${icon('more')}</button><button class="act pet" data-act="pet" aria-label="Питомец">${icon('paw')}</button><button class="act ride0" data-act="ride" aria-label="Транспорт">${icon('ride')}${icon('down')}</button><button class="act jump" data-act="jump" aria-label="Прыжок">${icon('jump')}</button><button class="act cast" data-act="cast" aria-label="Заклинание" style="--c:${SPELLS[yard.deeds.spell].c[0]}">${icon(yard.deeds.spell)}<i></i></button></div>`;
@@ -47,20 +47,50 @@ function pet() { document.querySelector('.choose')?.remove(); go(() => { closePe
 // Свой транспорт: 25 секунд поездки, столько же отдыха. Не хочешь ждать: заплати
 function fly(id) { if (resting(id)) { const c = skip(id); if (P.coins < c) { sfx.bad(); toast(`Пусть отдохнёт ещё ${resting(id)} с`); return; } P.coins -= c; P.rest[id] = 0; save(); refresh(); sfx.coin(); } yard.rides.start(id, undefined, true); }
 // Слово, буквы которого унесли кляксята
-function word(w, n, done) { const e = document.getElementById('word'); if (!e) return; const L = [...w.toUpperCase()]; e.innerHTML = L.map((c, i) => `<i class="${i < n ? 'ok' : i === n ? 'now' : ''}">${i < n || i === n ? c : ''}</i>`).join(''); e.classList.toggle('done', !!done); if (done) say(w); if (!P.seen.word && n === 0 && !done) setTimeout(() => { if (P.seen.word || !document.querySelector('.mini')) return; P.seen.word = 1; save(); toast('Кляксята унесли буквы! Попади лучом в ту, что светится.', 5200); say('Кляксята унесли буквы! Попади лучом в ту, что светится.'); }, 9000); }
-addEventListener('keydown', e => { const k = { Space: 'jump', KeyE: 'cast', Enter: 'cast', KeyR: 'hit', KeyF: 'hit', KeyQ: 'next', KeyT: 'ride', KeyP: 'pet' }[e.code]; if (!k || !document.querySelector('.pad') || e.repeat && k !== 'cast' || /INPUT/.test(e.target.tagName)) return; e.preventDefault(); doing[k](); });
-function near(g) { const e = document.getElementById('near'); if (!e) return; e.innerHTML = g ? `<div class="cardlow"><div class="sign" style="background:${g.color}">${icon(g.id)}</div><div class="t"><b>${g.name}</b><small>${g.about}</small></div>${btn('enter', 'play', '', 'gold', g.id)}</div>` : ''; if (g) say(g.name); }
-const enter = id => { yard.walker.detach(); id === 'tower' ? (go(() => leaveShop(walk)), tower(walk)) : id === 'shop' ? (go(() => leaveShop(walk)), shop(walk)) : card(gameOf(id), walk); };
-function hookYard() {
-  yard.onNear = near; yard.onEnter = g => { sfx.tap(); enter(g.id); }; yard.onCoin = (n, p) => { const q = yard.screen(p); coins(n, q.x, q.y); };
-  yard.onLamp = (n, p) => { const q = yard.screen(p); coins(n - 2, q.x, q.y); if (n === 5) yard.joy('Пять фонарей горят сразу!', p); }; yard.onJoy = t => { if (t) { toast(t, 3000); say(t); } }; yard.onWord = word; yard.onCharm = t => { toast(t, 2600); say(t); }; yard.onMeet = meet; yard.onPlace = p => { document.querySelector('.place')?.remove(); const e = h(`<div class="place">${p.name}</div>`); document.getElementById('ui').append(e); setTimeout(() => e.remove(), 3200); say(p.name); };
-  yard.onRide = R => { const b = document.querySelector('.ride0'); if (!b) return; b.closest('.screen').classList.toggle('riding', !!R); b.style.setProperty('--k', R?.all ? Math.max(0, R.t / R.all) : 0); if (R && !R.said) { R.said = 1; say(R.D.name); } };
-  const M = yard.deeds.tama; M.onTrick = t => toast(t, 1600); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => toast(`Глава «${c[0]}» закончена!`, 3600);
-  yard.onTalk = (w, p) => { const T = { pal: ['Я с тобой!', 'Как здесь красиво!', 'Смотри, сколько находок!', yard.wonders.gulf.here ? 'Побежали к морю!' : 'Давай покатаем снежок!'], snowman: ['Хи-хи, щекотно!', 'Какой чудесный мороз!'] }[w], t = T[Math.floor(Math.random() * T.length)]; yard.bubble(t, w === 'pal' ? yard.pal.root.position : V3(-3.9, 0, 9.2), w === 'pal' ? 2.7 : 3.2); say(t); };
+function word(w, n, done) { const e = document.getElementById('word'); if (!e) return; const L = [...w.toUpperCase()]; e.innerHTML = L.map((c, i) => `<i class="${i < n ? 'ok' : i === n ? 'now' : ''}">${i < n || i === n ? c : ''}</i>`).join(''); e.classList.toggle('done', !!done); if (done) say(w);
+  if (!P.seen.word && n === 0 && !done) yard.after(9, () => {
+    if (P.seen.word || !e.isConnected || P.word.n || document.querySelector('#news .toast')) return;
+    if (note('Кляксята унесли буквы! Попади лучом в ту, что светится.', 2)) { P.seen.word = 1; save(); }
+  });
 }
-// Новое знакомство: карточка с портретом жителя. Портреты снимаются один раз
-let line = [], busy = false;
-function meet(k) { line.push(k); if (busy) return; busy = true; const next = () => { const k = line.shift(); if (!k || !document.querySelector('.mini')) { busy = false; line = []; return; } const e = h(`<div class="meet"><img src="${face(k)}" alt=""><div><small>Новое знакомство</small><b>${k.name}</b></div></div>`); document.getElementById('ui').append(e); say(k.name); coins(2); setTimeout(() => { e.classList.add('out'); setTimeout(() => { e.remove(); next(); }, 300); }, 2600); }; next(); }
+addEventListener('keydown', e => { const k = { Space: 'jump', KeyE: 'cast', Enter: 'cast', KeyR: 'hit', KeyF: 'hit', KeyQ: 'next', KeyT: 'ride', KeyP: 'pet' }[e.code]; if (!k || !document.querySelector('.pad') || e.repeat && k !== 'cast' || /INPUT/.test(e.target.tagName)) return; e.preventDefault(); doing[k](); });
+function near(g) {
+  const e = document.getElementById('near'); if (!e) return;
+  e.innerHTML = g ? `<button class="cardlow" data-go="enter" data-v="${g.id}" aria-label="Открыть: ${g.name}" style="--sign:${g.color}">${icon(g.id)}<b>${g.name}</b>${icon('play')}</button>` : '';
+}
+// Фоновые реплики не накапливаем. Награда за встречу не зависит от того, есть ли место для её портрета.
+function note(text, priority = 1, voice = true) {
+  if (!text || !yard.mini?.isConnected || (!priority && (yard.near || yard.still < .8))) return;
+  const e = toast(text, text.includes('?') ? 8500 : Math.min(6000, 1800 + text.length * 65), priority);
+  if (e && voice) {
+    e.voice = voice;
+    if (yard.still >= .8) readNearby();
+  }
+  return e;
+}
+const enter = id => { yard.walker.detach(); id === 'tower' ? (go(() => leaveShop(walk)), tower(walk)) : id === 'shop' ? (go(() => leaveShop(walk)), shop(walk)) : card(gameOf(id), walk); };
+// После остановки читаем только то, что всё ещё видно. Пробежали мимо — тишина.
+function readNearby() {
+  const news = document.getElementById('news'); if (!news) return;
+  const e = news.querySelector('.toast');
+  if (e?.voice) announce(e.textContent, e.voice === true ? undefined : e.voice);
+  else if (!e && yard.near) announce(yard.near.g.name);
+}
+function hookYard() {
+  yard.onStop = readNearby;
+  yard.onNear = near; yard.onEnter = g => { sfx.tap(); enter(g.id); }; yard.onCoin = (n, p) => { const q = yard.screen(p); coins(n, q.x, q.y); };
+  yard.onLamp = (n, p) => { const q = yard.screen(p); coins(n - 2, q.x, q.y); if (n === 5) yard.joy('Пять фонарей горят сразу!', p); }; yard.onNote = note; yard.onJoy = t => note(t, 3); yard.onWord = word; yard.onCharm = t => note(t);
+  yard.onPlace = p => note(p.name);
+  yard.onMeet = k => {
+    if (!yard.mini?.isConnected) return;
+    coins(2);
+    const e = note(k.name);
+    if (e) { const img = new Image(); img.alt = ''; img.src = face(k); e.prepend(img); }
+  };
+  yard.onRide = R => { const b = document.querySelector('.ride0'); if (!b) return; b.closest('.screen').classList.toggle('riding', !!R); b.style.setProperty('--k', R?.all ? Math.max(0, R.t / R.all) : 0); if (R && !R.said) { R.said = 1; note(R.D.name); } };
+  const M = yard.deeds.tama; M.onTrick = t => note(t, 1, false); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => note(`Глава «${c[0]}» закончена!`, 2, false);
+  yard.onTalk = w => { const T = { pal: ['Я с тобой!', 'Как здесь красиво!', 'Смотри, сколько находок!', yard.wonders.gulf.here ? 'Побежали к морю!' : 'Давай покатаем снежок!'], snowman: ['Хи-хи, щекотно!', 'Какой чудесный мороз!'] }[w], t = T[Math.floor(Math.random() * T.length)]; if (w === 'pal') note(t, 0); else { note(t, 2, false); say(t); } };
+}
 // Карта мира: коснись места, и совёнок отнесёт туда
 function map() { go(walk); const e = screen(page('Карта', `<div class="list wide"><div class="chart"><div class="sheet"></div>${PLACES.map(p => { const [x, y] = spot(p.x, p.z); return `<button class="pin" data-go="fly" data-v="${p.id}" style="left:${x}%;top:${y}%"><i style="background:${p.c}"></i><b>${p.name.replace(' Совиной Башни', '')}</b></button>`; }).join('')}<span class="you" style="left:${spot(yard.pos.x, 0)[0]}%;top:${spot(0, yard.pos.z)[1]}%"></span></div><p class="note">Коснись места, и ${owlStage() ? 'Уголёк' : 'ветер'} отнесёт туда.</p></div>`), { back: walk, fly: v => { const p = PLACES.find(q => q.id === v); sfx.whoosh(); eng.go(() => { yard.carry(...p.at); walk(); yard.onPlace(p); }); } }, 'page'); e.querySelector('.sheet').append(chart(yard)); e.querySelector('.you').scrollIntoView({ block: 'center', inline: 'center' }); }
 
