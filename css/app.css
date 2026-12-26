@@ -152,3 +152,11 @@ body:has(.meet):has(.mini) .place { top: 236px; } @media (min-aspect-ratio: 1/1)
 @keyframes bossin{from{opacity:0;transform:translateX(-50%) translateY(16px)}}
 @media (max-aspect-ratio:1/1){.foebar{left:auto;right:12px;transform:none;padding:8px 12px 10px}.foebar i{width:14px}@keyframes bossin{from{opacity:0}}}
 .list.wide { touch-action: pan-x pan-y; }
+/* Выбор транспорта перед гонкой */
+.steeds { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x pan-y; padding: 4px 2px 8px; }
+.steeds button { flex: 0 0 104px; min-height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; padding: 8px 4px; border-radius: 18px; background: rgba(255, 255, 255, .08); border: 3px solid transparent; font-size: 14px; line-height: 1.1; }
+.steeds button.on { border-color: #ffd24a; background: rgba(255, 210, 74, .2); }
+.steeds button.shut img { opacity: .4; }
+.steeds img { width: 64px; height: 64px; object-fit: contain; }
+.steeds small { display: flex; align-items: center; gap: 3px; }
+.steeds + .line { margin-top: 4px; }
