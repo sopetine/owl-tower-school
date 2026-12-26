@@ -57,6 +57,7 @@ export const leafMat = dress(new T.MeshLambertMaterial(), { rim: .3, see: true }
 export const inMat = dress(new T.MeshLambertMaterial(), { rim: .16, lit: true });   // то же без снега, для помещений
 export const woodMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, see: true }); // ели: пропускают взгляд к герою
 export const clayMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55 });
+export const wallMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55, see: true }); // дома в тесных улицах: крыша перед героем просвечивает
 export const shinyMat = dress(new T.MeshStandardMaterial({ roughness: .22, metalness: .1 }), { rim: .8 });
 
 // Поле одинаковых вещей (ели, грибы, заборы): рисуются только те, что попадают в прямоугольник вокруг героя

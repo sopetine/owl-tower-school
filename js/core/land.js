@@ -39,7 +39,7 @@ export class Land {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
- uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(200., 400.)); return texelFetch(tH, ivec2(i), 0); }
+ uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(400., 400.)); return texelFetch(tH, ivec2(i), 0); }
 #endif
 ` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
  vW = (modelMatrix * vec4(transformed, 1.)).xyz;
@@ -83,7 +83,7 @@ export class Land {
   // Много вспышек рядом не выжигают картинку добела: яркость растёт всё медленнее
   soft(o) { const m = Math.max(this.acc[o], this.acc[o + 1], this.acc[o + 2]); return m > 1.3 ? (1.3 + (m - 1.3) / (1 + (m - 1.3) * .6)) / m : 1; }
   // Этой картой светятся и предметы
-  share(on) { env.lm.value = this.lt; env.ls.value.set(on ? 1 / this.size : 0, on ? 1 / this.long : 0); env.hs.value = on && this.hill ? 1 : 0; env.hill.value = this.hill?.map ?? null; }
+  share(on) { env.lm.value = this.lt; env.ls.value.set(on ? 1 / this.size : 0, on ? 1 / this.long : 0); env.hs.value = on && this.hill ? 1 : 0; env.hill.value = this.hill?.air ?? null; }
   // Освещённость точки: ею подсвечиваем героев
   at(x, z) { const n = this.ln, nz = this.lz, I = this.cell(n), M = i => (i % n + n) % n, o = (((this.cell(nz, this.long)(z)) % nz + nz) % nz * n + M(I(x))) * 3, e = this.soft(o); return [this.acc[o] * e, this.acc[o + 1] * e, this.acc[o + 2] * e]; }
 }

@@ -5,6 +5,8 @@ import { T, V3, rnd, pick, clamp, back } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, GLOW, words } from './core/fx.js';
+import { SOUVENIRS } from './data/tbilisi.js';
+import { landAt, LANDS } from './far.js';
 import { SIZE, EDGE, gap, wrap, gapZ, wrapZ } from './core/round.js';
 import { sfx } from './core/sound.js';
 const Q = Math.PI / 2, LR = [-1, 1];
@@ -21,13 +23,13 @@ const FINDS = {
   wing: { w: 2, n: 10, fly: 1, shiny: 1, c: '#ffe07a', parts: [['ball', ['#c98a1e', '#ffe58a'], 0, 0, 0, .2], ...LR.flatMap(s => [0, 1, 2].map(i => ['ball', ['#cfe0ff', '#ffffff'], s * (.3 + i * .14), .06 + i * .05, 0, [.17, .03, .1 - i * .02], [0, 0, s * .3]]))] },
   potion: { w: 13, n: 0, shiny: 1, c: '#c88aff', charm: 1, parts: [['ball', ['#7a3cd8', '#e0b0ff'], 0, -.06, 0, .25], ['tube', '#e6f2ff', 0, .22, 0, [.08, .22, .08]], ['ring', '#f6faff', 0, .32, 0, [.09, .09, .3], [Q, 0, 0]], ['tube', '#9a6a3a', 0, .38, 0, [.06, .12, .06]], ['ball', '#ffffff', -.1, .04, .19, .045]] },
 };
-Object.assign(FINDS, TREATS);
+Object.assign(FINDS, TREATS, SOUVENIRS);
 // Зелья меняют героя на несколько секунд
 export const CHARMS = { grow: ['Зелье роста', '#8dff7a'], tiny: ['Зелье крошки', '#ffb0e0'], fast: ['Зелье скорости', '#ffe04a'], rainbow: ['Радужное зелье', '#ff8ad8'], hop: ['Прыгучее зелье', '#6affc8'], magnet: ['Зелье притяжения', '#6ab8ff'], light: ['Зелье сияния', '#fff0b0'] };
-const bag = z => Object.entries(FINDS).filter(([, f]) => f.z === z).flatMap(([k, f]) => Array(f.w).fill(k)), BAG = bag(undefined), BAGS = [0, 1, 2, 3, 4, 5].map(bag);
-const local = (kind, x, z) => z < EDGE ? pick(BAGS[zoneAt(spotOn(x, z).s)]) : FINDS[kind]?.z === undefined && FINDS[kind] ? kind : pick(BAG); // на севере всё своё
+const bag = z => Object.entries(FINDS).filter(([, f]) => f.z === z).flatMap(([k, f]) => Array(f.w).fill(k)), BAG = bag(undefined), BAGS = [0, 1, 2, 3, 4, 5, ...LANDS.map((_, i) => 6 + i)].map(bag);
+const local = (kind, x, z) => landAt(x, z) ? pick(BAGS[6 + LANDS.indexOf(landAt(x, z))]) : z < EDGE ? pick(BAGS[zoneAt(spotOn(x, z).s)]) : FINDS[kind]?.z === undefined && FINDS[kind] ? kind : pick(BAG); // на севере всё своё
 export class Finds {
-  constructor(Y) { this.Y = Y; this.list = []; this.way = 0; for (const f of Object.values(FINDS)) f.geo = clay(f.parts, LOW); for (let i = 0; i < 210; i++) { const x = rnd(EDGE, EDGE + SIZE), z = rnd(EDGE, EDGE + SIZE); if (Y.free(x, z)) this.put(pick(BAG), x, z, false); } for (let i = 0; i < 190; i++) { const p = road(rnd(LEN), pick([-1, 1]) * (i % 5 ? rnd(HALF + 1, HALF + 15) : rnd(HALF))); if (Y.free(p.x, p.z)) this.put(pick(BAG), wrap(p.x), wrapZ(p.z), false); } }
+  constructor(Y) { this.Y = Y; this.list = []; this.way = 0; for (const f of Object.values(FINDS)) f.geo = clay(f.parts, LOW); for (let i = 0; i < 210; i++) { const x = rnd(EDGE, EDGE + SIZE), z = rnd(EDGE, EDGE + SIZE); if (Y.free(x, z)) this.put(pick(BAG), x, z, false); } for (let i = 0; i < 190; i++) { const p = road(rnd(LEN), pick([-1, 1]) * (i % 5 ? rnd(HALF + 1, HALF + 15) : rnd(HALF))); if (Y.free(p.x, p.z)) this.put(pick(BAG), wrap(p.x), wrapZ(p.z), false); } for (const { box: [a, b, c, d] } of LANDS) for (let i = 0; i < 170; i++) { const x = rnd(a, c), z = rnd(b, d); if (Y.free(x, z)) this.put(pick(BAG), x, z, false); } }
   put(kind, x, z, fresh = true, y = 0) { x = wrap(x); z = wrapZ(z); kind = local(kind, x, z); const f = FINDS[kind], o = new T.Mesh(f.geo, f.shiny ? shinyMat : clayMat); o.position.set(x, .8, z); o.castShadow = true; this.Y.scene.add(o); const q = { kind, f, o, x, z, y, t: fresh ? 0 : 9, a: rnd(6.28), hop: 0 }; this.list.push(q); if (fresh) { sfx.pop(); this.Y.sparks.burst(V3(x, .8, z), 16, { color: [f.c, '#fff'], speed: 2.2, kind: STAR, spin: 4 }); } return q; }
   // Впереди героя появляется что-нибудь новое. Стоит герой на месте = ничего не появляется; рядом лежит не больше MANY
   near(p, a0, r0 = 6, r1 = 11) { for (let i = 0; i < 12; i++) { const a = a0 + rnd(-1, 1), r = rnd(r0, r1), x = wrap(p.x + Math.sin(a) * r), z = wrapZ(p.z + Math.cos(a) * r); if (this.Y.free(x, z)) { this.put(pick(BAG), x, z).life = 40; return; } } }

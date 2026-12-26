@@ -92,7 +92,7 @@ export class Rides {
   // Время вышло: летим к свободному месту и садимся
   land() {
     const Y = this.Y, R = Y.ride, X = Y.pos.x, Z = Y.pos.z; if (R.D.h <= .9) return this.drop(true); const bad = (x, z) => Y.phys.busy(x, z, .7); if (!bad(X, Z)) return this.drop(true);
-    if (!R.land) for (let i = 0; !R.land && i < 200; i++) { const r = .6 + i * .06, x = X + Math.sin(i * 2.4) * r, z = Z + Math.cos(i * 2.4) * r; if (Y.free(x, z) && !bad(x, z)) R.land = [x, z]; } if (R.land) { const [x, z] = R.land, L = Math.hypot(x - X, z - Z) || 1; R.vx = (x - X) / L * 6; R.vz = (z - Z) / L * 6; }
+    if (!R.land) for (let i = 0; !R.land && i < 200; i++) { const r = .6 + i * .06, x = X + Math.sin(i * 2.4) * r, z = Z + Math.cos(i * 2.4) * r; if (Y.free(x, z) && !bad(x, z)) R.land = [x, z]; } if (!R.land && !Y.free(X, Z)) return this.drop(true); if (R.land) { const [x, z] = R.land, L = Math.hypot(x - X, z - Z) || 1; R.vx = (x - X) / L * 6; R.vz = (z - Z) / L * 6; }
   }
   height(t) { const R = this.Y.ride, D = R?.D; if (!D || R.t < 0 || D.h <= .9) return 0; if (this.Y.race) return Math.min(D.h, 1.5) + Math.sin(t * 2) * .12 + (this.Y.race.hopY || 0); return Math.max(D.h + Math.sin(t * 2) * .16, this.over(this.Y.pos.x, this.Y.pos.z)); }
   // Расставить модель и седоков. up = высота

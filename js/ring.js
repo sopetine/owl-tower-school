@@ -3,8 +3,9 @@
 import { T, V3, rnd, pick, clamp, damp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
+import { landAt, LANDS } from './far.js';
 import { STAR, SMOKE, FLAKE, GLOW, RING as BUB, LEAF, HEART } from './core/fx.js';
-import { SIZE, EDGE, EZ, HILL, HUE3, gap, near, nearZ, wrap, lift } from './core/round.js';
+import { SIZE, SX as WIDTH, FAR, EDGE, EZ, HILL, HUE3, gap, near, nearZ, wrap, lift } from './core/round.js';
 const Q = Math.PI / 2, LR = [-1, 1], GOLD = ['#a8741e', '#ffd873'], WOOD = ['#5a3420', '#b8804c'], STONE = ['#66636e', '#a8a5b0'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
 const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
@@ -47,12 +48,12 @@ export function shape() {
   for (const q of NEST) for (const [x, z, R] of [q.boss, q.make]) { const e = WAY.P[Math.round(spotOn(x, z).s + LEN) % LEN].h + .5; for (let r = 0; r < R; r += 1.5) for (let a = 0; a < 6.28; a += 1.5 / (r + 1)) press(x + Math.sin(a) * r, z + Math.cos(a) * r, e, 1); }
   const c = new T.Color(), white = new T.Color('#fff');
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const o = j * N + i, x = i + EDGE, z = j + EZ, edge = soft(1, 16, j) * soft(1, 16, N - j); let t = noise(x, z, 8) * 4.4 + noise(x, z, 17) * 1.9 + noise(x, z, 41) * .7 - 1.6; const crag = 1 - Math.abs(noise(x, z, 22) * 2 - 1);
+    const o = j * N + i, g = j * WIDTH + i, x = i + EDGE, z = j + EZ, edge = soft(1, 16, j) * soft(1, 16, N - j); let t = noise(x, z, 8) * 4.4 + noise(x, z, 17) * 1.9 + noise(x, z, 41) * .7 - 1.6; const crag = 1 - Math.abs(noise(x, z, 22) * 2 - 1);
     for (const [a, b, h, r] of PEAK) { const d = Math.hypot(gap(x - a), z - b) / r; if (d < 2.4) t += h * Math.exp(-d * d * 1.5) * (.78 + crag * .4); }
-    const w = soft(1.2, 19, D[o]), flat = W[o] ? H[o] / W[o] : 0, k = w * w * (3 - 2 * w) * .5 + w * .5; HILL[o] = Math.max(0, (flat * (1 - k) + Math.max(0, t) * k)) * edge;
+    const w = soft(1.2, 19, D[o]), flat = W[o] ? H[o] / W[o] : 0, k = w * w * (3 - 2 * w) * .5 + w * .5; HILL[g] = Math.max(0, (flat * (1 - k) + Math.max(0, t) * k)) * edge;
     // Цвет: миры плавно переходят друг в друга, на вершинах лежит снег, у старых земель всё белое
     let sw = 0; c.setRGB(0, 0, 0); for (let q = 0; q < LEN; q += 9) { const p = WAY.P[q], k = 1 / (gap(x - p.x) ** 2 + (z - p.z) ** 2 + 40) ** 2.5, C = COL[zoneAt(q)]; sw += k; c.r += C.r * k; c.g += C.g * k; c.b += C.b * k; }
-    c.multiplyScalar(1 / sw).lerp(white, Math.max(1 - soft(2, 22, Math.min(j, N - j)), soft(9, 14, HILL[o] - 2 + noise(x, z, 41) * 4))); HUE3[o * 3] = c.r; HUE3[o * 3 + 1] = c.g; HUE3[o * 3 + 2] = c.b;
+    c.multiplyScalar(1 / sw).lerp(white, Math.max(1 - soft(2, 22, Math.min(j, N - j)), soft(9, 14, HILL[g] - 2 + noise(x, z, 41) * 4))); HUE3[g * 3] = c.r; HUE3[g * 3 + 1] = c.g; HUE3[g * 3 + 2] = c.b;
   }
 }
 // ——— Гнёзда: где в каждом мире живёт босс (ровная поляна), где злюки, где собирают большую вещь и где пружины. Ищутся сами: в стороне от дороги, тропинок, озера и друг от друга
@@ -167,12 +168,13 @@ export function plant(Y, { lit, lightMat }) {
     Y.alive.push({ x, z, f: (dt, t) => { if (Math.random() < dt * 14) Y.sparks.add(x + rnd(-2, 2), rnd(.5, 4), z + rnd(-2, 2), { color: pick(['#a8d8ff', '#ffffff', '#d8c0ff']), kind: STAR, size: .35, life: 1.6, vy: .8, spin: 3 }); } }); }
 }
 // Воздух мира: туман, свет и летающие огоньки плавно меняются там, где герой. Вне кольца всё как раньше
-const BASE = { fog: '#161b38', near: 40, far: 105, up: '#6a7cc0', low: '#2a2638', k: .46, moon: '#a4baf0', mk: .82, snow: 1 }, now = { fog: new T.Color(BASE.fog), up: new T.Color(BASE.up), low: new T.Color(BASE.low), moon: new T.Color(BASE.moon), far: 105, k: .46, mk: .82, z: -1 }, tc = new T.Color();
+const BASE = { fog: '#161b38', near: 40, far: 105, up: '#6a7cc0', low: '#2a2638', k: .46, moon: '#a4baf0', mk: .82, snow: 1, sky: ['#04050f', '#0f1538', '#30335f', .8] }, now = { fog: new T.Color(BASE.fog), up: new T.Color(BASE.up), low: new T.Color(BASE.low), moon: new T.Color(BASE.moon), far: 105, k: .46, mk: .82, z: -1 }, tc = new T.Color();
 export const zoneNow = () => now.z;
 export function mood(Y, dt, still) {
-  const p = Y.pos, on = !still && p.z < EDGE - 6, i = now.z = on ? zoneAt(spotOn(p.x, p.z).s) : -1, A = i < 0 ? BASE : ZONES[i].air, q = still ? 1 : 1 - Math.exp(-dt * 1.3), go = (c, to) => c.lerp(tc.set(to), q);
-  Y.scene.fog.color.copy(go(now.fog, A.fog)); Y.hemi.color.copy(go(now.up, A.up)); Y.hemi.groundColor.copy(go(now.low, A.low)); Y.moon.color.copy(go(now.moon, A.moon)); now.far += (A.far - now.far) * q; now.k += (A.k - now.k) * q; now.mk += ((i < 0 ? BASE.mk : 1.05) - now.mk) * q; Y.scene.fog.far = now.far; Y.scene.fog.near = now.far * .38; Y.hemi.intensity = now.k; Y.moon.intensity = now.mk; Y.snow.o.visible = i < 1;
+  const p = Y.pos, land = !still && landAt(p.x, p.z), on = !still && p.z < EDGE - 6 && p.x < FAR + 6, i = now.z = land ? ZONES.length + LANDS.indexOf(land) : on ? zoneAt(spotOn(p.x, p.z).s) : -1, A = land ? land.air : i < 0 ? BASE : ZONES[i].air, q = still ? 1 : 1 - Math.exp(-dt * 1.3), go = (c, to) => c.lerp(tc.set(to), q);
+  Y.scene.fog.color.copy(go(now.fog, A.fog)); Y.hemi.color.copy(go(now.up, A.up)); Y.hemi.groundColor.copy(go(now.low, A.low)); Y.moon.color.copy(go(now.moon, A.moon)); now.far += (A.far - now.far) * q; now.k += (A.k - now.k) * q; now.mk += ((i < 0 ? BASE.mk : 1.05) - now.mk) * q; Y.scene.fog.far = now.far; Y.scene.fog.near = now.far * .38; Y.hemi.intensity = now.k; Y.moon.intensity = now.mk; Y.snow.o.visible = i < 1; { const u = Y.sky.material.uniforms, K = A.sky ?? BASE.sky; ['a', 'b', 'c'].forEach((n, j) => go(u[n].value, K[j])); u.k.value += (K[3] - u.k.value) * q; }
   if (i < 1) return; const S = Y.sparks, f = Y.focus, at = (y0, y1) => [f.x + rnd(-11, 11), rnd(y0, y1), f.z + rnd(-13, 9)], n = v => Math.random() < dt * v;
+  if (land) return land.motes(S, at, n);
   if (i === 1 && n(7)) S.add(...at(4, 8), { color: pick(RAIN), solid: .8, kind: pick([HEART, STAR]), size: .22, life: 3.4, vy: -1.6, vx: rnd(-.4, .4), spin: 3 });
   if (i === 2 && n(16)) S.add(...at(0, 2), { color: pick(['#c0fff8', '#8ae8ff', '#ffffff']), kind: BUB, size: rnd(.15, .5), life: 3.6, vy: rnd(1, 2.2), vx: rnd(-.3, .3) });
   if (i === 3 && n(14)) S.add(...at(.5, 7), { color: pick(['#fff2b8', '#b8a0ff', '#8ad8ff', '#ffb0e8']), kind: STAR, size: rnd(.15, .42), life: 2.4, vx: .5, spin: 1.5 });

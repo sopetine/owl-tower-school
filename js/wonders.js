@@ -5,9 +5,11 @@ import { T, V3, rnd, pick, clamp, damp, smooth } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat, env } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, LEAF, RING, film } from './core/fx.js';
-import { EDGE, gap, near, gapZ, nearZ, wrap, wrapZ, lift } from './core/round.js';
+import { EDGE, FAR, gap, near, gapZ, nearZ, wrap, wrapZ, lift } from './core/round.js';
 import { sfx } from './core/sound.js';
 import { P, save } from './core/save.js';
+import { CITY_ACT, CITY_AURA, CITY_BITS, CITY_FLOCK, SIGHTS, cityMake, cityStep } from './tbilisi-life.js';
+import { landAt } from './far.js';
 import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)).flat(), D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), arc = (k, h) => 4 * h * k * (1 - k);
@@ -59,7 +61,7 @@ export const MARVELS = [
     { id: 'm_rain', name: 'Дождик-художник', tip: 'Цветной дождь всех раскрасит!', solid: .5, p: [['tube', ['#8a78b8', '#e0d8ff'], 0, .7, 0, [.1, 1.4, .1]], ['ball', ['#9a90c8', '#ffffff'], 0, 1.8, 0, [.8, .5, .6]], ['ball', '#ffffff', -.5, 1.7, 0, .42], ['ball', '#ffffff', .52, 1.72, 0, .4], ...eyes(.2, 1.85, .55, .12), ...round(7, i => [['drop', RAIN[i], (i - 3) * .24, 1.1 - i % 2 * .2, .1, [.08, .12, .08]]])], r: 1.7, cool: 5, go: (q, W) => W.wear('paint') },
   ],
 ];
-export const MARVEL = MARVELS.flat();
+export const MARVEL = [...MARVELS.flat(), ...SIGHTS, { id: 'g_peace', name: 'Мост Мира' }];
 
 // ——— Силы героя, по одной за раз: move меняет бег, step живёт каждый кадр, prop = что видно на герое
 const inert = (k, s) => (w, A, W, dt) => { A.vx = damp(A.vx ?? w.x, w.x * k, s, dt); A.vz = damp(A.vz ?? w.z, w.z * k, s, dt); return [A.vx, A.vz]; };
@@ -104,26 +106,29 @@ const wing = (c, x, y, z) => LR.map(s => ['ball', c, s * x, y, z, [x, .03, x * .
   [['gem', ['#ffb04a', '#fff8d0'], 0, 0, 0, [.15, .2, .15]], ['cone', ['#fff2b8', '#8a7aff'], 0, 0, -.36, [.1, .6, .1], [-Q, 0, 0]]],
   [['ball', '#4a2a4a', 0, 0, 0, [.04, .04, .16]], ...wing(['#ff7ab8', '#ffd84a'], .22, .02, .06), ...wing(['#8a5aff', '#8ae0ff'], .15, .01, -.12)],
   [['cone', ['#ffffff', '#c8d8ff'], 0, 0, 0, [.24, .6, .05], [Q, 0, 0]], ['slab', '#8ad0ff', 0, -.05, 0, [.03, .12, .5]]],
-], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0']];
+], FN = 26, FC = [['#ffffff', '#b8d8ff'], ['#ffffff', '#ffd0ec', '#d0ffe8'], ['#ffffff', '#8ad8ff', '#ffa0d0'], ['#ffffff', '#b8a0ff', '#8ae8ff'], ['#ffffff', '#a0ffb0', '#ffc080'], ['#ffffff', '#ffd0e0', '#d0ffe0'], ['#ffffff', '#d8e0ff']];
 
+Object.assign(AURA, CITY_AURA); Object.assign(ACT, CITY_ACT);
 export class Wonders {
   constructor(Y) {
     this.Y = Y; this.list = []; this.shakes = []; this.aura = this.trip = null; const s = Y.scene, mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = m === shinyMat; o.visible = false; s.add(o); return o; };
     const ball = this.ball = new T.SphereGeometry(1, 28, 18);
-    MARVELS.forEach((L, z) => { NEST[z].fun.forEach(([x, y], i) => {
-      const K = L[i % L.length], p = road(spotOn(x, y).s), a = Math.atan2(gap(p.x - x), gapZ(p.z - y)), q = { K, z: y, x, zone: z, a, t: 0, k: 0, cool: 0, s: [], n: 0 };
+    const add = (K, x, y, a, z) => {
+      const q = { K, z: y, x, zone: z, a, t: 0, k: 0, cool: 0, s: [], n: 0 };
       if (K.p.length) { q.o = mesh(K.geo ??= clay(K.p, LOW), shinyMat); q.o.position.set(x, 0, y); q.o.rotation.y = a; } else q.o = mesh(this.pad ??= clay([['disc', ['#3a3060', '#8a80b8'], 0, .03, 0, [2.5, .06, 2.5]]], LOW), shinyMat), q.o.position.set(x, 0, y);
       const sub = !K.sub ? [] : Array.isArray(K.sub[0]?.[0]?.[0]) ? K.sub : [K.sub]; sub.forEach((w, j) => { const [parts, at, ry = 0] = w, o = mesh((K.sg ??= [])[j] ??= clay(parts, LOW), shinyMat), c = Math.cos(a), n = Math.sin(a); o.userData.at = [at[0] * c + at[2] * n, at[1], at[2] * c - at[0] * n]; o.userData.ry = ry; o.rotation.order = 'YXZ'; q.s.push(o); });
       if (K.glass || K.film) { const [r, h] = K.glass ?? K.film, o = q.g = mesh(K.film ? this.disc ??= new T.CircleGeometry(1, 28) : ball, film); o.scale.setScalar(r); o.position.set(x, h, y); o.rotation.y = a; o.renderOrder = 6; }
       if (K.solid) Y.phys.post(x, y, K.solid); K.make?.(q); this.place(q); this.list.push(q);
-    }); });
+    };
+    MARVELS.forEach((L, z) => NEST[z].fun.forEach(([x, y], i) => { const p = road(spotOn(x, y).s); add(L[i % L.length], x, y, Math.atan2(gap(p.x - x), gapZ(p.z - y)), z); }));
+    for (const K of SIGHTS) for (const [x, y, a] of K.at) add(K, x, y, a, 6); cityMake(this);
     // Мелочь, которую чудеса выбрасывают: своя в каждом виде, прыгает и ловится
-    const G = [[['low', ['#b8c8e8', '#ffffff'], 0, 0, 0, .26]], [['ball', ['#b0a0b0', '#ffffff'], 0, 0, 0, .24]], [['ball', ['#ff8a3a', '#ffe08a'], 0, 0, 0, [.14, .2, .3]], ['pyr', '#ff8a3a', 0, 0, -.34, [.06, .26, .2], [Q, 0, 0]]], [['star', ['#c0b0a0', '#ffffff'], 0, 0, 0, .3]], [['ball', ['#c8803a', '#ffe0a0'], 0, 0, 0, [.18, .24, .18]], ['ball', '#8ae05a', .08, .26, 0, [.14, .04, .08]]], [['drop', ['#8ac8ff', '#ffffff'], 0, 0, 0, .24]]].map(p => clay(p, LOW));
+    const G = [[['low', ['#b8c8e8', '#ffffff'], 0, 0, 0, .26]], [['ball', ['#b0a0b0', '#ffffff'], 0, 0, 0, .24]], [['ball', ['#ff8a3a', '#ffe08a'], 0, 0, 0, [.14, .2, .3]], ['pyr', '#ff8a3a', 0, 0, -.34, [.06, .26, .2], [Q, 0, 0]]], [['star', ['#c0b0a0', '#ffffff'], 0, 0, 0, .3]], [['ball', ['#c8803a', '#ffe0a0'], 0, 0, 0, [.18, .24, .18]], ['ball', '#8ae05a', .08, .26, 0, [.14, .04, .08]]], [['drop', ['#8ac8ff', '#ffffff'], 0, 0, 0, .24]], ...CITY_BITS].map(p => clay(p, LOW));
     this.bits = Array.from({ length: 26 }, () => ({ o: mesh(G[0], shinyMat), t: 0 })); this.G = G;
     this.props = {}; for (const id in AURA) { const p = AURA[id].prop; if (p) this.props[id] = p === 'film' ? mesh(ball, film) : mesh(clay(p, LOW), AURA[id].glass ? this.ice = new T.MeshLambertMaterial({ color: '#a8e0ff', transparent: true, opacity: .45, emissive: '#3a7ab8', emissiveIntensity: .5 }) : shinyMat); }
     // Цветы за героем
     this.buds = new T.InstancedMesh(clay([['tube', '#4aa83a', 0, .25, 0, [.03, .5, .03]], ...round(6, (i, a) => [['ball', '#ffffff', Math.sin(a) * .16, .52, Math.cos(a) * .16, [.12, .04, .12]]]), ['ball', '#ffd24a', 0, .55, 0, .08], ['ball', '#6ac84a', .1, .16, 0, [.12, .03, .06], [0, 0, .5]]], LOW), clayMat, 50); this.bud = Array.from({ length: 50 }, () => ({ t: 99, x: 0, z: 0, s: 1 })); this.bi = 0; this.buds.setColorAt(0, new T.Color()); this.buds.frustumCulled = false; this.buds.visible = false; s.add(this.buds);
-    this.flocks = FLOCK.map((p, z) => { const o = new T.InstancedMesh(clay(p, LOW), shinyMat, FN); for (let i = 0; i < FN; i++) o.setColorAt(i, new T.Color(FC[z][i % FC[z].length])); o.frustumCulled = false; o.visible = false; s.add(o); return o; }); this.fish = Array.from({ length: FN }, (_, i) => ({ x: 0, z: 0, y: 3, a: rnd(6.28), r: rnd(5, 11), h: rnd(1.4, 4), v: rnd(.6, 1.1) * (i % 4 ? 1 : -1), d: 0 })); this.fz = -1;
+    this.flocks = [...FLOCK, CITY_FLOCK].map((p, z) => { const o = new T.InstancedMesh(clay(p, LOW), shinyMat, FN); for (let i = 0; i < FN; i++) o.setColorAt(i, new T.Color(FC[z][i % FC[z].length])); o.frustumCulled = false; o.visible = false; s.add(o); return o; }); this.fish = Array.from({ length: FN }, (_, i) => ({ x: 0, z: 0, y: 3, a: rnd(6.28), r: rnd(5, 11), h: rnd(1.4, 4), v: rnd(.6, 1.1) * (i % 4 ? 1 : -1), d: 0 })); this.fz = -1;
     // Занавес сияния
     this.sheet = new T.Mesh(new T.CylinderGeometry(4, 4.4, 5, 60, 1, true), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { t: env.t, k: { value: 0 } }, vertexShader: 'varying vec2 u; uniform float t; void main(){ u = uv; vec3 p = position; float a = uv.x * 6.283; p.xz *= 1. + .16 * sin(a * 3. + t * 1.3) + .08 * sin(a * 7. - t * 2.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying vec2 u; uniform float t, k; void main(){ float a = u.x * 6.283, s = .55 + .45 * sin(a * 11. + sin(a * 3. + t) * 3. + t * 1.4), f = pow(1. - u.y, 1.4) * smoothstep(0., .12, u.y); vec3 c = mix(vec3(.2, 1., .6), vec3(.7, .35, 1.), clamp(u.y * 1.5 + .3 * sin(a * 2. + t), 0., 1.)); gl_FragColor = vec4(c * f * s * k * 1.1, 1.); }' })); this.sheet.visible = false; this.sheet.renderOrder = 7; s.add(this.sheet);
   }
@@ -170,9 +175,9 @@ export class Wonders {
     if (Math.random() < .16) Y.after(.3, () => Y.finds.put('own', q.x + rnd(-1.8, 1.8), q.z + rnd(-1.8, 1.8), true, 2));
   }
   update(dt, t) {
-    const Y = this.Y, p = Y.pos, S = Y.sparks, R = this.trip, north = p.z < EDGE + 40 || p.z > 125 - 40;
+    const Y = this.Y, p = Y.pos, S = Y.sparks, R = this.trip, north = p.z < EDGE + 40 || p.z > 125 - 40 || p.x > FAR - 40 || Math.hypot(gap(p.x + 47), p.z - 57) < 30; cityStep(this, dt, t, !!landAt(p.x, p.z));
     if (Y.ride && (this.aura || R)) { this.drop(); this.trip = null; }
-    if (R) { R.t += dt; const k = Math.min(1, R.t / R.T), [x, z, y] = R.path(k), X = near(x, p.x), Z = nearZ(z, p.z), dx = X - p.x, dz = Z - p.z; Y.body.setTranslation({ x: X, y: Y.body.translation().y, z: Z }, true); Y.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.set(X, 0, Z); Y.air = Math.max(.02, y); Y.vy = 0; if (Math.hypot(dx, dz) > .01) Y.hero.root.rotation.y = Math.atan2(dx, dz); R.fx?.(k); if (k >= 1) { if (this.trip === R) this.trip = null; R.end?.(); this.puff(p, .3, ['#ffffff', '#ffe08a'], STAR, 16); } }
+    if (R) { R.t += dt; const k = Math.min(1, R.t / R.T), [x, z, y] = R.path(k), X = near(x, p.x), Z = nearZ(z, p.z), dx = X - p.x, dz = Z - p.z; Y.body.setTranslation({ x: X, y: Y.body.translation().y, z: Z }, true); Y.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.set(X, 0, Z); Y.air = R.path.low ? y : Math.max(.02, y); Y.vy = 0; if (Math.hypot(dx, dz) > .01) Y.hero.root.rotation.y = Math.atan2(dx, dz); R.fx?.(k); if (k >= 1) { if (this.trip === R) this.trip = null; Y.air = Math.max(.02, Y.air); R.end?.(); this.puff(p, .3, ['#ffffff', '#ffe08a'], STAR, 16); } }
     const A = this.aura; if (A) { A.t += dt; if (A.t >= A.T) this.drop(); else { A.K.step?.(A, this, dt, Y); if (A.t >= A.T) this.drop(); } }
     for (const b of this.bits) { if (b.t <= 0) continue; b.t -= dt; const o = b.o.position; b.vy -= 15 * dt; o.x += b.vx * dt; o.y += b.vy * dt; o.z += b.vz * dt; if (o.y < .26 && b.vy < 0) { o.y = .26; if (b.hot) { b.hot = 0; sfx.thud(); this.puff(o, .3, [b.c, '#ffffff'], STAR, 20); Y.flare({ x: o.x, y: 1, z: o.z, r: 6, c: b.c, k: 1.6, hold: .1, fade: .6 }); } b.vy = Math.abs(b.vy) > 1.5 ? -b.vy * .6 : 0; b.vx *= .7; b.vz *= .7; } b.o.rotation.y += dt * 3; b.o.scale.setScalar(Math.min(1, b.t * 2)); if (b.hot) S.add(o.x, o.y, o.z, { color: b.c, kind: STAR, size: .6, life: .6 }); const d = D2(o, p); if (b.t < 8.4 && d < 1.2 && Math.abs(o.y - Y.air) < 2) { b.t = 0; sfx.plop(2); this.puff(o, o.y, [b.c, '#ffffff'], STAR, 10); if (t > (this.paid ?? 0)) { this.paid = t + .9; Y.onCoin?.(1, o.clone()); } } if (b.t <= 0) b.o.visible = false; }
     if (this.sheet.visible) { this.vt += dt; const k = clamp(this.vt) * clamp((12 - this.vt) / 2); this.sheet.material.uniforms.k.value = k; if (this.vt > 12) this.sheet.visible = false; }
