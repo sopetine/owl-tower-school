@@ -14,7 +14,7 @@ import { bag } from '../core/learn.js';
 import { P } from '../core/save.js';
 import { broom } from '../core/hero.js';
 import { sfx, say } from '../core/sound.js';
-import { coins, toast, h as el } from '../core/ui.js';
+import { coins, toast } from '../core/ui.js';
 
 const C = 2.6, TH = .66; // клетка и толщина изгороди
 // Времена года: земля, туман, листья, цветы, что падает с неба
@@ -82,7 +82,7 @@ export default class Maze extends Game {
   get pos() { return this.hero.root.position; }
   frameUp(w, h) { const a = w / h; this.wide = a > 1.05; this.dist = this.wide ? 17 : clamp(4.5 / (Math.tan(this.cam.fov * Math.PI / 360) * a), 15, 27); }
   reset() { this.walker.attach(); }
-  leave() { super.leave(); this.walker.detach(); env.snow.value = 1; this.ghosts.forEach(g => this.scene.remove(g.o)); this.ghosts = []; this.tidy(); document.querySelector('.place')?.remove(); }
+  leave() { super.leave(); this.walker.detach(); env.snow.value = 1; this.ghosts.forEach(g => this.scene.remove(g.o)); this.ghosts = []; this.tidy(); }
   being(id, k) { const b = new Being(id); b.o.scale.setScalar(k ?? b.k.s ?? 1); this.scene.add(b.o); this.crew.push(b); return b; }
   own(o) { this.scene.add(o); this.bits.push(o); return o; }
   // Свет на земле, который исчезнет вместе с лабиринтом
@@ -91,7 +91,7 @@ export default class Maze extends Game {
   // Какое приключение ждёт: первое слово тихое, последнее у тролля, остальные по очереди без повторов
   show(t) {
     const r = this.run, n = r.res.length, last = r.len ? n === r.len - 1 : n % 5 === 4, O = P.grade ? ORDER : KIDS; this.tidy(); this.trick = last ? 'troll' : P.seen.mz ? O[bag('mz' + O.length, O.length)] : 'calm'; P.seen.mz = 1; const K = TRICKS[this.trick];
-    this.hud.task(t.q, t.full.length > 12 ? 'line' : ''); this.grow(t); K.set?.(this); document.querySelector('.place')?.remove(); const e = el(`<div class="place low">${K.name}<small>${K.tip}</small></div>`); document.getElementById('ui').append(e); setTimeout(() => e.remove(), 3200); const k = 'mz_' + this.trick; this.tip = P.seen[k] ? null : K.tip; P.seen[k] = 1;
+    this.hud.task(t.q, t.full.length > 12 ? 'line' : ''); this.grow(t); K.set?.(this); const k = 'mz_' + this.trick; this.tip = P.seen[k] ? null : K.tip; if (this.tip) toast(K.tip, 3600); P.seen[k] = 1;
   }
   async speak() { const t = this.task; if (this.tip) { const s = this.tip; this.tip = null; await say(s); if (t !== this.task || !this.hud) return; } super.speak(); }
   // Новый лабиринт: дерево проходов, несколько лишних проходов, арки за верхней площадкой

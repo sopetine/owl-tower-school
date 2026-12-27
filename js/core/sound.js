@@ -1,6 +1,6 @@
 // Звук. Эффекты и музыка рождаются прямо в браузере, речь = готовые записи из voice/, запасной вариант = голос устройства.
 import { S } from './save.js';
-let ctx, dry, wet, mus, talk;
+let ctx, dry, wet, mus, talk, speaking = false, nextCall = 0;
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)(); const G = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; }, lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.connect(ctx.destination);
@@ -30,7 +30,7 @@ export const sfx = {
 // Говор существ: слоги без слов. Пила или треугольник идёт через два «резонатора рта», у каждого своя высота f, размер рта form и темп rate
 const VOW = [[750, 1250], [420, 2000], [300, 2300], [480, 900], [340, 700], [600, 1700]], MOOD = { hi: [4, 1, 1.12], hit: [2, 1.45, .7], ha: [5, 1.2, 1.1], mad: [5, 1.1, .85], bye: [6, 1.15, 1.25] };
 export function mutter({ f = 200, form = 1, rate = .12, type = 'sawtooth' }, mood = 'hi') {
-  if (!ctx || !S.sound) return; const [n, hi, end] = MOOD[mood] ?? MOOD.hi, t0 = ctx.currentTime + .02; for (let i = 0; i < n; i++) { const at = t0 + i * rate * 1.12, d = rate * r(.8, 1.25), [a, b] = VOW[Math.floor(r(0, 6))], o = ctx.createOscillator(), g = ctx.createGain(), k = f * hi * (1 + (end - 1) * i / n) * r(.88, 1.16) * (mood === 'ha' ? 1 + (i % 2) * .28 : 1); o.type = type; o.frequency.setValueAtTime(k, at); o.frequency.exponentialRampToValueAtTime(k * (mood === 'hit' ? .6 : r(.86, 1.2)), at + d); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.5, at + d * .2); g.gain.exponentialRampToValueAtTime(.0001, at + d);
+  if (!ctx || !S.sound || speaking) return; const [n, hi, end] = MOOD[mood] ?? MOOD.hi, t0 = ctx.currentTime + .02; for (let i = 0; i < n; i++) { const at = t0 + i * rate * 1.12, d = rate * r(.8, 1.25), [a, b] = VOW[Math.floor(r(0, 6))], o = ctx.createOscillator(), g = ctx.createGain(), k = f * hi * (1 + (end - 1) * i / n) * r(.88, 1.16) * (mood === 'ha' ? 1 + (i % 2) * .28 : 1); o.type = type; o.frequency.setValueAtTime(k, at); o.frequency.exponentialRampToValueAtTime(k * (mood === 'hit' ? .6 : r(.86, 1.2)), at + d); g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.5, at + d * .2); g.gain.exponentialRampToValueAtTime(.0001, at + d);
     for (const [q, v, w] of [[a, .5, 5], [b, .3, 7]]) { const m = ctx.createBiquadFilter(), e = ctx.createGain(); m.type = 'bandpass'; m.Q.value = w; m.frequency.setValueAtTime(q * form, at); m.frequency.linearRampToValueAtTime(q * form * r(.8, 1.2), at + d); e.gain.value = v; o.connect(m).connect(e).connect(g); } const low = ctx.createGain(); low.gain.value = .1; o.connect(low).connect(g); g.connect(dry); const w = ctx.createGain(); w.gain.value = .3; g.connect(w).connect(wet); o.start(at); o.stop(at + d + .02); }
 }
 // ——— Музыка: тихая шкатулка, каждый раз немного другая
@@ -38,25 +38,45 @@ const TUNES = { woods: { bpm: 80, ch: [[43, 50, 55, 59, 62], [48, 55, 60, 64, 67
 let tune, loop, next, beat; const hz = m => 440 * 2 ** ((m - 69) / 12);
 function note(f, at, d, v, type) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; env(o, v, at, d, type === 'triangle' ? .5 : .006).connect(mus); o.start(at); o.stop(at + d + .05); }
 export function play(name) { tune = name; if (!ctx) return; clearInterval(loop); const T = TUNES[name] || TUNES.yard, q = 60 / T.bpm / 2; next = ctx.currentTime + .1; beat = 0; loop = setInterval(() => { if (!S.music || ctx.state !== 'running' || document.hidden) { next = Math.max(next, ctx.currentTime + .1); return; } while (next < ctx.currentTime + .5) { const c = T.ch[Math.floor(beat / 16) % 4], s = beat % 16; if (s === 0) { note(hz(c[0]), next, q * 16, .05, 'triangle'); note(hz(c[2]), next, q * 16, .028, 'triangle'); note(hz(c[3]), next, q * 16, .022, 'triangle'); } if (s % 2 === 0 || Math.random() < .3) { const f = hz(c[1 + (s * 3 + (beat >> 4)) % 4] + 12); note(f, next, 1.4, .026, 'sine'); note(f * 3, next, .35, .005, 'sine'); } if (s % 4 === 2 && Math.random() < T.mel) { const f = hz(c[Math.floor(Math.random() * 3) + 2] + 24); note(f, next + .01, 2, .024, 'sine'); note(f * 2.76, next + .01, .4, .005, 'sine'); } next += q; beat++; } }, 120); }
-export const setMusic = on => { S.music = on; if (mus) mus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .3); };
-// ——— Голос: voice.json хранит, где лежит каждая фраза: место, длина и файл (1 = more.bin). При первом запуске большой файл ещё качается для игры без интернета, поэтому нужные кусочки берутся по одному
-const FILES = ['voice/voice.bin', 'voice/more.bin']; let idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
+export const setMusic = on => { S.music = on; if (mus) mus.gain.setTargetAtTime(on ? (speaking ? .35 : 1) : 0, ctx.currentTime, .3); };
+// ——— Голос: voice.json хранит, где лежит каждая фраза: место, длина и файл (1 = more.bin, 2 = world.bin). При первом запуске большой файл ещё качается для игры без интернета, поэтому нужные кусочки берутся по одному
+const FILES = ['voice/voice.bin', 'voice/more.bin', 'voice/world.bin']; let idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
 const ready = fetch('voice/voice.json').then(r => r.json()).then(j => { idx = j; }).catch(() => {}), load = () => FILES.forEach((f, i) => fetch(f).then(r => r.ok ? r.blob() : null).then(b => { bins[i] = b; }).catch(() => {}));
 async function piece(k) {
   if (cache.has(k)) return cache.get(k); const [o, n, f = 0] = idx[k]; let b = await bins[f]?.slice(o, o + n).arrayBuffer();
   if (!b) { const r = await fetch(FILES[f], { cache: 'no-store', headers: { Range: `bytes=${o}-${o + n - 1}` } }); if (!r.ok) throw r.status; b = await r.arrayBuffer(); if (r.status !== 206) b = b.slice(o, o + n); }
   const a = await ctx.decodeAudioData(b); cache.set(k, a); if (cache.size > 90) cache.delete(cache.keys().next().value); return a;
 }
-const pickSys = () => { const v = window.speechSynthesis?.getVoices().filter(x => /^ru/i.test(x.lang)) ?? []; sys = v.find(x => x.localService) || v[0]; }; if (window.speechSynthesis) { pickSys(); speechSynthesis.addEventListener?.('voiceschanged', pickSys); }
+const pickSys = () => { const v = window.speechSynthesis?.getVoices().filter(x => /^ru/i.test(x.lang)) ?? []; sys = v.find(x => x.localService && /premium|enhanced|улучшенн|премиум/i.test(x.name)) || v.find(x => x.localService) || v[0]; }; if (window.speechSynthesis) { pickSys(); speechSynthesis.addEventListener?.('voiceschanged', pickSys); }
 export const nums = n => n <= 100 ? [n] : n === 1000 ? ['тысяча'] : [Math.floor(n / 100) * 100, ...(n % 100 ? [n % 100] : [])];
 export const hasLine = s => !!idx[key(s)];
-// Голос питомца: системный, но со своей высотой и темпом
-export async function speak(text, { pitch = 1, rate = 1 } = {}) { if (!S.voice) return; unlock(); hush(); if (!window.speechSynthesis || !sys) return; const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; u.voice = sys; u.pitch = pitch; u.rate = rate * (S.slow ? .8 : 1); speechSynthesis.speak(u); }
-export function hush() { turn++; srcs.forEach(q => { q.onended = null; q.stop(); q.done(); }); srcs = []; window.speechSynthesis?.cancel(); }
+// У фоновых объявлений нет очереди. Пропускаем всё, что устарело за время другой реплики.
+const recent = new Map();
+export function announce(text, voice) {
+  const now = performance.now();
+  if (!S.voice || speaking || document.hidden || now < nextCall || now < (recent.get(text) ?? 0)) return;
+  for (const [k, until] of recent) if (until <= now) recent.delete(k);
+  recent.set(text, now + 30000);
+  const line = text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, '');
+  say(hasLine(line) ? line : text, { voice });
+}
+function speakingNow(on) {
+  speaking = on;
+  if (!on) nextCall = performance.now() + 4000;
+  if (mus && S.music) mus.gain.setTargetAtTime(on ? .35 : 1, ctx.currentTime, on ? .08 : .35);
+}
+export function hush() { turn++; if (speaking) speakingNow(false); srcs.forEach(q => { q.onended = null; q.stop(); q.done(); }); srcs = []; window.speechSynthesis?.cancel(); }
 // parts: строка или список строк и чисел. Возвращает обещание, которое выполняется, когда фраза дослушана.
-export async function say(parts, { force = false, gap = .02 } = {}) {
-  if (!S.voice && !force) return; unlock(); hush(); const me = turn, list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = S.slow ? .84 : 1; await ready; if (me !== turn) return;
+export async function say(parts, { force = false, gap = .02, voice } = {}) {
+  if (!S.voice && !force) return;
+  unlock(); hush(); const me = turn;
+  speakingNow(true);
+  try { await read(parts, me, gap, voice); }
+  finally { if (me === turn) speakingNow(false); }
+}
+async function read(parts, me, gap, voice) {
+  const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1) * (voice ? Math.max(.92, Math.min(1.08, 1 + ((voice.pitch ?? 1)-1)*.25)) : 1); await ready; if (me !== turn) return;
   const L = list.every(p => idx[key(p)]) && await Promise.all(list.map(p => piece(key(p)))).catch(() => null); if (me !== turn) return;
   if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(talk); q.onended = q.done = done; q.start(t); t += b.duration / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
-  if (!window.speechSynthesis || !sys) return; await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = S.slow ? .7 : .95; u.pitch = 1.1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
+  if (!window.speechSynthesis || !sys) return; await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
 }

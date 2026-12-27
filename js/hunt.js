@@ -83,7 +83,7 @@ export function petAnimal(Y,x,y) {
   if (k.id === 'g_dog') fetchBall(Y,r);
   if (k.id === 'cat') { r.a = Math.atan2(gap(Y.pos.x-r.x),gapZ(Y.pos.z-r.z)); r.look = 0; r.up = .48; }
   if (k.id === 'unicorn' || k.id === 'dragonet') r.up = 1;
-  Y.greet(k,r);
+  Y.greet(k,r,true);
   Y.sparks.add(r.x,r.y+r.s*1.4,r.z,{ kind:HEART, color:'#ff82ad', size:.52, vy:1.3, life:1 });
   return true;
 }
@@ -141,7 +141,7 @@ function search(Y,a,back,go) {
   const targets = a.k ? Y.crowd.kinds.find(v=>v.k.id===a.id).list : [a];
   let target = targets[0], ready = false, taking = false;
   const state = Y.search = { a, finish, update, focus: null };
-  say(a.k?.name ?? place.name); update();
+  say(a.hint); update();
   function update(dt = 0) {
     let score = Infinity;
     for (const r of targets) {

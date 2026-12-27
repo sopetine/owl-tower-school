@@ -168,7 +168,7 @@ export class Wonders {
   // Бег героя под действием силы
   move(w, dt) { this.push = w.v; if (this.trip) return HINT; const A = this.aura; if (!A?.K.move) return w; const [x, z] = A.K.move(w, A, this, dt); return { ...w, x, z, v: Math.hypot(x, z) }; }
   // Первая встреча с чудом: подсказка и отметка в альбоме
-  met(K, hint) { const Y = this.Y, L = P.wonders ??= [], first = !L.includes(K.id); if (first && !(hint && this.told === K.id)) { this.told = K.id; Y.onJoy?.(K.tip); if (!hint) { L.push(K.id); save(); } } }
+  met(K, hint) { const Y = this.Y, L = P.wonders ??= [], first = !L.includes(K.id); if (first && !(hint && this.told === K.id)) { this.told = K.id; Y.onNote?.(K.tip, 2); if (!hint) { L.push(K.id); save(); } } }
   toss(x, y, z, vx, vy, vz, g, c = '#ffffff', hot) { const b = this.bits.reduce((a, q) => q.t < a.t ? q : a); b.o.geometry = this.G[g]; b.o.visible = true; b.o.position.set(near(x, this.Y.pos.x), y, nearZ(z, this.Y.pos.z)); Object.assign(b, { t: 9, vx, vy, vz, c, hot, g }); }
   prize(q, g, n = 5) { const Y = this.Y; for (let i = 0; i < n; i++) Y.after(i * .1, () => { const a = i / n * 6.28 + rnd(.5); this.toss(q.x + Math.sin(a) * .4, 1.2, q.z + Math.cos(a) * .4, Math.sin(a) * rnd(1.5, 3.4), rnd(5, 8), Math.cos(a) * rnd(1.5, 3.4), g, pick(RAIN)); }); }
   grow(x, z) { const b = this.bud[this.bi = (this.bi + 1) % 50]; b.t = 0; b.x = wrap(x); b.z = wrapZ(z); b.s = rnd(.8, 1.5); this.buds.setColorAt(this.bi, new T.Color(pick(['#ff8ac0', '#ffffff', '#c8a0ff', '#ffb05a', '#8ad8ff']))); this.buds.instanceColor.needsUpdate = true; }
