@@ -18,6 +18,7 @@ import { HOWDY, railMake, railStep } from './dacha-more.js';
 import { fishMake, fishStep } from './dacha-park.js';
 import { JOYS, BAY_BITS, BAY_AURA, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
 import './antalya-more.js';
+import { rivieraMake, rivieraStep } from './antalya-riviera.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';
 import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
@@ -130,7 +131,7 @@ export class Wonders {
       if (K.solid) Y.phys.post(x, y, K.solid); K.make?.(q); this.place(q); this.list.push(q);
     };
     MARVELS.forEach((L, z) => NEST[z].fun.forEach(([x, y], i) => { const p = road(spotOn(x, y).s); add(L[i % L.length], x, y, Math.atan2(gap(p.x - x), gapZ(p.z - y)), z); }));
-    for (const K of SIGHTS) for (const [x, y, a] of K.at) add(K, x, y, a, 6); cityMake(this); for (const K of SHOWS) for (const [x, y, a] of K.at) add(K, x, y, a, 7); circusMake(this); for (const K of JOYS) for (const [x, y, a] of K.at) add(K, x, y, a, 8); antalyaMake(this); for (const K of FUN) for (const [x, y, a] of K.at) add(K, x, y, a, 9); dachaMake(this); railMake(this); fishMake(this);
+    for (const K of SIGHTS) for (const [x, y, a] of K.at) add(K, x, y, a, 6); cityMake(this); for (const K of SHOWS) for (const [x, y, a] of K.at) add(K, x, y, a, 7); circusMake(this); for (const K of JOYS) for (const [x, y, a] of K.at) add(K, x, y, a, 8); antalyaMake(this); for (const K of FUN) for (const [x, y, a] of K.at) add(K, x, y, a, 9); dachaMake(this); railMake(this); fishMake(this); rivieraMake(this);
     // Мелочь, которую чудеса выбрасывают: своя в каждом виде, прыгает и ловится
     const G = [[['low', ['#b8c8e8', '#ffffff'], 0, 0, 0, .26]], [['ball', ['#b0a0b0', '#ffffff'], 0, 0, 0, .24]], [['ball', ['#ff8a3a', '#ffe08a'], 0, 0, 0, [.14, .2, .3]], ['pyr', '#ff8a3a', 0, 0, -.34, [.06, .26, .2], [Q, 0, 0]]], [['star', ['#c0b0a0', '#ffffff'], 0, 0, 0, .3]], [['ball', ['#c8803a', '#ffe0a0'], 0, 0, 0, [.18, .24, .18]], ['ball', '#8ae05a', .08, .26, 0, [.14, .04, .08]]], [['drop', ['#8ac8ff', '#ffffff'], 0, 0, 0, .24]], ...CITY_BITS, ...STAGE_BITS, ...WOOD_BITS, ...BAY_BITS].map(p => clay(p, LOW));
     this.bits = Array.from({ length: 26 }, () => ({ o: mesh(G[0], shinyMat), t: 0 })); this.G = G;
@@ -185,7 +186,7 @@ export class Wonders {
     if (Math.random() < .16) Y.after(.3, () => Y.finds.put('own', q.x + rnd(-1.8, 1.8), q.z + rnd(-1.8, 1.8), true, 2));
   }
   update(dt, t) {
-    const Y = this.Y, p = Y.pos, S = Y.sparks, R = this.trip, north = p.z < EDGE + 40 || p.z > 125 - 40 || p.x > FAR - 40 || Math.hypot(gap(p.x + 47), p.z - 57) < 30; const land = landAt(p.x, p.z)?.id; cityStep(this, dt, t, land === 'tbilisi'); circusStep(this, dt, t, land === 'circus'); antalyaStep(this, dt, t, land === 'antalya'); dachaStep(this, dt, t, land === 'dacha'); railStep(this, dt, land === 'dacha'); fishStep(this, dt, t, land === 'dacha');
+    const Y = this.Y, p = Y.pos, S = Y.sparks, R = this.trip, north = p.z < EDGE + 40 || p.z > 125 - 40 || p.x > FAR - 40 || Math.hypot(gap(p.x + 47), p.z - 57) < 30; const land = landAt(p.x, p.z)?.id; cityStep(this, dt, t, land === 'tbilisi'); circusStep(this, dt, t, land === 'circus'); antalyaStep(this, dt, t, land === 'antalya'); rivieraStep(this, dt, t, land === 'antalya' && !Y.title); dachaStep(this, dt, t, land === 'dacha'); railStep(this, dt, land === 'dacha'); fishStep(this, dt, t, land === 'dacha');
     if (Y.ride && R?.path.dest) Y.rides.drop(); else if (Y.ride && (this.aura || R)) { this.drop(); this.trip = null; }
     if (R) { R.t += dt; const k = Math.min(1, R.t / R.T), [x, z, y] = R.path(k), X = near(x, p.x), Z = nearZ(z, p.z), dx = X - p.x, dz = Z - p.z; Y.body.setTranslation({ x: X, y: Y.body.translation().y, z: Z }, true); Y.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.set(X, 0, Z); Y.air = R.path.low ? y : Math.max(.02, y); Y.vy = 0; if (Math.hypot(dx, dz) > .01) Y.hero.root.rotation.y = Math.atan2(dx, dz); R.fx?.(k); if (k >= 1) { if (this.trip === R) this.trip = null; Y.air = Math.max(.02, Y.air); R.end?.(); this.puff(p, .3, ['#ffffff', '#ffe08a'], STAR, 16); } }
     const A = this.aura; if (A) { A.t += dt; if (A.t >= A.T) this.drop(); else { A.K.step?.(A, this, dt, Y); if (A.t >= A.T) this.drop(); } }
@@ -194,7 +195,7 @@ export class Wonders {
     { const m = new T.Matrix4(); let on = 0; this.bud.forEach((b, i) => { b.t += dt; const u = b.t < 14 ? Math.min(1, b.t * 3) * Math.min(1, (14 - b.t)) * b.s : 0; if (u > 0) on = 1; m.makeScale(u, u * (1 + Math.sin(b.t * 9) * .2 * Math.max(0, 1 - b.t)), u).setPosition(near(b.x, p.x), lift(b.x, b.z), nearZ(b.z, p.z)); if (on) this.buds.setMatrixAt(i, m); }); this.buds.visible = !!on; this.buds.instanceMatrix.needsUpdate = !!on; }
     if (!north) { if (this.shown) { this.shown = 0; for (const q of this.list) for (const o of [q.o, q.g, ...q.s]) if (o) o.visible = false; for (const o of this.flocks) o.visible = false; } return; } this.shown = 1;
     for (const q of this.list) {
-      const d = D2(q, p), on = d < (q.K.far ?? 40) && (!q.K.sea || q.K.sea === (WET.y < -2 ? 2 : 1)); q.cool -= dt; for (const o of [q.o, q.g, ...q.s]) if (o) o.visible = on; if (!on) { q.k = 0; continue; } q.t += dt; if (q.k > 0) q.k = Math.max(0, 1 - q.t / q.T); for (const o of q.s) { const u = o.userData.at; o.position.x = near(q.x + u[0], p.x); o.position.z = nearZ(q.z + u[2], p.z); }
+      const d = D2(q, p), on = d < Math.max(q.K.far ?? 40, q.zone > 7 ? 54 : 0) && (!q.K.sea || q.K.sea === (WET.y < -2 ? 2 : 1)); q.cool -= dt; for (const o of [q.o, q.g, ...q.s]) if (o) o.visible = on; if (!on) { q.k = 0; continue; } q.t += dt; if (q.k > 0) q.k = Math.max(0, 1 - q.t / q.T); for (const o of q.s) { const u = o.userData.at; o.position.x = near(q.x + u[0], p.x); o.position.z = nearZ(q.z + u[2], p.z); }
       q.K.live?.(q, this, dt, t, d); if (q.K.r) { if (d < q.K.r && Y.air < .4) { if (!q.in) { q.in = 1; this.fire(q); } } else if (d > q.K.r + .5) q.in = 0; }
     }
     const v = Y.body.linvel(), sp = Math.hypot(v.x, v.z); if (sp > 1 && Y.air < 1.2 && !(Y.ride?.D.h > .9)) for (const q of Y.plants) if (Math.abs(gap(q.x - p.x)) < q.r && t > q.t && Math.abs(gapZ(q.z - p.z)) < q.r) this.touch(q);

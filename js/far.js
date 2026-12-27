@@ -3,15 +3,14 @@
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clouds } from './core/land.js';
-import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ, gap, gapZ } from './core/round.js';
+import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ, gap, gapZ, noise } from './core/round.js';
 import { TBILISI } from './tbilisi.js';
 import { CIRCUS } from './circus.js';
 import { ANTALYA, gulfStep } from './antalya.js';
 import { DACHA } from './dacha.js';
 export const LANDS = [TBILISI, CIRCUS, ANTALYA, DACHA], ABYSS = -26, SEA = -9;
 const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = EDGE + SX;
-const hash = (i, j) => { const s = Math.sin(i * 91.7 + j * 263.3) * 43758.5453; return s - Math.floor(s); };
-export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j = Math.floor(z), u = soft(0, 1, x - i), v = soft(0, 1, z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+export { noise };
 // Сколько метров до края мира, внутри больше нуля
 const inside = ([a, b, c, d], x, z) => { const X = Math.min(x - a, c - x), Z = Math.min(z - b, d - z), r = 12; return X < r && Z < r ? r - Math.hypot(r - X, r - Z) : Math.min(X, Z); };
 export const landAt = (x, z) => { x = wrap(x); z = wrapZ(z); return x < FAR + 8 ? undefined : LANDS.find(L => inside(L.box, x, z) > -8); };

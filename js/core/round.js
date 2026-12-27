@@ -20,3 +20,7 @@ export function deep(x, z) {
   z = wrapZ(z) - EZ; x = wrap(x) - EDGE; const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
   return (cell(i, j) * (1 - u) + cell(i + 1, j) * u) * (1 - v) + (cell(i, j + 1) * (1 - u) + cell(i + 1, j + 1) * u) * v;
 }
+// Плавный шум 0..1 с клеткой k метров: горы и склоны
+const ease = k => k * k * (3 - 2 * k);
+const hash = (i, j) => { const s = Math.sin(i * 91.7 + j * 263.3) * 43758.5453; return s - Math.floor(s); };
+export const noise = (x, z, k) => { x /= k; z /= k; const i = Math.floor(x), j = Math.floor(z), u = ease(x - i), v = ease(z - j); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
