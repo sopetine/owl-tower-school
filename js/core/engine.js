@@ -15,12 +15,13 @@ export class Engine {
   constructor(canvas) {
     const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.info.autoReset = false;
-    this.q = clamp(+localStorage.getItem('owl-tower-res') || 0, 0, LEVELS.length - 1); this.slow = this.warm = this.calm = 0; this.rest = 30; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
+    this.q = 0; this.rest = 3; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.ortho = new T.Camera();
     this.down = pass('uniform float th; void main(){ vec3 c = (g(0.,0.) * 4. + g(-1.,-1.) + g(1.,1.) + g(1.,-1.) + g(-1.,1.)) / 8.; if (th > 0.) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(th, th * 2., m); c = min(c, 6.); } gl_FragColor = vec4(c, 1.); }', { th: 0 });
     this.up = pass('uniform float k; void main(){ vec3 c = g(-2.,0.) + g(2.,0.) + g(0.,2.) + g(0.,-2.) + (g(-1.,1.) + g(1.,1.) + g(1.,-1.) + g(-1.,-1.)) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }', { k: 1 }); this.up.blending = T.AdditiveBlending; this.up.transparent = true;
     this.fin = pass(`uniform sampler2D b; uniform float k, ex, vg, iris, asp, sat; uniform vec2 ic; uniform vec3 shade;
-      void main(){ vec3 c = (texture2D(a, v).rgb + texture2D(b, v).rgb * k) * ex; c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
+      void main(){ vec3 base = texture2D(a, v).rgb, glow = texture2D(b, v).rgb * k;
+        vec3 c = (base + glow / (1. + .6 * max(base.r, max(base.g, base.b)))) * ex; c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
         float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, sat); c += shade * (1. - l) * (1. - l); vec2 q = v - .5; c *= 1. - vg * smoothstep(.12, .62, dot(q, q));
         if (iris < 1.) { vec2 d = (v - ic) * vec2(asp, 1.); float r = length(d) * (1. + .1 * cos(atan(d.y, d.x) * 5. - 1.57)), e = iris * iris * 1.9; c = mix(vec3(.02, .01, .06), c, smoothstep(e, e - .012, r)); c += vec3(1., .62, .2) * exp(-abs(r - e) * 45.) * min(1., iris * 6.); }
         c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.); }`,
@@ -36,19 +37,20 @@ export class Engine {
   }
   resize() {
     const w = this.w = innerWidth, h = this.h = innerHeight; this.full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)));
-    this.gl.setPixelRatio(this.full); this.gl.setSize(w, h, false); this.sharp(); this.mode?.size(w, h);
+    this.resetTiming(); this.gl.setPixelRatio(this.full); this.gl.setSize(w, h, false); this.sharp(); this.mode?.size(w, h);
   }
   // Холст всегда полного размера, меняется только размер кадра внутри: поэтому смена чёткости не мигает
   sharp() {
     const { w, h } = this, [k, aa] = LEVELS[this.q], dpr = this.dpr = this.full * k; [this.rt, ...this.chain ?? []].forEach(r => r?.dispose());
     const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, resolveDepthBuffer: false });
-    this.chain = (this.q >= 4 ? [1, 2, 3] : [1, 2, 3, 4, 5]).map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
+    this.chain = [1, 2, 3, 4, 5].map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
   }
-  step(d) { this.q += d; this.slow = this.warm = this.calm = 0; localStorage.setItem('owl-tower-res', this.q); this.sharp(); this.mode?.res?.(); }
+  resetTiming() { this.frames = this.elapsed = this.calm = 0; this.warm = 3; }
+  step(d) { this.q += d; this.resetTiming(); this.sharp(); this.mode?.res?.(); }
   // Глубина и точки сглаживания после кадра не нужны: телефон не тратит время на их запись в память
   drop() { const c = this.gl.getContext(), f = this.gl.properties.get(this.rt).__webglMultisampledFramebuffer; if (!f) return; c.bindFramebuffer(c.READ_FRAMEBUFFER, f); c.invalidateFramebuffer(c.READ_FRAMEBUFFER, [c.COLOR_ATTACHMENT0, c.DEPTH_ATTACHMENT]); c.bindFramebuffer(c.READ_FRAMEBUFFER, null); }
   draw(mat, src, dst, k) { mat.uniforms.a.value = src.texture; mat.uniforms.h.value.set(.5 / src.width * (k || 1), .5 / src.height * (k || 1)); this.quad.material = mat; this.gl.setRenderTarget(dst); this.gl.render(this.quad, this.ortho); }
-  set(mode) { if (this.mode !== mode) { this.mode?.leave?.(); this.slow = this.warm = 0; } this.mode = mode; mode.eng = this; mode.size(this.w, this.h); this.gl.shadowMap.needsUpdate = true; }
+  set(mode) { if (this.mode !== mode) { this.mode?.leave?.(); this.resetTiming(); } this.mode = mode; mode.eng = this; mode.size(this.w, this.h); this.gl.shadowMap.needsUpdate = true; }
   // Переход между сценами: звёздная диафрагма закрывается, работа выполняется в темноте, затем открывается.
   async go(work, x = .5, y = .5) { this.center.set(x, 1 - y); this.to = 0; await new Promise(r => { this.shut = r; }); await work(); await new Promise(r => setTimeout(r, 60)); this.center.set(.5, .5); this.to = 1; }
   frame(now) {
@@ -60,11 +62,19 @@ export class Engine {
     g.autoClear = false; for (let i = c.length - 1; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
     u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); m.snapshot?.(g.domElement); this.adapt(raw);
   }
-  // Кадры запаздывают: чёткость на ступень ниже. Долго всё плавно: на ступень выше. Не удержалась: следующая попытка вдвое позже.
+  // Ровные 30 кадров/с на телефоне — норма. Оцениваем несколько секунд после прогрева сцены.
   adapt(dt) {
-    if (dt > .2 || document.hidden) { this.warm = 0; return; } if ((this.warm += dt) < 2.5) return; const late = dt > .0235, s = this.seen; s.n++; s.t += dt; if (late) s.late++;
-    this.slow = clamp(this.slow + (late ? dt : -dt * .6), 0, 2.1); this.calm = this.slow > 1 ? 0 : this.calm + dt;
-    if (this.slow > 2 && this.q < LEVELS.length - 1) { if (this.raised) this.rest = Math.min(600, this.rest * 2); this.raised = false; this.step(1); } else if (this.q && this.calm > this.rest) { this.raised = true; this.step(-1); }
+    if (document.hidden || dt > .5 || this.iris < 1) { this.resetTiming(); return; }
+    if (this.warm > 0) { this.warm -= dt; return; }
+    const s = this.seen; s.n++; s.t += dt; if (dt > .038) s.late++;
+    this.frames++; this.elapsed += Math.min(dt, .12); if (this.elapsed < 3) return;
+    const fps = this.frames / this.elapsed; this.frames = this.elapsed = 0;
+    this.calm = fps >= 29 ? this.calm + 1 : 0;
+    // Ниже 80% опускаемся только при серьёзном торможении.
+    if (fps < (this.q < 2 ? 26 : 21) && this.q < LEVELS.length - 1) {
+      if (this.raised) this.rest = Math.min(20, this.rest * 2);
+      this.raised = false; this.step(1);
+    } else if (this.q && this.calm >= this.rest) { this.raised = true; this.step(-1); }
   }
   // Для страницы взрослых: плавность с запуска игры
   report() { const { n, t, late } = this.seen; return n ? `Плавность с запуска игры: ${Math.round(n / t)} кадров в секунду, с задержкой ${Math.round(late / n * 100)}% кадров, чёткость ${Math.round(LEVELS[this.q][0] * 100)}%.` : ''; }

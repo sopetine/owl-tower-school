@@ -154,9 +154,23 @@ export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora 
           float arc=(length(vec2(u*.74,y+.08))-.36)*23.;
           o=mix(o,.59+.4*cos(vec3(0.,2.,4.)+arc*3.),(1.-smoothstep(.43,1.,abs(arc)))*summerSky.w*.61);
         }
-        vec2 g = vec2(u * 60., q.y * 70.), gi = floor(g); float h = fract(sin(dot(gi, vec2(12.99, 78.23))) * 43758.5); vec2 sp = fract(g) - .5 - (vec2(fract(h * 91.7), fract(h * 47.3)) - .5) * .6; o += (1.-summerSky.x)*step(.93, h) * smoothstep(.13, .0, length(sp)) * (.6 + .6 * sin(t * (1. + h * 3.) + h * 90.)) * vec3(.8, .9, 1.3) * smoothstep(.02, .2, y) * 1.6;
-        for (int i = 0; i < 3; i++) { float f = float(i); vec4 w = texture2D(tN, vec2(u * .16 + t * .004 * (f + 1.) + f * .37, f * .29 + t * .002)); float v = q.y - (.13 + f * .13 + (w.r - .5) * .42), r = texture2D(tN, vec2(u * 1.7 + w.g * 1.4 + f * .5, t * .012 + f * .2)).b; float e = smoothstep(-.015, .03, v) * exp(-max(v, 0.) * (5. + f)) * (.25 + r * r * 1.9); o += mix(vec3(.1, 1., .62), vec3(.6, .22, 1.), clamp(v * 3.6, 0., 1.)) * e * k * (.75 - f * .16); }
-        vec3 mo = normalize(vec3(-.42, .5, -.75)); float md = distance(q, mo); o += (1.-summerSky.x)*smoothstep(.062, .056, md) * vec3(1.9, 1.75, 1.5) * (.82 + .18 * texture2D(tN, q.xy * 2.).b) + (1.-summerSky.x)*exp(-md * 9.) * vec3(.4, .38, .6); gl_FragColor = vec4(o, 1.); }` })); m.renderOrder = -10; m.frustumCulled = false; return m;
+        vec2 g = vec2(u * 60., q.y * 70.), gi = floor(g); float h = fract(sin(dot(gi, vec2(12.99, 78.23))) * 43758.5); vec2 sp = fract(g) - .5 - (vec2(fract(h * 91.7), fract(h * 47.3)) - .5) * .6;
+        float night = 1. - summerSky.x;
+        if (h > .93 && y > .02) {
+          float pulse = .5 + .5 * sin(t * (1. + h * 3.) + h * 90.);
+          float star = 1. - smoothstep(.015, .13, length(sp));
+          vec2 ray = abs(sp);
+          star += step(.985, h) * pulse * (1. - smoothstep(0., .035, min(ray.x, ray.y))) * (1. - smoothstep(.04, .2, max(ray.x, ray.y)));
+          o += night * star * (.35 + 1.65 * pulse) * mix(vec3(.64,.85,1.4), vec3(1.4,1.,.62), fract(h * 263.)) * smoothstep(.02, .2, y);
+        }
+        for (int i = 0; i < 3; i++) { float f = float(i); vec4 w = texture2D(tN, vec2(u * .16 + t * .004 * (f + 1.) + f * .37, f * .29 + t * .002)); float v = q.y - (.13 + f * .13 + (w.r - .5) * .42), r = texture2D(tN, vec2(u * 1.7 + w.g * 1.4 + f * .5, t * .012 + f * .2)).b; float e = smoothstep(-.015, .03, v) * exp(-max(v, 0.) * (5. + f)) * (.25 + r * r * 1.9);
+          float edge = 1. - smoothstep(.0, .028, abs(v - .024));
+          o += (mix(vec3(.06, .92, .73), vec3(.56, .18, 1.), clamp(v * 4.2, 0., 1.)) + vec3(.14,.34,.26) * edge) * e * k * (.75 - f * .16);
+        }
+        vec3 mo = normalize(vec3(-.42, .5, -.75)); float md = distance(q, mo);
+        o += night * ((1. - smoothstep(.056, .062, md)) * vec3(1.9, 1.75, 1.5) * (.82 + .18 * texture2D(tN, q.xy * 2.).b)
+          + exp(-md * 8.) * vec3(.34, .46, .78) + (1. - smoothstep(.0, .025, abs(md - .16))) * vec3(.045, .033, .07));
+        gl_FragColor = vec4(o, 1.); }` })); m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 // Море облаков: одна плоскость, рельеф рисует шейдер. off двигает облака навстречу.
 export function clouds({ y = -5, dark = '#2b1d7a', light = '#c3a8ff', low = '#6a3fa8', far = 120 } = {}) {

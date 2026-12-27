@@ -168,7 +168,7 @@ export function plant(Y, { lit, lightMat }) {
     Y.alive.push({ x, z, f: (dt, t) => { if (Math.random() < dt * 14) Y.sparks.add(x + rnd(-2, 2), rnd(.5, 4), z + rnd(-2, 2), { color: pick(['#a8d8ff', '#ffffff', '#d8c0ff']), kind: STAR, size: .35, life: 1.6, vy: .8, spin: 3 }); } }); }
 }
 // Воздух мира: туман, свет и летающие огоньки плавно меняются там, где герой. Вне кольца всё как раньше
-const BASE = { fog: '#161b38', near: 40, far: 105, up: '#6a7cc0', low: '#2a2638', k: .46, moon: '#a4baf0', mk: .82, snow: 1, sky: ['#04050f', '#0f1538', '#30335f', .8] }, now = { fog: new T.Color(BASE.fog), up: new T.Color(BASE.up), low: new T.Color(BASE.low), moon: new T.Color(BASE.moon), far: 105, k: .46, mk: .82, z: -1 }, tc = new T.Color();
+const BASE = { fog: '#27294f', near: 40, far: 105, up: '#798ed3', low: '#533653', k: .51, moon: '#accaff', mk: .96, snow: 1, sky: ['#060825', '#18245a', '#684879', .8] }, now = { fog: new T.Color(BASE.fog), up: new T.Color(BASE.up), low: new T.Color(BASE.low), moon: new T.Color(BASE.moon), far: BASE.far, k: BASE.k, mk: BASE.mk, z: -1 }, tc = new T.Color();
 export const zoneNow = () => now.z;
 export function mood(Y, dt, still) {
   const p = Y.pos, land = !still && landAt(p.x, p.z), on = !still && p.z < EDGE - 6 && p.x < FAR + 6, i = now.z = land ? ZONES.length + LANDS.indexOf(land) : on ? zoneAt(spotOn(p.x, p.z).s) : -1, A = land ? land.now ?? land.air : i < 0 ? BASE : ZONES[i].air, q = still ? 1 : 1 - Math.exp(-dt * 1.3), go = (c, to) => c.lerp(tc.set(to), q);
