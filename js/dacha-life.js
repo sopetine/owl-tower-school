@@ -6,7 +6,8 @@ import { STAR, SMOKE, GLOW, HEART, NOTE, LEAF } from './core/fx.js';
 import { gap, gapZ, lift, deep } from './core/round.js';
 import { play, sfx } from './core/sound.js';
 import { P, save } from './core/save.js';
-import { DACHA, STRIP, SAND, HOME, snowy } from './dacha.js';
+import { DACHA, STRIP, SAND, HOME } from './dacha.js';
+import { dayMake, dayStep } from './dacha-day.js';
 import { BAY_BITS, GEAR, trip, tread, win, track, splash, gearOff } from './antalya-life.js';
 export const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], WHITE = ['#c8ccd0', '#ffffff'], IRON = ['#2a3038', '#6a7480'], WOOD = ['#8a5a34', '#d8a870'], RED = ['#c83a3a', '#ff8a6a'], RAIN = ['#ff5a6a', '#ffa03a', '#ffe04a', '#4ad08a', '#3ab0ff', '#8a7aff', '#ff7ad0'];
 export const D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), up = (L, y, z = 0) => L.map(p => [p[0], p[1], p[2], p[3] + y, p[4] + z, p[5], p[6]]);
@@ -85,7 +86,7 @@ export const FUN = []; FUN.push(
   { id: 'd_koster', name: 'Вечерний костёр', tip: 'Семь дачных секретов зажгут большой костёр!', at: [[436, 13, 0]], r: 2.6, cool: 12, clear: 6, far: 60, p: [...round(9, (i, a) => [['ico', ['#7a7468', '#c8c0b0'], Math.sin(a) * 1.3, .16, Math.cos(a) * 1.3, .3]]), ...round(5, (i, a) => [['pill', WOOD, Math.sin(a) * .3, .6, Math.cos(a) * .3, [.14, 1.4, .14], [Math.cos(a) * -.5, 0, Math.sin(a) * .5]]]), ...round(5, (i, a) => [['tube', WOOD, Math.sin(a) * 3.8, .25, Math.cos(a) * 3.8, [.25, 1.6, .25], [0, a, Q]]])], sub: round(7, (i, a) => [[[['tube', IRON, 0, .7, 0, [.04, 1.4, .04]], ['ball', [RAIN[i], '#ffffff'], 0, 1.5, 0, .24]], [Math.sin(a) * 5, 0, Math.cos(a) * 5]]]),
     live(q, W, dt, t, d) { const L = P.dsec ?? [], ids = Object.keys(SECRETS), n = L.length, k = (q.big ?? 0) > 0; q.big = Math.max(0, (q.big ?? 0) - dt); q.s.forEach((o, i) => { const on = L.includes(ids[i]); o.scale.setScalar(on ? 1.1 + Math.sin(t * 4 + i) * .08 : .6); if (on && d < 24 && Math.random() < dt * 4) W.Y.sparks.add(o.position.x, 1.7, o.position.z, { color: RAIN[i], kind: GLOW, size: .6, life: .8 }); }); if (n || k) W.spray(q, dt * (6 + n * 5 + (k ? 60 : 0)), { c: ['#ffa03a', '#ffe07a', '#ff6a3a'], kind: GLOW, vy: 2 + n * .2 + (k ? 3 : 0), r: .5, y0: .4, y1: 1, size: .8 }); if (k && Math.random() < dt * 5) W.Y.sparks.add(q.x + rnd(-4, 4), rnd(1, 3), q.z + rnd(-4, 4), { color: pick(RAIN), kind: NOTE, size: .6, life: 2, vy: 1 }); }, go(q, W, Y) { const L = P.dsec ?? [], next = Object.keys(SECRETS).find(i => !L.includes(i)); if (next) { Y.onJoy?.(`Секретов ${L.length} из 7. Теперь найди: ${SECRETS[next]}`); return; } q.big = 14; Y.sparks.fireworks(V3(q.x, 9, q.z), 12, .4, Y); for (let i = 0; i < 8; i++) Y.after(i * .5, () => sfx.note([0, 4, 7, 12, 7, 4, 7, 12][i])); yes(q, W, 'Все секреты собраны! Поём у костра!', 14); } }
 );
-export function dachaMake(W) { W.woods = { here: false }; }
+export function dachaMake(W) { W.woods = { here: false }; dayMake(W); }
 export function dachaStep(W, dt, t, here) {
-  const D = W.woods, Y = W.Y; if (here !== D.here) { if (here) play('woods'); else if (D.here && !Y.title) play('yard'); D.here = here; } DACHA.now = here && snowy(Y.pos.z) > .5 ? DACHA.frost : null;
+  const D = W.woods, Y = W.Y; if (here !== D.here) { if (here) play('woods'); else if (D.here && !Y.title) play('yard'); D.here = here; } dayStep(W, dt, t, here);
 }

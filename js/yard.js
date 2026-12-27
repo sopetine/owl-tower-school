@@ -19,10 +19,12 @@ import { NORTH } from './data/north.js';
 import { CITIZENS } from './data/tbilisi.js';
 import { ARTISTS } from './data/circus.js';
 import { SEASIDE } from './data/antalya.js';
+import { vista } from './dacha-day.js';
 import { COUNTRY } from './data/dacha.js';
 import { circusPose } from './circus-life.js';
-import { swimPose, wade } from './antalya-life.js';
+import { gearOff, swimPose, wade } from './antalya-life.js';
 import { Wonders } from './wonders.js';
+import { cottageTap } from './dacha-yard.js';
 import { Foes, place } from './foes.js';
 import { Builds } from './builds.js';
 import { build, lightMat, PLACES, ROADS, SQUARES, LAKES, LIGHTS, RAIL, TOWN, PEAKS } from './world.js';
@@ -132,7 +134,7 @@ export class Yard extends Mode {
   zoom(z) { S.zoom = clamp(z, .8, 1.9); this.size(this.w, this.h); this.seen = null; const k = this.title ? 10 : 15 * Math.max(1, S.zoom * .85), c = this.moon.shadow.camera; c.left = -k; c.right = k; c.top = k * 1.3; c.bottom = -k * 1.3; c.updateProjectionMatrix(); }
   tap(x, y, g) {
     if (this.search) return false;
-    if (!this.race && (discover(this,x,y) || petAnimal(this,x,y))) return true;
+    if (!this.race && (cottageTap(this,x,y) || discover(this,x,y) || petAnimal(this,x,y))) return true;
     for (const t of this.stations) if (dist(g, t) < 2.2) { this.sparks.ring(V3(t.x,1.2,t.z),16,{ kind:STAR, speed:2, color:'#ffe08a', size:.22 }); if (this.near === t) this.onEnter?.(t.g); else this.walker.go(near(t.x, g.x), nearZ(t.z, g.z) + .4); return true; } if (Math.hypot(g.x + 3.9, g.z - 9) < 1.3) { this.jolly = 1; sfx.boing(); this.onTalk?.('snowman'); return true; }
     if (Math.hypot(g.x - this.pos.x, g.z - this.pos.z) > 13) return false; const lamp = this.lamps.findIndex(l => { if (dist(l, this.pos) > 13) return false; const q = this.screen(V3(l.lx, 2.6, l.z)); return Math.hypot(q.x - x, q.y - y) < 34; }); if (lamp >= 0) { this.kindle(lamp); return true; }
     if (this.things.tap(g.x, g.z) || this.wonders.tap(g.x, g.z)) { this.hero.play('Spellcast_Shoot', { speed: 1.6 }); return true; } const q = this.builds.hold && Math.hypot(g.x - this.builds.hold.o.position.x, g.z - this.builds.hold.o.position.z) < 1.5 ? this.builds.hold : this.toys.at(g.x, g.z); if (q) { if (this.builds.tap(q)) { this.hero.play('Spellcast_Shoot', { speed: 1.4 }); return true; } this.hero.play('Spellcast_Shoot', { speed: 1.4 }); this.hero.root.rotation.y = Math.atan2(g.x - this.pos.x, g.z - this.pos.z); sfx.spell(2); this.toys.lift(q, this.pos); return true; }
@@ -265,6 +267,9 @@ export class Yard extends Mode {
   joy(text, p) { for (const h of [this.hero, this.pal]) { h.play('Cheer', { speed: 1.1 }); h.face('joy', 2.4); } sfx.win(); this.sparks.fireworks(V3(p.x, 5, p.z - 2), 5, .25, this); this.onJoy?.(text); }
   // Совёнок переносит героев в другое место
   carry(x, z) {
+    if (this.wonders?.trip && this.wonders.gulf.gear && this.wonders.gulf.id === 'fluff') {
+      this.wonders.trip = null; this.air = this.vy = 0; gearOff(this.wonders);
+    }
     if (dist(this.pos, { x, z }) > 10) { this.still = 0; document.querySelector('#news .toast')?.remove(); }
     x = wrap(x); z = wrapZ(z); this.pos.set(x, 0, z); this.focus.set(x, 0, z); this.body.setTranslation({ x, y: 1, z }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.pal.root.position.set(x - 1.4, 0, z + .8); this.owl.root.position.set(x + 1, 3, z); this.trail = []; this.rides.drop(); this.seen = null; this.walker.stop(); this.gy = lift(x, z); }
   camera(dt) {
@@ -277,7 +282,7 @@ export class Yard extends Mode {
       o.rotation.y = .19 - .15; this.owl.flap = st ? 1 : 0; return; }
     if (c.fov !== 45) { c.fov = Math.abs(c.fov - 45) < .2 ? 45 : damp(c.fov, 45, 3, dt); c.updateProjectionMatrix(); } const f = this.focus, sail = this.wonders?.gulf?.gear, fast = this.quick = damp(this.quick ?? 5, sail ? 14 : 5, 3, dt), far = f.z > -27 && Math.abs(f.x) < 25 ? clamp((-f.z - 4) / 5) * clamp((Math.abs(f.x) - 5) / 4) : 0, up = ((this.lift || 0) + (this.race ? 0 : this.high = damp(this.high ?? 0, Math.max(0, this.air - 2.4), fast, dt))) * (this.full = damp(this.full ?? .72, sail ? 1 : .72, 3, dt)), lead = this.ride ? (this.race ? this.race.ahead() : .28) : 0, d = this.dist * (this.wide2 = damp(this.wide2, this.race ? this.race.zoom : this.foes.boss ? 1.3 : 1, 2, dt)) * (1 - .1 * far) * (1 + .055 * (this.lift || 0)) * (1 + .5 * Math.max(0, (this.tilt ?? .84) - 1.11)), a = this.tilt = damp(this.tilt ?? .84, Math.max(this.race ? .7 : .84 + .27 * far, this.over()), 2.6, dt); // у дальних станций смотрим круче, чтобы крыши не закрывали героя
     const B = this.race ? null : this.foes.boss, bk = B ? .42 : 0, bx = B ? clamp(gap(B.x - this.pos.x) * bk, -4, 4) : 0, bz = B ? clamp(gapZ(B.z - this.pos.z) * bk, -5, 4) : 0; f.x = damp(f.x, this.pos.x + bx + (lead && this.ride.vx * lead), fast, dt); const rail = clamp((this.pos.z - 50) / 6) * clamp((66 - this.pos.z) / 4) * clamp((22 - Math.abs(this.pos.x + 47)) / 6); f.z = damp(f.z, this.pos.z + bz + (lead && this.ride.vz * lead) - (this.wide ? .4 : 1) + rail * (this.wide ? 4.4 : 2.6), fast, dt); // на перроне видно поезд
-    this.gy = damp(this.gy, lift(f.x, f.z), fast, dt); env.up.value = this.gy; const to = V3(f.x, this.gy + up + Math.sin(a) * d, f.z + Math.cos(a) * d), at = V3(f.x, this.gy + up + .8, f.z), ck = this.ck = damp(this.ck ?? 0, this.care ? 1 : 0, 5, dt); const nr = ck > .9 ? (this.wide ? 2.3 : 3.6) : .1; if (this.cam.near !== nr) { this.cam.near = nr; this.cam.updateProjectionMatrix(); } if (ck > .004) { const X = this.pos.x + 1, Z = this.pos.z + 1.1; to.lerp(V3(X + (this.wide ? -1 : 0), this.gy + 1.7, Z + (this.wide ? 3.9 : 5)), ck); at.lerp(V3(X + (this.wide ? -1 : 0), this.gy + (this.wide ? .5 : -.35), Z), ck); } to.y = Math.max(to.y, lift(to.x, to.z) + 2); this.k = Math.min(1, (this.k ?? 1) + dt / 1.6); if (this.k < 1) { const e = 1 - Math.pow(1 - this.k, 3); c.position.lerp(to, e * .2 + (this.k > .9 ? .3 : 0)); this.cl.lerp(at, e * .22 + (this.k > .9 ? .3 : 0)); c.lookAt(this.cl); c.setViewOffset(this.w, this.h, this.off[0] * (1 - e), this.off[1] * (1 - e), this.w, this.h); } else { if (c.view?.enabled) c.clearViewOffset(); c.position.copy(to); c.lookAt(at); }
+    this.gy = damp(this.gy, lift(f.x, f.z), fast, dt); env.up.value = this.gy; const to = V3(f.x, this.gy + up + Math.sin(a) * d, f.z + Math.cos(a) * d), at = V3(f.x, this.gy + up + .8, f.z), ck = this.ck = damp(this.ck ?? 0, this.care ? 1 : 0, 5, dt); const nr = ck > .9 ? (this.wide ? 2.3 : 3.6) : .1; if (this.cam.near !== nr) { this.cam.near = nr; this.cam.updateProjectionMatrix(); } if (ck > .004) { const X = this.pos.x + 1, Z = this.pos.z + 1.1; to.lerp(V3(X + (this.wide ? -1 : 0), this.gy + 1.7, Z + (this.wide ? 3.9 : 5)), ck); at.lerp(V3(X + (this.wide ? -1 : 0), this.gy + (this.wide ? .5 : -.35), Z), ck); } vista(this, to, at, dt); to.y = Math.max(to.y, lift(to.x, to.z) + 2); this.k = Math.min(1, (this.k ?? 1) + dt / 1.6); if (this.k < 1) { const e = 1 - Math.pow(1 - this.k, 3); c.position.lerp(to, e * .2 + (this.k > .9 ? .3 : 0)); this.cl.lerp(at, e * .22 + (this.k > .9 ? .3 : 0)); c.lookAt(this.cl); c.setViewOffset(this.w, this.h, this.off[0] * (1 - e), this.off[1] * (1 - e), this.w, this.h); } else { if (c.view?.enabled) c.clearViewOffset(); c.position.copy(to); c.lookAt(at); }
   }
 }
 

@@ -17,7 +17,7 @@ export const snowy = z => soft(-170, -180, z);
 // Верхняя терраса дома и нижняя площадка песочницы соединены длинным склоном.
 const terrace = (x,z) => soft(406,382,x + (z-32)*.18) * soft(-24,1,z) * soft(91,70,z);
 const dune = (x,z) => soft(1,0,Math.hypot((x-HEAP[0])/7.3,(z-HEAP[1])/6.7));
-const PATHS = [[408, 4, 430, 6, 2.6], [430, 6, 453, 8, 2.4], [430, 6, 427, 16, 2.4], [406, -22, 424, -29, 2.5], [374, 24, 384, 30, 2.4], [384, 30, 402, 34, 2.4], [402, 34, 426, 30, 2.6], [426, 30, 452, 30, 2.6], [402, 34, 400, 62, 2.4], [400, 62, 404, 92, 2.6], [426, 30, 428, 56, 2.2], [428, 56, 400, 62, 2.2], [402, 34, 408, 4, 2.6], [408, 4, 406, -26, 2.8], [406, -26, 404, -40, 2.8],
+const PATHS = [[406,-26,396,-28,1.6], [375,25,375,35,1.5], [408, 4, 430, 6, 2.6], [430, 6, 453, 8, 2.4], [430, 6, 427, 16, 2.4], [406, -22, 424, -29, 2.5], [374, 24, 384, 30, 2.4], [384, 30, 402, 34, 2.4], [402, 34, 426, 30, 2.6], [426, 30, 452, 30, 2.6], [402, 34, 400, 62, 2.4], [400, 62, 404, 92, 2.6], [426, 30, 428, 56, 2.2], [428, 56, 400, 62, 2.2], [402, 34, 408, 4, 2.6], [408, 4, 406, -26, 2.8], [406, -26, 404, -40, 2.8],
   ...Array.from({ length: 16 }, (_, i) => { const p = k => [LAKE_D[0] + Math.sin(k / 16 * PI * 2) * 43, LAKE_D[1] + Math.cos(k / 16 * PI * 2) * 46]; return [...p(i), ...p(i + 1), 2.4]; }), [408, -130, 406, -146, 2.6], [406, -146, 420, -156, 2.4], [420, -156, 452, -160, 2.4], [406, -146, 404, -174, 2.8], [452, 30, 454, -8, 2.2], [454, -8, 452, -60, 2.2], [403, 82, 424, 83.6, 2.4], [424, 83.6, 452, 83.6, 2.2], [403, 82, 372, 92, 2.2], [404, -173, 380, -172, 2.4]];
 export const DACHA = {
   id: 'dacha', name: 'Дача', box: [352, -300, 474, 150],
@@ -26,6 +26,7 @@ export const DACHA = {
   raw(x, z) {
     const W = wave(x, z); let h = 1 + W * .22; const rk = wild(x, z); if (rk > 0) { const r = 1 - Math.abs(2 * noise(x + 40, z + 700, 15) - 1), u = soft(.4, .95, r) * (3 + 6 * noise(x, z + 500, 34)) + noise(x, z + 300, 5) * .7, s = Math.floor(u / 1.7); h += rk * (s + soft(.62, .95, u / 1.7 - s)) * 1.7; }
     h += 6.8 * terrace(x,z);
+    if(Math.abs(z+31)<11 && Math.abs(x-390)<11) h+=(5.4-h)*soft(10.2,6.6,Math.hypot(x-390,z+31));
     if (Math.abs(z+38)<8 && Math.abs(x-430)<9) h += dune(x,z)*(3.5+.23*W) + .72*dune(x-2.6,z+1);
     const q = lakeAt(x, z); if (q < 1.3) h += (-5.4 - h) * soft(1.16, .5, q); const il = Math.hypot(x - ISLE[0], z - ISLE[1]); if (il < 11) h += (1.3 - h) * soft(10.5, 4, il); if (x > 384 && x < 407 && z < -112 && z > -153) h += (-1.5 - h) * soft(3.4, .9, creek(x, z) + W * .3);
     const r = Math.hypot(x - POND[0], z - POND[1]); if (r < POND[2] + 3) h += (-3.2 - h) * soft(POND[2] + 1.6, 2, r);
@@ -42,10 +43,10 @@ export const DACHA = {
   },
   air: { fog: '#c4dcc8', far: 130, up: '#e4f4ff', low: '#8a9a5a', k: .95, mk: 1.6, moon: '#fff0c4', sky: ['#3a86d8', '#8ac4f0', '#e8f4e8', 0] },
   frost: { fog: '#d8e8fa', far: 150, up: '#e4f0ff', low: '#a8b8d8', k: .9, mk: 1.35, moon: '#fff0dc', sky: ['#2a68c0', '#78b0ea', '#e8f0fc', 0] },
-  motes(S, at, n) { if (DACHA.now) { if (n(24)) S.add(...at(2, 8), { color: '#ffffff', solid: .9, kind: GLOW, size: rnd(.12, .26), life: 4, vy: -1.2, vx: rnd(-.5, .3) }); return; } if (n(4)) S.add(...at(.4, 4), { color: '#fff0b0', kind: GLOW, size: rnd(.1, .2), life: 3, vx: rnd(-.3, .3), vy: rnd(-.1, .3) }); if (n(1)) S.add(...at(2, 6), { color: pick(['#ffffff', '#f4f0d8']), solid: .8, kind: SMOKE, size: .18, life: 5, vy: -.2, vx: rnd(.2, .7) }); if (n(.6)) S.add(...at(3, 7), { color: pick(['#b8d85a', '#e8c04a']), solid: 1, kind: LEAF, size: .2, life: 4, vy: -.7, spin: 2 }); },
+  motes(S, at, n) { if (DACHA.now === DACHA.frost) { if (n(24)) S.add(...at(2, 8), { color: '#ffffff', solid: .9, kind: GLOW, size: rnd(.12, .26), life: 4, vy: -1.2, vx: rnd(-.5, .3) }); return; } if (n(4)) S.add(...at(.4, 4), { color: '#fff0b0', kind: GLOW, size: rnd(.1, .2), life: 3, vx: rnd(-.3, .3), vy: rnd(-.1, .3) }); if (n(1)) S.add(...at(2, 6), { color: pick(['#ffffff', '#f4f0d8']), solid: .8, kind: SMOKE, size: .18, life: 5, vy: -.2, vx: rnd(.2, .7) }); if (n(.6)) S.add(...at(3, 7), { color: pick(['#b8d85a', '#e8c04a']), solid: 1, kind: LEAF, size: .2, life: 4, vy: -.7, spin: 2 }); },
   decks: [[404, -42, 404, -66, 3.4, .001], [394, -66, 415, -66, 4.4, .001], [404.8, -129.4, 395.2, -127.3, 3, .5]],
   roads: PATHS, squares: [],
-  places: [['dhome', 'Дача', 384, 22, 26, [384, 30], '#e8a04a'], ['dlake', 'Большое Борковское Озеро', 408, -74, 34, [404, -40], '#3a8ac0'], ['dcastle', 'Песочный город', 430, -38, 11, [425, -29], '#ffbd55'], ['dmarket', 'Дачный рынок', 431, 0, 10, [431, 8], '#f46a52'], ['digora', 'Гора Игора', 404, -224, 40, [404, -178], '#a8d0f8'], ['dzoo', 'Лесной зоопарк', 424, -156, 17, [418, -154], '#8a6a3a'], ['dnorv', 'Норвежский парк', 433, 84, 20, [414, 84], '#3a9a5a'], ['dair', 'Аэродром «Сосновый»', 404, 104, 11, [404, 94], '#e8505a'], ['drail', 'Платформа', 454, 30, 12, [448, 30], '#8a94a8']].map(([id, name, x, z, r, at, c]) => ({ id, name, x, z, r, at, c })),
+  places: [['dhome', 'Дача', 384, 22, 26, [375, 27], '#e8a04a'], ['dtown', 'Моя деревня', 390, -31, 8, [390,-25], '#5da857'], ['dlake', 'Большое Борковское Озеро', 408, -74, 34, [404, -40], '#3a8ac0'], ['dcastle', 'Песочный город', 430, -38, 11, [425, -29], '#ffbd55'], ['dmarket', 'Дачный рынок', 431, 0, 10, [431, 8], '#f46a52'], ['digora', 'Гора Игора', 404, -224, 40, [404, -178], '#a8d0f8'], ['dzoo', 'Лесной зоопарк', 424, -156, 17, [418, -154], '#8a6a3a'], ['dnorv', 'Норвежский парк', 433, 84, 20, [414, 84], '#3a9a5a'], ['dair', 'Аэродром «Сосновый»', 404, 104, 11, [404, 94], '#e8505a'], ['drail', 'Платформа', 454, 30, 12, [448, 30], '#8a94a8']].map(([id, name, x, z, r, at, c]) => ({ id, name, x, z, r, at, c })),
   chart({ g, X, U, disc }) { for (const [x, z, a, b] of [[...LAKE_D.slice(0, 2), 34, 37], [...POND.slice(0, 2), 9, 9]]) { g.beginPath(); g.ellipse(X(x), X(z), a * U, b * U, 0, 0, 7); g.fillStyle = '#4a90b8'; g.fill(); g.strokeStyle = '#f0dca8'; g.lineWidth = 3; g.stroke(); } g.strokeStyle = '#5a4a4a'; g.lineWidth = 4; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(X(RAIL_X), X(-275)); g.lineTo(X(RAIL_X), X(125)); g.stroke(); g.setLineDash([]); { const zone = (x, z, a, b, f, s) => { g.beginPath(); g.ellipse(X(x), X(z), a * U, b * U, 0, 0, 7); g.fillStyle = f; g.fill(); g.strokeStyle = s; g.lineWidth = 4; g.setLineDash([10, 7]); g.stroke(); g.setLineDash([]); }; zone(404, -222, 44, 49, 'rgba(120,190,255,.32)', '#3a7ac8'); zone(426, 84, 34, 11, 'rgba(90,220,120,.38)', '#1f7a3e'); } disc(HOME[0], HOME[1], 4, '#6a3a34', '#fff4d8', 3); }
 };
 const C = Object.fromEntries(Object.entries({ sunSand: '#ffd589', meadow: '#9bce53', grass: '#7eae4c', needle: '#a8804e', yard: '#d8b47c', sand: '#f0d49a', wet: '#a88a5c', bed: '#6a5636', mow: '#a4d060', ballast: '#8a7a70', moss: '#5a8a34', ice: '#b4cdea', snow: '#ffffff' }).map(([k, v]) => [k, new T.Color(v)]));
@@ -57,7 +58,31 @@ const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)
 const gable = (w, d, h, y, wall, roof) => { const a = Math.atan2(h, d / 2), L = Math.hypot(h, d / 2) + .7; return [[wedge, wall, 0, y + h / 3, 0, [d / 1.732, h / 1.5, w - .1], [0, Q, 0]], ...LR.map(s => ['slab', roof, 0, y + h / 2 - .1, s * (d / 4 + .12), [w + .9, .2, L], [s * a, 0, 0]])]; };
 const windowS = (x, y, z, ry = 0, w = 1.1) => [['slab', ['#4a2c1c', '#8a5a3a'], x, y, z, [w + .24, 1.5, .1], [0, ry, 0]], ['slab', WARM, x + Math.sin(ry) * .06, y, z + Math.cos(ry) * .06, [w, 1.26, .08], [0, ry, 0]]];
 const pot = (x, y, z) => [['cup', ['#8a4a2a', '#d08050'], x, y, z, [.24, .3, .24]], ...round(5, (i, a) => [['ball', i % 2 ? '#ff4a8a' : '#ff8ac0', x + Math.sin(a) * .22, y + .26, z + Math.cos(a) * .22, .14]])];
-const house = [['slab', GRAY, .6, .1, .8, [11, 1, 10]], ['slab', SIDE, 0, 2.4, 0, [9, 3.8, 7]], ...line(8, i => [['slab', '#bdb498', 0, .9 + i * .46, 0, [9.05, .04, 7.05]]]), ...gable(9, 7.2, 5, 4.2, SIDE, ROOF),
+// Деревянная веранда. Большое слуховое окно под своим поперечным коньком.
+const enamel = ['#195750','#50aaa1'], linen = ['#dec99e','#fffae4'], tile = ['#7f382b','#b64d37'];
+const porch = [
+  ...[-3,-.4,2.6].flatMap(x=>[
+    ...LR.flatMap(k=>[['slab',enamel,x+k*1.01,2.48,3.68,[.48,1.63,.08]],['slab',linen,x+k*.73,2.5,3.72,[.09,1.6,.1]],
+      ...line(5,j=>[['slab',linen,x+k*1.01,1.95+j*.26,3.74,[.39,.038,.065]]])]),
+    ['slab',linen,x,2.5,3.72,[.06,1.4,.07]],['slab',linen,x,2.59,3.73,[1.5,.075,.06]],
+    ['slab',linen,x,3.28,3.68,[1.86,.15,.26]],['slab',enamel,x,1.68,3.7,[1.76,.14,.38]]]),
+  ...line(23,(i,k)=>[['slab',i%2 ? '#986034' : '#ac7447',.6+(k-.5)*10.6,.709,5,[.46,.04,2.96]]]),
+  ...[-3.5,3.1,5.3].flatMap(x=>line(7,(j,k)=>[['slab',linen,x+(k-.5)*1.92,1.09,6.35,[.092,.78,.09]],['gem',enamel,x+(k-.5)*1.92,1.2,6.36,[.106,.23,.09]]])),
+  ...[-4.6,-2.4,-.2,2,4.2,6.4].flatMap(x=>[['slab',linen,x,2.15,6.34,[.19,3.16,.19]],...LR.map(k=>['slab',linen,x+k*.31,3.33,6.35,[.11,.99,.12],[0,0,-k*.78]])]),
+  ['slab',enamel,.8,3.62,6.52,[11.84,.31,.18]],['slab',linen,.8,3.84,6.55,[11.92,.1,.22]],
+  ...line(38,(i,k)=>[['gem',linen,.8+(k-.5)*11.55,3.58,6.64,[.12,.13,.058]]]),
+  ['slab',enamel,1,5.04,2.46,[3.15,1.94,2.15]],
+  ...LR.flatMap(k=>[['slab',tile,1+k*.82,6.61,2.32,[2.59,.19,3.25],[0,0,-k*.74]],
+    ['slab',linen,1+k*.82,6.61,3.99,[2.58,.18,.14],[0,0,-k*.74]],
+    ['slab',enamel,1+k*.46,5.97,3.44,[1.28,1.39,.23],[0,0,-k*.74]]]),
+  ['ball',WARM,1,5.43,3.62,[.98,1.06,.09]],['thin',linen,1,5.43,3.73,[1,1.08,.68]],
+  ['slab',linen,1,5.43,3.75,[.096,2.14,.09]],['slab',linen,1,5.43,3.75,[2,.11,.1]],
+  ...LR.map(k=>['slab',linen,1+k*.57,5.43,3.74,[.065,1.76,.09]]),
+  ...line(17,(i,k)=>[['slab',DARK,(k-.5)*9.6,6.77,1.8,[.05,.058,6.36],[.946,0,0]]]),
+  ...line(14,(i,k)=>[['tube',DARK,1+(k-.5)*9.8,3.32-.46*Math.sin(k*PI),6.63,[.022,.78,.022],[0,0,Q+.14*Math.cos(k*PI)]],
+    ['ball',i%3===0?'#ff9a79':'#fff2a4',1+(k-.5)*9.8,3.17-.46*Math.sin(k*PI),6.66,.097]])
+];
+const house = [...porch, ['slab', GRAY, .6, .1, .8, [11, 1, 10]], ['slab', ['#557a70','#a9c3a5'], 0, 2.4, 0, [9, 3.8, 7]], ...line(8, i => [['slab', '#739484', 0, .9 + i * .46, 0, [9.05, .04, 7.05]]]), ...gable(9, 7.2, 5, 4.2, SIDE, tile),
   ...[-3, -.4, 2.6].flatMap(x => windowS(x, 2.5, 3.52, 0, 1.4)), ...[-1.2, 1.2].flatMap(z => windowS(4.52, 5.6, z, Q, .9)), ...windowS(4.52, 2.5, -1.4, Q), ['slab', DARK, 4.54, 1.9, 1.6, [.1, 2.4, 1.2]],
   ['slab', DARK, .6, .62, 5, [11, .14, 3]], ['slab', DARK, 5.6, .62, .6, [2.2, .14, 9]], ['slab', ROOF, .5, 4, 4.9, [11.6, .16, 3.4], [.2, 0, 0]], ['slab', ROOF, 5.6, 4, .3, [2.6, .16, 8], [0, 0, -.2]], ...[-4.6, -2.4, -.2, 2, 4.2, 6.4].map(x => ['slab', DARK, x, 2.2, 6.3, [.18, 3.4, .18]]), ...[-3, -.4, 2.2].map(z => ['slab', DARK, 6.5, 2.2, z, [.18, 3.4, .18]]),
   ...[0, 1, 2].map(i => ['slab', DARK, 1, .5 - i * .22, 6.8 + i * .42, [2.8, .14, .5]]), ...[[-3.5, -.2 + .1], [2.9]].flatMap(([a]) => [['slab', DARK, a, 1.5, 6.3, [2.6, .1, .1]], ['slab', DARK, a, 1.1, 6.3, [2.6, .08, .08]]]), ...[-3.5, 3.1, 5.3].flatMap(x => pot(x, 3, 6.3)), ['tube', ['#8a4a3a', '#c87a5a'], -2.4, 8.4, -1, [.4, 2, .4]]];
@@ -76,6 +101,11 @@ const planks = (L, w) => [...Array.from({ length: Math.round(L / .5) }, (_, i) =
 export function plantDacha(Y, FUN) {
   const { F, scene: s, blobs } = Y, M = new Batch(wallMat, 20), made = new Map(), g = (id, p) => { if (!made.has(id)) made.set(id, clay(p, LOW)); return made.get(id); }; let sd = 991; const R = (a = 0, b = 1) => a + (b - a) * ((sd = sd * 16807 % 2147483647) / 2147483647);
   const put = (geo, x, z, ry = 0, k = 1, dy = 0) => M.add(geo, x, lift(x, z) + dy, z, ry, k), post = (x, z, r) => { F.post(x, z, r); blobs.push([x, z, r * 1.8 + .4, .45]); }, box = (x, z, a, b, ry = 0) => { F.box(x, z, a, b, ry, 2); blobs.push([x, z, Math.max(a, b) * 1.4, .5]); };
+  Y.dachaLights = [];
+  const lamp = (x,y,z,size=1.85,c='#ffd473') => Y.dachaLights.push(Y.glows.push({x,y,z,c,s:size,k:1.32,w:.9,on:.2})-1);
+  for(let i=0;i<14;i++) lamp(375+(i/13-.5)*9.8,3.07-.46*Math.sin(i/13*PI),20.66,1.22);
+  lamp(375,5.34,17.9,4.1); for (const x of [371,373.6,376.6]) lamp(x,2.44,17.8,2.7);
+  for(const [x,z] of [[382,27],[396,37],[436,26],[366,66],[431,3],[375,32],[390,-33],[404,-43]]) lamp(x,2.1,z,2.6);
   // Дом на пригорке, веранда проходная сбоку
   { const [x, z] = HOME; put(g('house', house), x, z, 0, 1, -.1); box(x + .6, z + 1, 5.7, 5.4); }
   [[360, 34, 0], [360, 44, 1], [361, 53, 2], [368, 36, 3], [369, 48, 4]].forEach(([x, z, i]) => { for (let k = 0; k < 3; k++) { put(g('rasp', raspberry), x + k * 1.7, z, i + k, 1.1); post(x + k * 1.7, z, .6); } });
@@ -91,12 +121,13 @@ export function plantDacha(Y, FUN) {
   for (let i = 0; i < 10; i++) { const x = 384 + i * 5.2, z = -40 + Math.abs(i - 4.5) * -.9; if (Math.abs(x - 404) < 3 || Math.abs(x - 430) < 6 || Math.abs(x - NET[0]) < 7) continue; put(g('tow' + i % 4, [['slab', [RAIN[i % 7], '#ffffff'], 0, .06, 0, [1.1, .06, 2]], ['slab', '#ffffff', 0, .1, .7, [1.1, .02, .2]]]), x, z, R(-.4, .4)); }
   put(g('vnet', [...LR.map(e => ['tube', ['#2a9a3a', '#7aea6a'], e * 4, 1.5, 0, [.08, 3, .08]]), ['slab', '#ffffff', 0, 2.7, 0, [8, .14, .05]], ['slab', '#ffffff', 0, 1.7, 0, [8, .08, .05]], ...line(17, (i, k) => [['slab', '#e8f0f4', (k - .5) * 8, 2.2, 0, [.03, 1, .03]]])]), ...NET); for (const e of LR) post(NET[0] + e * 4, NET[1], .15);
   // Цветочная дорожка от крыльца вниз. Каждый куст сидит на своей высоте.
+  const petals = clay(flowers,{...LOW,ball:LOW.ico,tube:new T.CylinderGeometry(1,1,1,4)});
   for (let i = 0; i < 30; i++) {
     const u = i / 29, x = 376 + 29*u, z = 26 + Math.sin(u*1.9)*7 + (i%2 ? 2.5 : -2.6);
-    put(g('flow', flowers), x, z, i, .55+.42*Math.sin(i*1.8)**2);
+    put(petals, x, z, i, .55+.42*Math.sin(i*1.8)**2);
   }
   for (const [x,z] of [[381,31],[389,34],[398,36],[406,31],[421,-27],[425,-26],[434,-29]]) {
-    put(g('lantern', [['tube', DARK, 0, .68, 0, [.07,1.42,.07]], ['cup', WARM, 0, 1.52, 0, [.23,.42,.23]], ['cone', ROOF, 0, 1.84, 0, [.34,.26,.34]]]), x,z);
+    lamp(x,1.54,z); put(g('lantern', [['tube', DARK, 0, .68, 0, [.07,1.42,.07]], ['cup', WARM, 0, 1.52, 0, [.23,.42,.23]], ['cone', ROOF, 0, 1.84, 0, [.34,.26,.34]]]), x,z);
   }
   for (let i = 0; i < 90; i++) { const a = R(2.1, 5.2), k = R(.93, 1.04), x = LAKE_D[0] + Math.sin(a) * LAKE_D[2] * k, z = LAKE_D[1] + Math.cos(a) * LAKE_D[3] * k; if (Math.hypot(x - TARZAN[0], z - TARZAN[1]) < 9 || z > -56) continue; put(g('reed' + i % 3, round(6, (j, b) => [['tube', ['#5a8a3a', '#b0d86a'], Math.sin(b + i) * .4, .9, Math.cos(b) * .4, [.035, 1.8 + j % 3 * .4, .035], [j % 2 * .14, 0, .1]], ...(j % 3 ? [] : [['pill', ['#5a3420', '#9a6440'], Math.sin(b + i) * .4, 1.9, Math.cos(b) * .4, [.08, .26, .08]]])])), x, z, i); }
   // Железная дорога: рельсы, столбы с проводами, две платформы
@@ -113,7 +144,7 @@ export function plantDacha(Y, FUN) {
   // Аэродром: будка с вышкой, огни полосы
   put(g('tower', [['slab', SIDE, 0, 1.6, 0, [4, 3.2, 3.4]], ...windowS(-.9, 1.8, 1.72), ['slab', ['#c83a3a', '#ff7a6a'], 1, 1.3, 1.72, [1, 2.2, .1]], ['slab', ['#c83a3a', '#ff7a6a'], 0, 3.3, 0, [4.4, .2, 3.8]], ['slab', GLASS, 0, 4.3, 0, [2.4, 1.8, 2.2]], ['pyr', ['#c83a3a', '#ff7a6a'], 0, 5.8, 0, [2, 1.2, 1.9]]]), 396, 89.6); box(396, 89.6, 2, 1.7); for (let x = STRIP[0]; x <= STRIP[1]; x += 8) for (const e of LR) put(g('lamp', [['tube', IRON, 0, .2, 0, [.05, .4, .05]], ['ball', WARM, 0, .46, 0, .14]]), x, STRIP[2] + e * 6.6);
   // Лес: сосны с рыжими стволами, ели, берёзы. Ближе к горе всё в снегу
-  const line0 = (x, z, [a, b, c, d]) => { const L = (c - a) ** 2 + (d - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L); return Math.hypot(x - a - t * (c - a), z - b - t * (d - b)); }, spots = [[...HOME, 10], [382, 52, 6], [366, 66, 7], [...SAND, 9], [...ARBOR, 8], [404, 47, 4], [422, 35, 5], [443, 25, 4], [392, 58, 3], [...HEAP, 9], [426, -23, 8], [...NET, 9], [396, 89, 5], [364, 44, 9], [416, 56, 8], [430, 52, 8], [424, -156, 15], [392, -178, 6], [424, -176, 9], [...POND, 0], [...TARZAN, 5], [442, 50, 6], [384, 24, 4], ...FUN.flatMap(K => K.at.map(([a, b]) => [a, b, (K.clear ?? 2.4) + .8]))], tree = Array.from({ length: 4 }, (_, i) => clay(pine(9 + i * 1.2), LOW)), firs = [4.6, 6.4].map(h => clay(fir(h), LOW)), white = [4.6, 6.4].map(h => clay(fir(h, 1), LOW)), bir = clay(birch, LOW), old = [];
+  const line0 = (x, z, [a, b, c, d]) => { const L = (c - a) ** 2 + (d - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L); return Math.hypot(x - a - t * (c - a), z - b - t * (d - b)); }, spots = [[...HOME, 11], [375, 26, 8], [374, 38, 6], [390,-31,7], [382, 52, 6], [366, 66, 7], [...SAND, 9], [...ARBOR, 8], [404, 47, 4], [422, 35, 5], [443, 25, 4], [392, 58, 3], [...HEAP, 9], [426, -23, 8], [...NET, 9], [396, 89, 5], [364, 44, 9], [416, 56, 8], [430, 52, 8], [424, -156, 15], [392, -178, 6], [424, -176, 9], [...POND, 0], [...TARZAN, 5], [442, 50, 6], [384, 24, 4], ...FUN.flatMap(K => K.at.map(([a, b]) => [a, b, (K.clear ?? 2.4) + .8]))], tree = Array.from({ length: 4 }, (_, i) => clay(pine(9 + i * 1.2), LOW)), firs = [4.6, 6.4].map(h => clay(fir(h), LOW)), white = [4.6, 6.4].map(h => clay(fir(h, 1), LOW)), bir = clay(birch, LOW), old = [];
   for (let i = 0; i < 9000 && old.length < 950; i++) { const x = R(355, 471), z = R(-274, 124), h = lift(x, z), cold = snowy(z) > .1; if (lakeAt(x, z) < 1.2 && Math.hypot(x - ISLE[0], z - ISLE[1]) > 4.4 || creek(x, z) < 3.4 || OPEN.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) || Math.hypot(x - BANYA[0], z - BANYA[1]) < 7 || Math.hypot(x - POND[0], z - POND[1]) < POND[2] + 3 || Math.abs(x - RAIL_X) < 5.6 || Math.abs(z - STRIP[2]) < 8.4 && x > STRIP[0] - 8 && x < STRIP[1] + 8 || x > 384 && x < 426 && z < -174 || HALT.some(q => Math.abs(z - q) < 15 && x > 452) || PATHS.some(p => line0(x, z, p) < p[4] / 2 + 1.1) || spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) || old.some(([a, b]) => Math.hypot(x - a, z - b) < 2.7) || x > 411 && x < 458 && z > 74 && z < 95) continue; const steep = Math.abs(lift(x + 1, z) - lift(x - 1, z)) + Math.abs(lift(x, z + 1) - lift(x, z - 1)); if (steep > 4.6) continue;
     old.push([x, z]); const v = Math.floor(R(0, 100)); Y.leaf.add(cold ? white[v % 2] : v < 62 ? tree[v % 4] : v < 86 ? firs[v % 2] : bir, x, h - .1, z, R(0, 6), R(.85, 1.15)); post(x, z, .36); }
   // Подлесок: папоротник, черника, мухоморы, валуны во мху, пни, бурелом; на горе сугробы, льдины и заснеженные камни
@@ -125,5 +156,29 @@ export function plantDacha(Y, FUN) {
   // Баня у озера и пристань острова
   put(g('banya', [...lodge(['#8a4a2a', '#d89a60']), ['tube', IRON, 1.6, 6, -.6, [.2, 2, .2]], ...line(3, i => [['tube', WOODY, -2.4 + i * .5, .9, 2.7, [.05, 1.2, .05], [.2, 0, .1]], ['low', ['#3a7a34', '#8ac85a'], -2.4 + i * .5, 1.6, 2.6, [.24, .5, .2]]])]), ...BANYA, Q); box(...BANYA, 2.4, 2.9);
   put(g('mayak', [['tube', WHITE, 0, 1.6, 0, [.8, 3.2, .8]], ['tube', ['#c83a3a', '#ff7a6a'], 0, 1.7, 0, [.82, .7, .82]], ['disc', IRON, 0, 3.3, 0, [1, .16, 1]], ['ball', WARM, 0, 3.8, 0, .5], ['cone', ['#c83a3a', '#ff7a6a'], 0, 4.6, 0, [.8, .8, .8]]]), ISLE[0] - 1.4, ISLE[1] - 1.6); post(ISLE[0] - 1.4, ISLE[1] - 1.6, .9);
+  // Живые края тропинок. Два вида травы и кисти иван-чая собираются в группы.
+  const blade = new T.ConeGeometry(1,1,3);
+  const sedge = clay(round(8,(i,a)=>[[blade,i%2?['#435e32','#b6d966']:['#337338','#99bf49'],.15*Math.sin(a),.16+.04*(i%3),.15*Math.cos(a),[.064,.41+.1*(i%3),.038],[.32*Math.cos(a),a,-.35*Math.sin(a)]]]),LOW);
+  const spray = clay(round(3,(i,a)=>[['tube','#527831',.22*Math.sin(a),.41+.1*i,.22*Math.cos(a),[.02,.94+.2*i,.02]],
+    ...line(6,(j,k)=>[['ico',j<3?'#de548f':'#ffa4c8',.22*Math.sin(a)+.05*(j%2),.64+i*.2+.47*k,.22*Math.cos(a),.105-k*.057]])]),LOW);
+  const bank = clay([...round(7,(i,a)=>[['low',i%2?GRAY:['#635949','#c3bda0'],Math.sin(a)*.68,.08,Math.cos(a)*.43,[.21,.14+i%3*.06,.32],[0,a,0]]]),['low',['#4c703a','#a1b459'],0,.15,0,[.65,.39,.48]]],LOW);
+  for(const [x,z,u,v,w] of PATHS) {
+    if(z>67 || z< -130 || x>446) continue;
+    const n=Math.ceil(Math.hypot(u-x,v-z)/3.2), a=Math.atan2(v-z,u-x);
+    for(let i=0;i<n;i++) {
+      const k=(i+.5)/n, side=R()<.5?1:-1;
+      for(let j=0;j<3;j++) {
+        const l=side*(w*.5+R(.4,1.85)), X=x+(u-x)*k-Math.sin(a)*l+R(-.48,.48), Z=z+(v-z)*k+Math.cos(a)*l+R(-.48,.48);
+        if(lift(X,Z)<.3 || X>408 && X<440 && Z< -26 && Z> -46) continue;
+        Y.leaf.add(j===1 && i%3===0?spray:sedge,X,lift(X,Z)-.04,Z,i,R(.66,1.32));
+      }
+    }
+  }
+  for(let i=0;i<55;i++) {
+    const a=i*.114, x=408+Math.sin(a)*36, z=-84+Math.cos(a)*39;
+    if(z> -55 || Math.abs(x-377)<3 || Math.abs(x-400)<3) continue;
+    put(bank,x,z,a,R(.52,1.3));
+    for(let j=0;j<4;j++) Y.leaf.add(sedge,x+j*.32,lift(x+j*.32,z)-.06,z,a,1.64);
+  }
   Y.dachaTrees = old.length; M.build(s);
 }

@@ -12,6 +12,15 @@ let nb; function noise(d, f0, v, { t = 0, to = f0, q = 1, type = 'bandpass', ech
 const bell = (f, t = 0, v = .12, d = .9) => { tone(f, t, d, 'sine', v, f, .5); tone(f * 2.76, t, d * .45, 'sine', v * .3, f * 2.76, .4); tone(f * 5.4, t, d * .18, 'sine', v * .12, f * 5.4, .3); };
 const buzz = p => navigator.vibrate && S.sound && navigator.userActivation?.hasBeenActive !== false && navigator.vibrate(p), r = (a, b) => a + Math.random() * (b - a), PEN = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
 export const sfx = {
+  // Короткие природные шумы. Не звучат поверх объяснений и не остаются в очереди.
+  country(place) {
+    if (!ctx || !S.sound || speaking || document.hidden) return;
+    if (place === 'rain') { noise(1.2,2450,.063,{a:.28,q:.48,to:1700}); noise(.1,r(3300,5400),.04,{t:.22}); }
+    else if (place === 'waves') noise(1.35,560,.078,{a:.33,to:1440,q:.7});
+    else if (place === 'wind') noise(1.4,680,.06,{a:.48,to:350,q:.56});
+    else if (place === 'night') for (let i=0;i<5;i++) noise(.062,4100,.045,{q:16,t:i*.095});
+    else { const f=r(1650,2670); tone(f,0,.16,'sine',.021,f*1.48); tone(f*1.4,.2,.22,'sine',.018,f*.83); }
+  },
   // Цирк: аплодисменты, дробь, клаксон и пять инструментов оркестра
   clap(k = 1) { for (let i = 0; i < 16 + k * 26; i++) noise(.035, r(1100, 2600), .04 + k * .05, { t: r(0, .5 + k * 1.3), q: 1.4, echo: .25, a: .002 }); if (k > .6) [523, 659, 784].forEach((f, i) => tone(f * .5, .1 + i * .05, .7, 'triangle', .03, f * .75, .5)); }, roll(d = 1.2) { for (let i = 0; i < d * 22; i++) noise(.05, 240 + i * 3, .05 + i / d / 22 * .12, { t: i / 22, q: .8, echo: .1 }); noise(.8, 5200, .16, { t: d, q: .5, to: 3800, echo: .5 }); }, honk() { [0, .17].forEach((t, i) => { tone(i ? 294 : 392, t, .15, 'sawtooth', .07, i ? 262 : 370, .1); tone(i ? 588 : 784, t, .13, 'square', .02); }); buzz([20, 30, 20]); },
   tom(i = 0) { tone(i ? 170 : 105, 0, .16, 'sine', .3, 60); noise(.05, i ? 2600 : 700, .1); }, brass(i = 0) { const f = [262, 294, 330, 349, 392, 440, 494, 523][i % 8]; tone(f, 0, .3, 'sawtooth', .05, f, .3); tone(f * 1.5, 0, .28, 'sawtooth', .025); }, keys(i = 0) { const f = [262, 294, 330, 349, 392, 440, 494, 523][i % 8] * 2; tone(f, 0, .3, 'triangle', .1, f); tone(f * 1.25, 0, .24, 'triangle', .05); }, bow(i = 0) { const f = [262, 294, 330, 349, 392, 440, 494, 523][i % 8]; tone(f, 0, .8, 'sawtooth', .022, f * 1.005, .5); tone(f * 2, .02, .7, 'triangle', .04); }, wood(i = 0) { const f = [523, 587, 659, 698, 784, 880, 988, 1047][i % 8]; tone(f, 0, .12, 'sine', .11, f, .3); },

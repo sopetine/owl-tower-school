@@ -19,6 +19,7 @@ import { fishMake, fishStep } from './dacha-park.js';
 import { JOYS, BAY_BITS, BAY_AURA, HELLO, antalyaMake, antalyaStep } from './antalya-life.js';
 import './antalya-more.js';
 import './dacha-summer.js';
+import './dacha-yard.js';
 import { wildMake, wildStep } from './dacha-wild.js';
 import { rivieraMake, rivieraStep } from './antalya-riviera.js';
 import { BOW, SHOWS, STAGE_AURA, STAGE_BITS, STAGE_FLOCK, circusMake, circusStep } from './circus-life.js';

@@ -63,15 +63,22 @@ export const ANTALYA = {
 const C = Object.fromEntries(Object.entries({ pebble: '#d8d0c0', sand: '#f8dc9c', wet: '#a89878', grass: '#8cb452', pine: '#5a8a46', rock: '#d0c4b0', stone: '#e8d8b8', seabed: '#e8dcb0', deep: '#6a9aa8', weed: '#4a8a6a' }).map(([k, v]) => [k, new T.Color(v)]));
 
 // ——— Море: одна плоскость вокруг героя. Глубину берёт из рельефа: мелко = бирюза и пена, глубоко = синева
-const seaMat = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: env.hill, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') } },
+const seaMat = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: env.hill, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') }, lakeLight: { value: new T.Color('#e0f0ff') }, dusk: {value:0} },
   vertexShader: `varying vec3 w; uniform float t; uniform vec2 uBend; void main(){ vec4 p = modelMatrix * vec4(position, 1.); p.y += sin(p.x * .35 + t * 1.1) * .07 + sin(p.z * .27 - t * .9 + p.x * .1) * .08; w = p.xyz; vec4 m = viewMatrix * p; float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m; }`,
-  fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D n, tH; uniform vec3 fogC;
+  fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D n, tH; uniform vec3 fogC, lakeLight; uniform float dusk;
   void main(){ vec2 q = mod(w.xz + vec2(75., 275.), vec2(560., 400.)); if (q.x < 300.) discard; float d = w.y - texture2D(tH, (q + .5) / vec2(560., 400.)).a; if (d < -.02) discard; vec4 a = texture2D(n, w.xz * .045 + t * vec2(.009, .012)), b = texture2D(n, w.xz * .15 - t * vec2(.022, .016) + a.rg * .08), e = texture2D(n, w.xz * .42 + t * vec2(-.03, .04));
     vec3 V = normalize(cameraPosition - w), N = normalize(vec3((a.r - .5) * .6 + (b.r - .5) * .6 + (e.r - .5) * .25, 1., (a.g - .5) * .6 + (b.g - .5) * .6 + (e.g - .5) * .25)); float fr = pow(1. - max(dot(N, V), 0.), 4.), lk = step(424., q.x), sd = d * 6.2;
     vec3 c = mix(vec3(.1, .66, .68), vec3(.0, .36, .6), smoothstep(.1, 1.5, d)); c = mix(c, vec3(.0, .1, .36), smoothstep(1.2, 5.5, d)); c = mix(c, mix(vec3(.2, .6, .8), vec3(.02, .26, .62), smoothstep(.1, 2.6, d)), lk);
     c *= .86 + b.b * .3; c = mix(c, vec3(.4, .72, 1.), fr * .3); vec3 L = normalize(vec3(-.4, .6, -.6)); float sp = max(dot(reflect(-L, N), V), 0.); c += vec3(1.2, 1.1, .85) * (pow(sp, 260.) * .35 + smoothstep(.8, .92, e.b) * pow(sp, 24.) * .5);
     float ph = sd * .62 + t * .95 + a.b * 7., cr = smoothstep(.72, .98, sin(ph)) * smoothstep(9., 2.5, sd) * smoothstep(.3, .62, b.g + .12), ed = .05 + .05 * sin(t * .95 + a.b * 7.), f = smoothstep(ed + .08, ed, d) * .85 + cr * .55 + smoothstep(.79, .87, a.b * .55 + b.b * .5) * smoothstep(1.6, 4., d) * .3; f *= mix(1., .3, lk); c = mix(c, vec3(1.), clamp(f, 0., .92));
-    c = mix(c, fogC, smoothstep(55., 150., distance(cameraPosition, w))); gl_FragColor = vec4(c, clamp(mix(.22, .95, smoothstep(0., 1.5, d)) + f * .7 + fr * .2, 0., .97)); }` });
+    if (lk > .5) {
+      float path = 1. - smoothstep(.04,.42,abs(V.x + .13 + N.x*.42));
+      c = mix(c*vec3(.56,.91,.87),lakeLight,.14+.32*fr);
+      c *= .55+.55*lakeLight;
+      c += vec3(1.,.51,.16)*dusk*path*path*(.15+.9*smoothstep(.5,.74,b.b));
+      c += vec3(.83,.97,1.)*smoothstep(.79,.93,e.g)*smoothstep(.58,.8,b.g)*.76;
+    }
+    c = mix(c, mix(fogC,lakeLight,lk), smoothstep(55., 150., distance(cameraPosition, w))); gl_FragColor = vec4(c, clamp(mix(.22, .95, smoothstep(0., 1.5, d)) + f * .7 + fr * .2, 0., .97)); }` });
 export function shoreMap() { const a = new Uint16Array(SZ * 2), F = T.DataUtils.toHalfFloat; for (let i = 0; i < SZ; i++) { a[i * 2] = F(coast(EZ + i + .5) - 285); a[i * 2 + 1] = F(lane(EZ + i + .5)); } const t = new T.DataTexture(a, SZ, 1, T.RGFormat, T.HalfFloatType); t.wrapS = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 // ——— Постройки. Образцы: фото набережной Коньяалты (белые беседки, ряды пальм, деревянные бары, велосипеды у перил)
 const Q = PI / 2, LR = [-1, 1], WHITE = ['#c8c8c4', '#ffffff'], WOOD = ['#8a5a34', '#d8a870'], IRON = ['#2a3038', '#6a7480'], ROCK = ['#a08468', '#e8d4b4'], TILE = ['#a83a22', '#f0805a'], GREEN = ['#2a6a34', '#8ac85a'], GLASS = ['#4a90b8', '#c8f0ff'], RAIN = ['#ff5a6a', '#ffa03a', '#ffe04a', '#4ad08a', '#3ab0ff', '#8a7aff', '#ff7ad0'];

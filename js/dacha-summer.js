@@ -13,7 +13,7 @@ const row = (n,f) => Array.from({length:n},(_,i) => f(i)).flat();
 const flag = (x,y,z,c) => [['tube',WOOD,x,y+.46,z,[.033,1,.033]], ['cone',c,x+.32,y+.77,z,[.23,.68,.05],[0,0,-Q]], ['ball',cream,x,y+.99,z,.06]];
 const bucket = c => [['cup',c,0,.29,0,[.36,.55,.36]], ['ring',cream,0,.56,0,[.36,.36,.56],[Q,0,0]], ['half',sand,0,.56,0,[.32,.15,.32]], ['ring',c,0,.55,0,[.35,.38,.6]]];
 const face = [['half','#a74145',0,1.257,.14,[.047,.03,.019],[PI,0,0]], ...LR.map(k => ['ball','#ff9982',k*.081,1.294,.115,[.034,.019,.016]])];
-const guest = (i,extras=[]) => man({ robe:[RAIN[i%7],cream], scarf:RAIN[(i+3)%7], hair:['#492d24','#dd922e','#82462d'][i%3], skirt:.62,
+export const guest = (i,extras=[]) => man({ robe:[RAIN[i%7],cream], scarf:RAIN[(i+3)%7], hair:['#492d24','#dd922e','#82462d'][i%3], skirt:.62,
   add:[...face,['half',RAIN[(i+2)%7],0,1.42,0,[.2,.17,.21]],['disc',cream,0,1.437,.08,[.22,.025,.25]],...extras] });
 const walkIn = (q,W,i,x,z,r=1.18) => {
   const Y=W.Y, inside = Math.hypot(gap(Y.pos.x-q.x)-x,gapZ(Y.pos.z-q.z)-z)<r;
