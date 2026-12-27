@@ -82,7 +82,9 @@ export class Deeds {
   }
   // ——— Прыжок; второе нажатие в воздухе = сальто, после него приземление с ударной волной
   jump() {
-    const Y = this.Y, h = Y.hero; if (Y.title || deepJump(Y)) return; if (Y.ride) { if (Y.ride.vy === undefined && !(Y.ride.up > 0)) { Y.ride.vy = 7; Y.ride.up = .01; sfx.hop(); } return; }
+    const Y = this.Y, h = Y.hero; if (Y.title || deepJump(Y)) return;
+    if (['s_quad', 'd_sup'].includes(Y.wonders?.aura?.id)) { Y.wonders.drop(); Y.vy = 4; sfx.hop(); return; }
+    if (Y.ride) { if (Y.ride.vy === undefined && !(Y.ride.up > 0)) { Y.ride.vy = 7; Y.ride.up = .01; sfx.hop(); } return; }
     if (Y.air > 0) { if (this.flip2) return; this.flip2 = 1; Y.vy = 7.2; sfx.whoosh(); sfx.chime(5); Y.tween(.55, k => { const a = smooth(k) * 6.283; h.body.rotation.x = a; h.body.position.set(0, .8 * (1 - Math.cos(a)), -.8 * Math.sin(a)); }).then(() => { h.body.rotation.x = 0; h.body.position.set(0, 0, 0); }); Y.sparks.ring(V3(Y.pos.x, Y.air + .4, Y.pos.z), 24, { color: '#8fd8ff', speed: 4.5, kind: STAR, spin: 4 }); } else { this.flip2 = 0; Y.leap(1.3); sfx.hop(); }
   }
   landed() { if (!this.flip2) return; this.flip2 = 0; const Y = this.Y, p = V3(Y.pos.x, .2, Y.pos.z); sfx.thud(); Y.shake = .1; Y.sparks.ring(p, 34, { color: '#cfe6ff', speed: 7, size: .4, life: .5 }); this.shock(Y.pos, 2.6, 5); }
