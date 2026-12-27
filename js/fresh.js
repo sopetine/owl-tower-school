@@ -1,6 +1,5 @@
 // Новая версия игры: браузер сам замечает её и загружает. Посреди игры или прогулки ничего не прерывается: обновление ждёт выхода в меню.
-import { storagePrefix } from './core/storage.js';
-const freshKey = storagePrefix + 'fresh';
+const freshKey = 'fresh';
 const LOCAL = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname), HERE = new URL('.', location.href).href;
 export function fresh(idle, tell) {
   let ready = false, busy = false; const go = () => { if (!ready || busy || !idle() || Date.now() - (sessionStorage[freshKey] ?? 0) < 15000) return; busy = true; sessionStorage[freshKey] = Date.now(); tell(); setTimeout(() => location.reload(), 900); }; setInterval(go, 1500);

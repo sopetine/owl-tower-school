@@ -86,7 +86,7 @@ export class Rides {
   // Движение: w = куда ведёт палец. Возвращает скорость
   drive(dt, w, p) {
     const Y = this.Y, R = Y.ride, D = Y.race ? Y.race.tune(R.D) : R.D; R.cool -= dt; R.t -= dt; const to = w.dir ?? R.a, d = Math.atan2(Math.sin(to - R.a), Math.cos(to - R.a)), s = clamp(d * 3.2, -1, 1); R.turn = damp(R.turn, w.v ? s : 0, 6, dt); R.a += clamp(d, -D.turn * dt, D.turn * dt); const v = w.v * (.45 + .55 * Math.max(0, Math.cos(d))) * (R.dash > 0 ? 2.1 : 1); R.dash = Math.max(0, (R.dash ?? 0) - dt);
-    R.vx = damp(R.vx, Math.sin(R.a) * v, D.soft, dt); R.vz = damp(R.vz, Math.cos(R.a) * v, D.soft, dt); if (D.h > .9) { let x = p.x + R.vx * dt, z = p.z + R.vz * dt; for (const [a, b, r, H] of Y.tall) if (H >= 13) { const dx = gap(x - a), dz = gapZ(z - b), q = Math.hypot(dx, dz); if (q < r + 1.4) { x += dx / q * (r + 1.4 - q); z += dz / q * (r + 1.4 - q); } } p.x = x; p.z = z; }
+    const dir = Y.race ? R.a : to; R.vx = damp(R.vx, Math.sin(dir) * v, D.soft, dt); R.vz = damp(R.vz, Math.cos(dir) * v, D.soft, dt); if (D.h > .9) { let x = p.x + R.vx * dt, z = p.z + R.vz * dt; for (const [a, b, r, H] of Y.tall) if (H >= 13) { const dx = gap(x - a), dz = gapZ(z - b), q = Math.hypot(dx, dz); if (q < r + 1.4) { x += dx / q * (r + 1.4 - q); z += dz / q * (r + 1.4 - q); } } p.x = x; p.z = z; }
     if (R.t < 0) this.land(dt); return Math.hypot(R.vx, R.vz);
   }
   // Время вышло: летим к свободному месту и садимся

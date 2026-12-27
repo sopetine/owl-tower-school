@@ -1,17 +1,45 @@
-// Злюки Большого кольца: замечают героя, дразнятся своими приёмами, получают заклинаниями и добреют. Кто они и как выглядят: js/data/foes.js.
+// Злюки карты: замечают героя, дразнятся своими приёмами, получают заклинаниями и добреют. Кто они и как выглядят: js/data/foes.js.
 // Проигрыша нет: герой только отскакивает, кружится или прилипает на секунду. Снаряд можно отбить посохом, волну перепрыгнуть, злюку сбить брошенной вещью.
 import { T, V3, rnd, pick, clamp, damp, smooth, line } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, RING, paint, film } from './core/fx.js';
-import { gap, near, gapZ, nearZ, wrap, wrapZ } from './core/round.js';
+import { dist, gap, near, gapZ, nearZ, wrap, wrapZ } from './core/round.js';
 import { sfx, mutter } from './core/sound.js';
 import { SPELLS } from './core/spells.js';
 import { P, save } from './core/save.js';
-import { FOES, BOSSES } from './data/foes.js';
+import { FOES, RAINBOW_BOSSES } from './data/foes.js';
 import { NEST, seat } from './ring.js';
-const Q = Math.PI / 2, GOOD = 45, HURT = new T.Color('#ff9a8a'), COLD = new T.Color('#8fd0ff'), LR = [-1, 1];
-export const place = () => FOES.forEach(k => { k.foe = 1; k.mode = 'foe'; k.do = 'wave'; k.at = k.boss ? [[...NEST[k.zone].boss.slice(0, 2), 3]] : [...NEST[k.zone][FOES.filter(q => q.zone === k.zone).indexOf(k)], ...seat(k.zone, 6, 2.6)]; if (!k.boss) k.n = k.at.length; });
+import { PLACES } from './world.js';
+const Q = Math.PI / 2, HURT = new T.Color('#ff9a8a'), COLD = new T.Color('#8fd0ff'), LR = [-1, 1];
+// На кольце используем готовые места у дороги. В остальных местах выбираем свободные точки
+// подальше от входа, станций игр и друг от друга, даже если участок совсем небольшой.
+export function place(Y) {
+  const taken = new Map();
+  function local(id) {
+    if (id.startsWith('ring')) return seat(+id.slice(4), 1, 2)[0];
+    const p = PLACES.find(q => q.id === id), entry = { x: p.at[0], z: p.at[1] };
+    if (!taken.has(id)) taken.set(id, []);
+    const group = taken.get(id);
+    let best, score = -Infinity;
+    for (let i = 1; i <= 100; i++) {
+      const a = i * 2.4, d = p.r * .78 * Math.sqrt(i / 100);
+      const q = { x: wrap(p.x + Math.sin(a) * d), z: wrapZ(p.z + Math.cos(a) * d) };
+      if (!Y.free(q.x, q.z)) continue;
+      const value = Math.min(12, dist(q, entry), ...group.map(o => dist(q, o)), ...Y.stations.map(o => dist(q, o) * 1.5));
+      if (value > score) { best = q; score = value; }
+    }
+    best ??= entry; group.push(best);
+    return [best.x, best.z, 1];
+  }
+  for (const k of FOES) {
+    k.foe = 1; k.mode = 'foe'; k.do = 'wave';
+    if (k.places) k.at = k.places.map(local);
+    else if (k.boss) k.at = [[...NEST[k.zone].boss.slice(0, 2), 3]];
+    else k.at = [...NEST[k.zone][FOES.filter(q => q.zone === k.zone).indexOf(k)], ...seat(k.zone, 6, 2.6)];
+    k.n = k.at.length;
+  }
+}
 // Чем бросаются
 const SHOT = { snow: [['low', ['#c4d4ec', '#ffffff'], 0, 0, 0, .3], ['ball', '#ffffff', .1, .12, .1, .17]], goo: [['drop', ['#a8561a', '#ffc87a'], 0, 0, 0, [.26, .24, .26]], ['ball', '#fff0c8', -.08, .06, .2, .05]], cherry: [['ball', ['#98102a', '#ff5a6a'], 0, 0, 0, .27], ['ball', '#ffd8e0', -.09, .1, .21, .05], ['tube', '#4a8a3a', .05, .34, 0, [.02, .26, .02], [0, 0, -.35]]], ink: [['ball', ['#1a0c2a', '#7a4ab0'], 0, 0, 0, .27], ['ball', '#c8a0ff', -.1, .1, .2, .05], ['ball', ['#1a0c2a', '#5a3a8a'], .2, .08, -.1, .13]], star: [['star', ['#ffb02a', '#fff6b0'], 0, 0, 0, .36]] };
 // Полоска сердечек над головой. Картинка для каждого числа рисуется один раз
@@ -21,10 +49,26 @@ const SPOT = c => new T.ShaderMaterial({ transparent: true, depthWrite: false, d
 
 export class Foes {
   constructor(Y) {
-    this.Y = Y; this.all = Y.crowd.all.filter(r => r.K.k.foe); this.shots = []; this.pool = {}; this.bars = new Map(); this.kick = V3(); this.fx = {}; this.said = 0; this.hazards = []; Y.crowd.brain = (r, dt, d, dx, dz, t, high) => this.live(r, dt, d, dx, dz, t, high); for (const r of this.all) { r.hp = r.K.k.hp; r.cd = rnd(1, 2.5); r.n = 0; }
+    this.Y = Y; this.all = Y.crowd.all.filter(r => r.K.k.foe); this.shots = []; this.pool = {}; this.bars = new Map(); this.kick = V3(); this.fx = {}; this.said = 0; this.hazards = []; Y.crowd.brain = (r, dt, d, dx, dz, t, high) => this.live(r, dt, d, dx, dz, t, high);
     this.wrap = new T.Mesh(new T.SphereGeometry(1.05, 22, 16), film); this.wrap.visible = false; Y.scene.add(this.wrap);
     const disc = new T.CircleGeometry(1, 40).rotateX(-Q); this.spots = Array.from({ length: 5 }, () => { const o = new T.Mesh(disc, SPOT('#ffd21e')); o.visible = false; o.renderOrder = 4; Y.scene.add(o); return o; });
   }
+  // Один двор на два профиля. Счётчик вида остаётся для альбома, дружба — у конкретного жителя.
+  enter() {
+    if (this.kid === P) return;
+    this.kid = P; this.clear();
+    for (const r of this.all) {
+      const k = r.K.k;
+      this.Y.crowd.unhex(r);
+      const id = k.places?.[r.i];
+      r.key = k.id + '/' + (id ?? r.i);
+      if (id && !id.startsWith('ring')) r.area = PLACES.find(p => p.id === id);
+      r.good = !!(P.peace?.[r.key] || !k.places && k.boss && (P.foes?.[k.id] > 0 || P.gems?.includes(k.id)));
+      r.hp = r.good ? 0 : k.hp; r.cd = rnd(1, 2.5); r.n = r.mad = r.stun = r.guard = r.small = r.hurt = r.safe = 0;
+      this.Y.crowd.place(r);
+    }
+  }
+  nearby(r) { return !r.area || dist(r.area, this.Y.pos) < r.area.r + (r.war ? 2 : 0); }
   // Где злюка сейчас, в той копии мира, что рядом с героем
   at(r, h = 0) { const f = this.Y.focus; return V3(near(r.x, f.x), r.y + (r.dy ?? 0) + h * r.s, nearZ(r.z, f.z)); }
   // ——— Голос: свой говор у обычных жителей, запись для боссов и первой встречи
@@ -39,16 +83,19 @@ export class Foes {
   live(r, dt, d, dx, dz, t, high) {
     const k = r.K.k, Y = this.Y, A = Math.atan2(dx, dz), H = k.h ? k.h + Math.sin(t * 1.7 + r.q) * .16 : 0, mid = k.mid ? k.mid * r.s : 0, turn = (to, v) => { r.a += Math.atan2(Math.sin(to - r.a), Math.cos(to - r.a)) * Math.min(1, v * dt); }, go = (a, v, any) => { const x = r.x + Math.sin(a) * v * dt, z = r.z + Math.cos(a) * v * dt; if (k.h || any || Y.free(x, z)) { r.x = x; r.z = z; return true; } };
     r.hurt = Math.max(0, (r.hurt ?? 0) - dt); r.stun = Math.max(0, (r.stun ?? 0) - dt); r.guard = Math.max(0, (r.guard ?? 0) - dt); r.wave = Math.max(0, r.wave - dt); r.look = damp(r.look, 0, 5, dt); r.col = r.hurt > .12 && k.tint ? HURT : null; r.pitch = damp(r.pitch ?? 0, 0, 6, dt); r.bank = damp(r.bank ?? 0, 0, 5, dt); let f = 3, amp = .3, v = 0, base = H + mid;
-    const home = Math.hypot(gap(r.x - r.cx), gapZ(r.z - r.cz)), big = k.boss ? 1 : 0, see = big ? 10 : 8; if (high && d > 12) { r.war = 0; r.hide = false; }
+    const home = Math.hypot(gap(r.x - r.cx), gapZ(r.z - r.cz)), big = k.boss ? 1 : 0, see = k.places ? (big ? 6 : 5) : big ? 10 : 8; if (high && d > 12) { r.war = 0; r.hide = false; }
     r.k = damp(r.k ?? 1, (r.small > 0 ? .5 : 1) * (r.hurt > .15 ? 1.16 : 1) * (r.puffed ?? 1), 12, dt); if (r.small > 0) r.small -= dt;
-    if (r.good > 0) { // подобрел: ходит рядом, машет и пускает сердечки
-      r.good -= dt; if (d > 2.6 + big * 2 && d < 14) { turn(A, 4); v = Math.min(k.v, 2); go(r.a, v); } else { turn(A, 3); if (r.wave <= 0 && Math.random() < dt * .5) { r.wave = 1.6; r.up = 1; } } r.up = Math.max(0, (r.up ?? 0) - dt * 1.4); r.y = base + Math.abs(Math.sin(r.up * 9.4)) * r.up * .6; amp = .5 + v * .2; f = 6; if (d < 14 && Math.random() < dt * 1.6) { const p = this.at(r, k.bar * .8); Y.sparks.add(p.x + rnd(-.4, .4), p.y, p.z, { color: pick(['#ff7a9a', '#ffc0d8']), kind: HEART, size: .34, life: 1.3, vy: .8 }); } if (r.good <= 0) { if (d < 16) r.good = 4; else { r.hp = k.hp; r.war = 0; r.mad = 0; r.gone = big ? 60 : 25; } }
+    if (r.good) { // Помахать из дома. За героем больше не идти.
+      if (home > 1.2) { turn(Math.atan2(gap(r.cx - r.x), gapZ(r.cz - r.z)), 5); go(r.a, Math.min(k.v, 2)); }
+      else if (d < 9) { turn(A, 3); if (r.wave <= 0 && Math.random() < dt * .4) { r.wave = 1.6; r.up = 1; } }
+      r.up = Math.max(0, r.up - dt * 1.4); r.y = base + Math.abs(Math.sin(r.up * 9.4)) * r.up * .6; amp = .5; f = 6;
+      if (d < 9 && Math.random() < dt * .6) { const p = this.at(r, k.bar * .8); Y.sparks.add(p.x, p.y, p.z, { color: '#ff7a9a', kind: HEART, size: .34, life: 1.3, vy: .8 }); }
     } else if (r.stun > 0) { r.y = damp(r.y, base, 8, dt); r.bank = Math.sin(t * 7) * .16; amp = .1; if (Math.random() < dt * 9) { const p = this.at(r, k.bar * .85), a = t * 5; Y.sparks.add(p.x + Math.sin(a) * .5 * r.s, p.y, p.z + Math.cos(a) * .5 * r.s, { color: '#ffe07a', kind: STAR, size: .3, life: .5, spin: 4 }); } r.act = null;
     } else if (r.act) { // идёт приём
       const S = r.act; S.t += dt; r.y = damp(r.y, base, 9, dt); const e = ATK[S.id].step(this, r, S, dt, { d, A, turn, go, base, k }); f = S.f ?? 5; amp = S.amp ?? .6; if (e) { r.act = null; r.cd = (big ? 1.7 : 2.2) * (r.mad ? .62 : 1) * (P.grade ? 1 : 1.5) * rnd(.85, 1.25); r.tip = 0; }
-    } else if (!high && d < see && home < 15 + big * 4 && Y.title === 0) { // рядом герой: подойти на своё расстояние и дразнить
+    } else if (!high && d < see + (k.places && r.war ? 3 : 0) && home < 15 + big * 4 && this.nearby(r) && Y.title === 0 && !Y.wonders.trip && (!big || !this.boss || this.boss === r)) { // рядом герой: подойти на своё расстояние и дразнить
       if (!r.war) { r.war = 1; r.cd = big ? 1.8 : 1.1; r.wave = 1.2; r.up = 1; (P.foes ??= {}); const first = P.foes[k.id] === undefined; if (first) { P.foes[k.id] = 0; save(); } this.voice(r, 'hi', first || big); sfx[k.cry]?.(2); if (big) this.show(r); }
-      const id = k.atk[r.n % k.atk.length], R = ATK[id].range ?? 5.5, far = d - R * (big ? 1.1 : 1); turn(A, 5); r.cd -= dt; r.up = Math.max(0, (r.up ?? 0) - dt * 1.4);
+      const id = k.atk[r.n % k.atk.length], R = Math.min(ATK[id].range ?? 5.5, k.places ? see - 1 : Infinity), far = d - R * (big ? 1.1 : 1); turn(A, 5); r.cd -= dt; r.up = Math.max(0, (r.up ?? 0) - dt * 1.4);
       if (k.move === 'side') { v = k.v; const a = r.a + (Math.sin(t * .9 + r.q) > 0 ? Q : -Q); go(a, v); if (far > .5) go(A, v * .8); if (k.guard && r.cd < .1 && !r.shy) { r.shy = 1; r.guard = 1.3; r.cd = 1.3; } }
       else if (Math.abs(far) > .7) { v = k.v * (far > 0 ? 1 : -.7); if (!go(A, v)) go(A + 1.2, k.v); } else if (k.h) go(A + Q, k.v * .4);
       if (r.cd < 0 && d < R + 3.5 && (big || this.all.filter(q => q.act && !q.K.k.boss).length < (P.grade ? 2 : 1))) { r.act = { id, t: 0, x: 0 }; r.n++; r.shy = 0; if (Math.random() < .3) mutter(k.talk, 'hi'); }
@@ -64,15 +111,17 @@ export class Foes {
 
   // ——— Попали в злюку
   hit(r, n = 1, from, soft) {
-    const k = r.K.k, Y = this.Y, S = Y.sparks, p = this.at(r, k.hy); if (r.good > 0 || r.gone > 0 || r.hide || r.hp <= 0 || Y.t < (r.safe ?? 0)) return false; if (r.guard > 0) { sfx.stone(); sfx.clink(); S.ring(p, 18, { color: '#fff2c8', speed: 4, size: .26, kind: STAR }); Y.bubble('Дзынь! Панцирь!', r, r.y + (k.bar + .2) * r.s); return false; }
+    const k = r.K.k, Y = this.Y, S = Y.sparks, p = this.at(r, k.hy); if (r.good || r.gone > 0 || r.hide || r.hp <= 0 || Y.t < (r.safe ?? 0)) return false; if (r.guard > 0) { sfx.stone(); sfx.clink(); S.ring(p, 18, { color: '#fff2c8', speed: 4, size: .26, kind: STAR }); Y.bubble('Дзынь! Панцирь!', r, r.y + (k.bar + .2) * r.s); return false; }
     if (!r.war) { r.war = 1; r.cd = .8; if (k.boss) this.show(r); } r.hp = Math.max(0, r.hp - n); r.hurt = .28; r.safe = Y.t + .12; if (!k.boss) r.act = r.act?.id === 'dash' ? null : r.act; const c = k.c ?? ['#' + r.c.getHexString(), '#ffffff']; S.burst(p, k.boss ? 40 : 24, { color: c, speed: 5, kind: STAR, spin: 5, life: 1, size: .34 }); S.ring(p, 16, { color: c[0], speed: 5, size: .26 }); sfx.pop(); if (from && !k.boss) { const L = Math.hypot(gap(r.x - from.x), gapZ(r.z - from.z)) || 1, x = r.x + gap(r.x - from.x) / L * .5, z = r.z + gapZ(r.z - from.z) / L * .5; if (Y.free(x, z)) { r.x = x; r.z = z; } }
     this.bar(r); if (r.hp <= 0) { this.kind(r); return true; } if (k.boss && !r.mad && r.hp <= k.hp / 2) { r.mad = 1; r.act = null; r.cd = 1.2; r.wave = 1.6; this.said = 0; this.voice(r, 'mad', true); sfx[k.cry]?.(); Y.shake = .14; for (let i = 0; i < 3; i++) Y.after(i * .15, () => S.ring(this.at(r, .5), 40, { color: c[i % 2], speed: 7 + i * 2, size: .5, kind: STAR })); } else if (!soft && Math.random() < .5) this.voice(r, 'hit'); else mutter(k.talk, 'hit'); return true;
   }
   // Подобрел: салют, монеты, а от босса ещё и осколок радуги
   kind(r) {
-    const k = r.K.k, Y = this.Y, S = Y.sparks, p = this.at(r, k.hy); r.good = GOOD * (k.boss ? 2 : 1); r.act = null; r.hide = false; r.stun = r.guard = r.small = 0; r.tip = r.tw = 0; r.wave = 2; r.up = 1; if (r.hex) Y.crowd.unhex(r); this.bars.get(r)?.removeFromParent(); this.bars.delete(r); (P.foes ??= {})[k.id] = (P.foes[k.id] ?? 0) + 1; this.said = 0; this.voice(r, 'bye', true); sfx.win(); this.shots = this.shots.filter(q => q.r !== r || (this.free(q), false)); for (const o of this.spots) if (o.r === r) { o.visible = false; o.r = null; }
-    S.burst(p, 60, { color: ['#ff7a9a', '#ffd0e0', '#fff2b8'], speed: 5, kind: HEART, spin: 2, life: 1.6, size: .44 }); Y.onCoin?.(k.boss ? 15 : 3, p); if (!k.boss) return void save(); this.show(null); S.fireworks(V3(p.x, p.y + 3, p.z), 9, .24, Y); Y.shake = .12; const first = !(P.gems ??= []).includes(k.id); if (first) P.gems.push(k.id); save(); Y.hero.play('Cheer'); Y.hero.face('joy', 4);
-    Y.after(1.7, () => { const n = P.gems.length; Y.onJoy?.(!first ? `${k.name} снова подобрел!` : n < BOSSES.length ? `Осколок радуги: ${n} из ${BOSSES.length}!` : 'Все осколки радуги собраны!'); if (first && n === BOSSES.length) { Y.onCoin?.(50, V3(Y.pos.x, 1, Y.pos.z)); for (let i = 0; i < 4; i++) Y.after(i * .8, () => S.fireworks(V3(Y.pos.x + rnd(-4, 4), 5, Y.pos.z + rnd(-4, 0)), 8, .2, Y)); } });
+    const k = r.K.k, Y = this.Y, S = Y.sparks, p = this.at(r, k.hy); r.good = true; r.war = r.mad = 0; (P.peace ??= {})[r.key] = 1; r.act = null; r.hide = false; r.stun = r.guard = r.small = 0; r.tip = r.tw = 0; r.wave = 2; r.up = 1; if (r.hex) Y.crowd.unhex(r); this.bars.get(r)?.material.dispose(); this.bars.get(r)?.removeFromParent(); this.bars.delete(r); (P.foes ??= {})[k.id] = (P.foes[k.id] ?? 0) + 1; this.said = 0; this.voice(r, 'bye', true); sfx.win(); this.shots = this.shots.filter(q => q.r !== r || (this.free(q), false)); for (const o of this.spots) if (o.r === r) { o.visible = false; o.r = null; }
+    S.burst(p, 60, { color: ['#ff7a9a', '#ffd0e0', '#fff2b8'], speed: 5, kind: HEART, spin: 2, life: 1.6, size: .44 }); Y.onCoin?.(k.boss ? 15 : 3, p); if (!k.boss) return void save(); if (this.boss === r) this.show(null); S.fireworks(V3(p.x, p.y + 3, p.z), 9, .24, Y); Y.shake = .12; Y.hero.play('Cheer'); Y.hero.face('joy', 4);
+    if (k.places) return void save();
+    const first = !(P.gems ??= []).includes(k.id); if (first) P.gems.push(k.id); save();
+    Y.after(1.7, () => { const n = P.gems.length; Y.onJoy?.(!first ? `${k.name} снова подобрел!` : n < RAINBOW_BOSSES.length ? `Осколок радуги: ${n} из ${RAINBOW_BOSSES.length}!` : 'Все осколки радуги собраны!'); if (first && n === RAINBOW_BOSSES.length) { Y.onCoin?.(50, V3(Y.pos.x, 1, Y.pos.z)); for (let i = 0; i < 4; i++) Y.after(i * .8, () => S.fireworks(V3(Y.pos.x + rnd(-4, 4), 5, Y.pos.z + rnd(-4, 0)), 8, .2, Y)); } });
   }
   // Заклинание попало в злюку: минус одно сердечко и своё действие
   spell(id, r, from) {
@@ -95,15 +144,15 @@ export class Foes {
   // ——— Снаряды
   shoot(r, to, { arc = .9, speed = 8.5, eff, s = 1, fx } = {}) { const k = r.K.k, D = k.shot, id = D.geo, a = this.at(r, k.hy + .25), o = this.pool[id]?.pop() ?? new T.Mesh(clay(SHOT[id], LOW), id === 'star' || id === 'cherry' || id === 'ink' ? shinyMat : clayMat); o.castShadow = true; const L = clamp(Math.hypot(to.x - a.x, to.z - a.z) / speed, .55, 1.6), g = 9 * arc; o.position.copy(a); o.scale.setScalar((D.s ?? 1) * s * (r.small > 0 ? .6 : 1)); this.Y.scene.add(o); const q = { o, id, r, D, v: V3((to.x - a.x) / L, (.35 - a.y) / L + g * L / 2, (to.z - a.z) / L), g, t: 0, life: L + .3, bounce: D.bounce ? 2 : 0, eff: eff ?? D.eff }; this.shots.push(q); return q; }
   free(q) { this.Y.scene.remove(q.o); (this.pool[q.id] ??= []).push(q.o); }
-  spot(r, x, z, R, T0, c, done) { const o = this.spots.find(q => !q.visible); if (!o) return done?.(); o.visible = true; o.r = r; o.position.set(x, .14, z); o.scale.setScalar(R); o.material.uniforms.c.value.set(c); this.hazards.push({ t: 0, T: T0, step: k => { o.material.uniforms.k.value = k; }, end: () => { const on = o.r === r; o.visible = false; o.r = null; if (on) done?.(); } }); }
+  spot(r, x, z, R, T0, c, done) { const o = this.spots.find(q => !q.visible); if (!o) return done?.(); o.visible = true; o.r = r; o.position.set(x, .14, z); o.scale.setScalar(R); o.material.uniforms.c.value.set(c); this.hazards.push({ r, t: 0, T: T0, step: k => { o.material.uniforms.k.value = k; }, end: () => { if (o.r !== r) return; o.visible = false; o.r = null; if (!r.good) done?.(); } }); }
   // Облако или лужа на земле: стоит t секунд и действует на того, кто вошёл
-  cloud(r, x, z, R, t, eff, c, kind) { this.hazards.push({ t: 0, T: t, step: (k, dt) => { const Y = this.Y; for (let i = 0; i < 2; i++) if (Math.random() < dt * 26) { const a = rnd(6.28), q = Math.sqrt(Math.random()) * R; Y.sparks.add(x + Math.sin(a) * q, kind === SMOKE ? rnd(.2, 1.2) : .1, z + Math.cos(a) * q, { color: pick(c), solid: .7, kind, size: kind === SMOKE ? 1 : .6, life: 1, a: .5, vy: .2 }); } if (!r.good && Y.air < .5 && !Y.ride && Math.hypot(gap(Y.pos.x - x), gapZ(Y.pos.z - z)) < R) this.fx[eff] = Math.max(this.fx[eff] ?? 0, .8); } }); }
+  cloud(r, x, z, R, t, eff, c, kind) { this.hazards.push({ r, t: 0, T: t, step: (k, dt) => { const Y = this.Y; for (let i = 0; i < 2; i++) if (Math.random() < dt * 26) { const a = rnd(6.28), q = Math.sqrt(Math.random()) * R; Y.sparks.add(x + Math.sin(a) * q, kind === SMOKE ? rnd(.2, 1.2) : .1, z + Math.cos(a) * q, { color: pick(c), solid: .7, kind, size: kind === SMOKE ? 1 : .6, life: 1, a: .5, vy: .2 }); } if (!r.good && Y.air < .5 && !Y.ride && Math.hypot(gap(Y.pos.x - x), gapZ(Y.pos.z - z)) < R) this.fx[eff] = Math.max(this.fx[eff] ?? 0, .8); } }); }
   // Волна по земле: перепрыгни
-  wave(r, c) { const p = this.at(r); p.y = .25; sfx.thud(); this.Y.shake = .18; const R = 11; let done = false; this.hazards.push({ t: 0, T: 1.5, step: k => { const q = .8 + k * R, n = 26; for (let i = 0; i < n; i++) { const a = rnd(6.28); this.Y.sparks.add(p.x + Math.sin(a) * q, .2, p.z + Math.cos(a) * q, { color: pick(c), size: .5, life: .3, vy: 1.6, solid: .3 }); } const d = Math.hypot(gap(this.Y.pos.x - p.x), gapZ(this.Y.pos.z - p.z)); if (!done && Math.abs(d - q) < .6) { if (this.Y.air > .25 || this.Y.ride) { done = true; this.Y.bubble('Перепрыгнул!', this.Y.pos, 2.6); sfx.chime(5); } else { done = true; if (!r.good) this.touch('', p, r, 8); } } } }); }
+  wave(r, c) { const p = this.at(r); p.y = .25; sfx.thud(); this.Y.shake = .18; const R = 11; let done = false; this.hazards.push({ r, t: 0, T: 1.5, step: k => { const q = .8 + k * R, n = 26; for (let i = 0; i < n; i++) { const a = rnd(6.28); this.Y.sparks.add(p.x + Math.sin(a) * q, .2, p.z + Math.cos(a) * q, { color: pick(c), size: .5, life: .3, vy: 1.6, solid: .3 }); } const d = Math.hypot(gap(this.Y.pos.x - p.x), gapZ(this.Y.pos.z - p.z)); if (!done && Math.abs(d - q) < .6) { if (this.Y.air > .25 || this.Y.ride) { done = true; this.Y.bubble('Перепрыгнул!', this.Y.pos, 2.6); sfx.chime(5); } else { done = true; if (!r.good) this.touch('', p, r, 8); } } } }); }
   fly(dt) {
-    const Y = this.Y, S = Y.sparks, me = Y.pos; for (const q of [...this.shots]) { const p = q.o.position; q.t += dt; q.v.y -= q.g * dt; p.addScaledVector(q.v, dt); q.o.rotation.x += dt * 7; q.o.rotation.z += dt * 4; if (Math.random() < dt * 40) S.add(p.x, p.y, p.z, { color: pick(q.D.c), size: .3, life: .5, kind: q.id === 'snow' ? FLAKE : q.id === 'star' ? STAR : GLOW, solid: q.id === 'ink' ? .8 : 0 }); let end = q.t > q.life + 1;
+    const Y = this.Y, S = Y.sparks, me = Y.pos; for (const q of [...this.shots]) { if (q.r.good) continue; const p = q.o.position; q.t += dt; q.v.y -= q.g * dt; p.addScaledVector(q.v, dt); q.o.rotation.x += dt * 7; q.o.rotation.z += dt * 4; if (Math.random() < dt * 40) S.add(p.x, p.y, p.z, { color: pick(q.D.c), size: .3, life: .5, kind: q.id === 'snow' ? FLAKE : q.id === 'star' ? STAR : GLOW, solid: q.id === 'ink' ? .8 : 0 }); let end = q.t > q.life + 1;
       if (q.mine) { const k = q.r.K.k; if (p.distanceTo(this.at(q.r, k.hy)) < .9 * q.r.s) { this.hit(q.r, 1, me); end = true; } } else if (!Y.ride && Math.hypot(gap(p.x - me.x), gapZ(p.z - me.z)) < .62 * q.o.scale.x && p.y < 1.7 + Y.air && p.y > Y.air - .2) { this.touch(q.eff, p, q.r); end = true; }
-      if (!end && p.y < .25 && q.v.y < 0) { if (q.bounce-- > 0) { q.v.y = 4.6; p.y = .26; sfx.plop(1); } else { end = true; if (q.D.pool) this.cloud(q.r, p.x, p.z, 1.3, q.D.pool, q.eff, q.D.c, GLOW); } } if (end) { S.burst(p, 16, { color: q.D.c, solid: .5, speed: 3, size: .32, grav: 6, kind: q.id === 'snow' ? FLAKE : STAR }); this.shots.splice(this.shots.indexOf(q), 1); this.free(q); } }
+      if (!end && p.y < .25 && q.v.y < 0) { if (q.bounce-- > 0) { q.v.y = 4.6; p.y = .26; sfx.plop(1); } else { end = true; if (q.D.pool) this.cloud(q.r, p.x, p.z, 1.3, q.D.pool, q.eff, q.D.c, GLOW); } } if (end) { S.burst(p, 16, { color: q.D.c, solid: .5, speed: 3, size: .32, grav: 6, kind: q.id === 'snow' ? FLAKE : STAR }); const index = this.shots.indexOf(q); if (index >= 0) { this.shots.splice(index, 1); this.free(q); } } }
   }
   // Брошенная или разогнанная вещь тоже попадает
   thrown() { const L = this.all.filter(r => r.seen && r.hp > 0 && !(r.good > 0) && !(r.gone > 0)); if (!L.length) return; for (const q of this.Y.toys.all) { const v = q.v.length(); if (v < 4 || q.fixed || q === this.Y.builds.hold || q.b.isSleeping() || this.Y.t < (q.hot ?? 0)) continue; const p = q.o.position; for (const r of L) { const a = this.at(r, r.K.k.hy); if (p.distanceTo(a) < .75 * r.s + q.s * .6) { q.hot = this.Y.t + .6; const d = p.clone().sub(a).setY(0).normalize(); q.b.setLinvel({ x: d.x * 4, y: 4, z: d.z * 4 }, true); this.hit(r, 1, p); break; } } } }
@@ -112,14 +161,14 @@ export class Foes {
   bar(r) { const k = r.K.k; if (k.boss) return this.show(r); let o = this.bars.get(r); if (!o) { o = new T.Sprite(new T.SpriteMaterial({ depthTest: false, transparent: true, fog: false })); o.renderOrder = 12; o.scale.set((k.hp * 32 + 12) / 44 * .42, .42, 1); this.bars.set(r, o); this.Y.scene.add(o); } o.material.map = pips(r.hp, k.hp); o.material.needsUpdate = true; o.t = 7; }
   show(r) { this.boss = r; if (!r) { this.el?.remove(); this.el = null; return; } const k = r.K.k; if (!this.el?.isConnected) { this.el = document.createElement('div'); this.el.className = 'foebar'; document.getElementById('ui').append(this.el); } this.el.style.setProperty('--c', k.gem); this.el.innerHTML = `<b>${k.name}</b><p>${Array.from({ length: k.hp }, (_, i) => `<i class="${i < r.hp ? 'on' : ''}"></i>`).join('')}</p>`; }
   update(dt, t) {
-    const Y = this.Y; this.fly(dt); this.thrown(); for (const h of [...this.hazards]) { h.t += dt; h.step?.(Math.min(1, h.t / h.T), dt); if (h.t >= h.T) { this.hazards.splice(this.hazards.indexOf(h), 1); h.end?.(); } }
+    const Y = this.Y; this.fly(dt); this.thrown(); for (const h of [...this.hazards]) { h.t += dt; if (!h.r.good) h.step?.(Math.min(1, h.t / h.T), dt); if (h.r.good || h.t >= h.T) { this.hazards.splice(this.hazards.indexOf(h), 1); h.end?.(); } }
     for (const [r, o] of this.bars) { o.t -= dt; const on = r.seen && !(r.good > 0) && o.t > 0; if (!on && o.t <= 0) { Y.scene.remove(o); o.material.dispose(); this.bars.delete(r); continue; } o.visible = on; o.position.copy(this.at(r, r.K.k.bar)); }
     const b = this.boss; if (b && (!b.war || b.good > 0 || Math.hypot(gap(b.x - Y.pos.x), gapZ(b.z - Y.pos.z)) > 17)) this.show(null); else if (b && !this.el?.isConnected) this.show(b);
     const F = this.fx.float > 0; this.wrap.visible = F; if (F) { this.wrap.position.set(Y.pos.x, Y.air + .8, Y.pos.z); this.wrap.scale.setScalar(1 + Math.sin(t * 5) * .04); Y.air = damp(Y.air, 2.4, 2.2, dt); Y.vy = .2; } else if (this.wasF) { sfx.pop(); Y.sparks.burst(V3(Y.pos.x, Y.air + .8, Y.pos.z), 26, { color: '#c8f0ff', kind: RING, speed: 3, life: 1 }); } this.wasF = F; if (this.fx.dizzy > 0 && Math.random() < dt * 12) { const a = t * 6; Y.sparks.add(Y.pos.x + Math.sin(a) * .5, 2 + Y.air, Y.pos.z + Math.cos(a) * .5, { color: '#ffe07a', kind: STAR, size: .28, life: .5 }); } if (this.fx.sticky > 0 && Math.random() < dt * 16) Y.sparks.add(Y.pos.x + rnd(-.3, .3), .15, Y.pos.z + rnd(-.3, .3), { color: '#ffb04a', solid: .9, size: .3, life: .6 });
   }
   shift(x, z) { for (const q of this.shots) { q.o.position.x += x; q.o.position.z += z; } for (const o of this.spots) { o.position.x += x; o.position.z += z; } }
   // Герой ушёл с карты или начал гонку
-  clear() { for (const q of this.shots) this.free(q); this.shots = []; for (const h of this.hazards) h.step = h.end = null; this.hazards = []; for (const o of this.spots) { o.visible = false; o.r = null; } for (const o of this.bars.values()) this.Y.scene.remove(o); this.bars.clear(); this.show(null); this.fx = {}; this.kick.set(0, 0, 0); this.wrap.visible = this.wasF = false; for (const r of this.all) { r.act = null; r.war = 0; r.hide = false; } }
+  clear() { for (const q of this.shots) this.free(q); this.shots = []; for (const h of this.hazards) h.o?.removeFromParent(); this.hazards = []; for (const o of this.spots) { o.visible = false; o.r = null; } for (const o of this.bars.values()) { this.Y.scene.remove(o); o.material.dispose(); } this.bars.clear(); this.show(null); this.fx = {}; this.kick.set(0, 0, 0); this.wrap.visible = this.wasF = false; for (const r of this.all) { r.act = null; r.war = 0; r.hide = false; } }
 }
 
 // ——— Приёмы. range = с какого расстояния, step каждый кадр: S.t = сколько идёт; вернуть true = закончил
@@ -129,7 +178,7 @@ const ATK = {
   ball3: { range: 7.5, step(F, r, S, dt, { A, turn }) { turn(A, 4); r.wave = .4; const n = r.mad ? 5 : 3; S.i ??= 0; if (S.i < n && S.t > .6 + S.i * .3) { const p = aim(F, .3), a = S.i % 2 ? 1.5 : -1.5; if (S.i) { p.x += rnd(-1, 1) + a; p.z += rnd(-1.4, 1.4); } sfx.whoosh(); F.shoot(r, p, { speed: 9 }); S.i++; r.pitch = .3; } return S.t > 1.1 + n * .3; } },
   // Разгон по прямой: отойди в сторону. Промахнулся = кружится голова
   dash: { range: 6, step(F, r, S, dt, { d, A, turn, go, k, base }) { S.f = 14; S.amp = 1.2; const big = k.boss; if (S.t < .8) { turn(A, 8); r.y = base + Math.abs(Math.sin(S.t * 16)) * .18; r.pitch = -.2; if (k.move === 'roll') r.tip = (r.tip ?? 0) - dt * 9; if (Math.random() < dt * 30) F.Y.puff(F.at(r).setY(0), 2, .5); S.a = r.a; return false; } if (once(S, .8, 'a')) { sfx.whoosh(); sfx[k.cry]?.(2); } const v = big ? 8.5 : 9.5; if (k.move === 'roll') r.tip = (r.tip ?? 0) + dt * v / (k.mid * r.s); else r.pitch = .35; const ok = go(S.a, v); if (Math.random() < dt * 40) F.Y.sparks.add(F.at(r).x, r.y, F.at(r).z, { color: pick(C(k)), kind: STAR, size: .4, life: .6, spin: 4 }); if (d < .75 * r.s + .35 && F.Y.air < 1 && !S.b) { S.b = 1; F.touch(k.boss ? 'cold' : '', r, r, 9); return true; } if (!ok || S.t > 1.75) { if (!S.b) { r.stun = ok ? .9 : 1.7; if (!ok) { sfx.hit(); F.Y.shake = .06; } } return true; } } },
-  ring: { range: 6.5, step(F, r, S, dt, { A, turn, go, base, k, d }) { S.amp = .9; const up = .55, air = k.move === 'leap' ? 1.05 : .75, H = k.move === 'leap' ? 5 : 2.4; if (S.t < up) { turn(A, 4); r.pitch = -.15; r.k = 1 - .14 * smooth(S.t / up); return false; } const q = (S.t - up) / air; if (q < 1) { r.y = base + 4 * q * (1 - q) * H; if (k.move === 'leap' && d > 3) go(r.a, 4.5); return false; } if (once(S, up + air, 'a')) { r.y = base; F.wave(r, C(k)); F.Y.puff(F.at(r).setY(0), 24, 1); if (r.mad) F.hazards.push({ t: 0, T: .55, end: () => !r.good && F.wave(r, C(k)) }); } return S.t > up + air + .6; } },
+  ring: { range: 6.5, step(F, r, S, dt, { A, turn, go, base, k, d }) { S.amp = .9; const up = .55, air = k.move === 'leap' ? 1.05 : .75, H = k.move === 'leap' ? 5 : 2.4; if (S.t < up) { turn(A, 4); r.pitch = -.15; r.k = 1 - .14 * smooth(S.t / up); return false; } const q = (S.t - up) / air; if (q < 1) { r.y = base + 4 * q * (1 - q) * H; if (k.move === 'leap' && d > 3) go(r.a, 4.5); return false; } if (once(S, up + air, 'a')) { r.y = base; F.wave(r, C(k)); F.Y.puff(F.at(r).setY(0), 24, 1); if (r.mad) F.hazards.push({ r, t: 0, T: .55, end: () => !r.good && F.wave(r, C(k)) }); } return S.t > up + air + .6; } },
   // Молнии: сначала круг на земле
   bolt: { range: 4.5, step(F, r, S, dt, o) { r.wave = .4; if (once(S, .1, 'a')) strike(F, r, aim(F, .2)); if (S.t < .9) o.go(o.A, 1.4); return S.t > 1.5; } },
   bolt3: { range: 7, step(F, r, S, dt, { A, turn }) { turn(A, 3); r.wave = .4; S.i ??= 0; S.amp = 1; const n = r.mad ? 5 : 3; if (S.i < n && S.t > .2 + S.i * .42) { const p = aim(F, .3); if (S.i % 2) { p.x += rnd(-2.4, 2.4); p.z += rnd(-2.4, 2.4); } strike(F, r, p); sfx.thud(); S.i++; } return S.t > 1.4 + n * .42; } },
@@ -141,7 +190,7 @@ const ATK = {
   tongue: { range: 6.5, step(F, r, S, dt, { d, A, turn }) { const Y = F.Y; if (S.t < .7) { turn(A, 7); r.pitch = -.2; S.p = V3(Y.pos.x, 0, Y.pos.z); return false; } if (once(S, .7, 'a')) sfx.croak(); r.pitch = .15; const q = clamp((S.t - .7) / .28), e = S.got || q >= 1 ? clamp(1 - (S.t - .98) / .45) : q, a = F.at(r, 1), to = S.got ? V3(Y.pos.x, 0, Y.pos.z) : S.p; for (let i = 0; i < 16; i++) { const j = i / 16 * e; Y.sparks.add(a.x + (to.x - a.x) * j, a.y + (.9 - a.y) * j, a.z + (to.z - a.z) * j, { color: '#ff7a9a', solid: 1, size: .5, life: .09 }); } if (!S.got && q > .8 && q < 1 && !Y.ride && Y.air < .8 && Math.hypot(gap(Y.pos.x - S.p.x), gapZ(Y.pos.z - S.p.z)) < 1.1) { S.got = 1; sfx.plop(1); F.kick.set(gap(r.x - Y.pos.x) * 2.6, 0, gapZ(r.z - Y.pos.z) * 2.6); F.voice(r, 'ha'); } if (S.t > 1.45) { if (S.got) F.touch('sticky', r, null, 6); return true; } } },
   spore: { range: 4.6, step(F, r, S, dt, { A, turn, base }) { turn(A, 5); if (S.t < .7) { r.k = 1 - .2 * smooth(S.t / .7); return false; } if (once(S, .7, 'a')) { r.k = 1.25; sfx.sneeze(); const p = aim(F, .3); F.Y.puff(F.at(r).setY(0), 14); F.cloud(r, p.x, p.z, r.K.k.boss ? 3 : 1.9, 4.2, 'dizzy', ['#d8ff8a', '#ffe08a', '#c8a0ff'], SMOKE); } return S.t > 1.2; } },
   // Пузырь догоняет медленно; поймал = герой всплыл. Лопается посохом или заклинанием
-  bubble: { range: 7, step(F, r, S, dt, { A, turn }) { const Y = F.Y; turn(A, 3); r.wave = .3; if (once(S, .5, 'a')) { sfx.bubble(); const n = r.mad ? 3 : 2, a = F.at(r, 1); for (let i = 0; i < n; i++) { const o = new T.Mesh(F.wrap.geometry, film), w = r.a + (i - (n - 1) / 2) * .9; o.position.set(a.x + Math.sin(w), 1.4, a.z + Math.cos(w)); Y.scene.add(o); let pop = false; const p = o.position; F.hazards.push({ t: 0, T: 6, step: (k, dt) => { if (pop) return; const dx = gap(Y.pos.x - p.x), dz = gapZ(Y.pos.z - p.z), d = Math.hypot(dx, dz) || 1, v = 2.5 + k; p.x += (dx / d * v + Math.sin(Y.t * 2 + i * 3) * 1.2) * dt; p.z += (dz / d * v + Math.cos(Y.t * 2 + i * 3) * 1.2) * dt; p.y = 1.1 + Math.sin(Y.t * 2.4 + i) * .2; o.scale.setScalar(.7 * Math.min(1, k * 14)); if (d < .9 && !Y.ride && Y.t > (F.safe ?? 0)) { pop = true; o.visible = false; F.safe = Y.t + 2.6; F.fx.float = 2.2; sfx.bubble(); Y.hero.face('wow', 2); F.voice(r, 'ha'); } else if (r.good > 0 || d < 2.6 && Y.deeds.rest > .3) { pop = true; o.visible = false; sfx.pop(); Y.sparks.burst(p, 20, { color: '#c8f0ff', kind: RING, speed: 3 }); } }, end: () => Y.scene.remove(o) }); } } return S.t > 1.3; } },
+  bubble: { range: 7, step(F, r, S, dt, { A, turn }) { const Y = F.Y; turn(A, 3); r.wave = .3; if (once(S, .5, 'a')) { sfx.bubble(); const n = r.mad ? 3 : 2, a = F.at(r, 1); for (let i = 0; i < n; i++) { const o = new T.Mesh(F.wrap.geometry, film), w = r.a + (i - (n - 1) / 2) * .9; o.position.set(a.x + Math.sin(w), 1.4, a.z + Math.cos(w)); Y.scene.add(o); let pop = false; const p = o.position; F.hazards.push({ r, o, t: 0, T: 6, step: (k, dt) => { if (pop) return; const dx = gap(Y.pos.x - p.x), dz = gapZ(Y.pos.z - p.z), d = Math.hypot(dx, dz) || 1, v = 2.5 + k; p.x += (dx / d * v + Math.sin(Y.t * 2 + i * 3) * 1.2) * dt; p.z += (dz / d * v + Math.cos(Y.t * 2 + i * 3) * 1.2) * dt; p.y = 1.1 + Math.sin(Y.t * 2.4 + i) * .2; o.scale.setScalar(.7 * Math.min(1, k * 14)); if (d < .9 && !Y.ride && Y.t > (F.safe ?? 0)) { pop = true; o.visible = false; F.safe = Y.t + 2.6; F.fx.float = 2.2; sfx.bubble(); Y.hero.face('wow', 2); F.voice(r, 'ha'); } else if (r.good > 0 || d < 2.6 && Y.deeds.rest > .3) { pop = true; o.visible = false; sfx.pop(); Y.sparks.burst(p, 20, { color: '#c8f0ff', kind: RING, speed: 3 }); } }, end: () => Y.scene.remove(o) }); } } return S.t > 1.3; } },
   // Подкрался и щипнул. Росянка для этого ныряет под землю и выныривает рядом
   pinch: { range: 3.2, step(F, r, S, dt, { d, A, turn, go, k, base }) { const Y = F.Y, dig = k.move === 'dig'; if (dig && S.t < 1.5) { if (once(S, .01, 'z')) { sfx.crack(); Y.puff(F.at(r).setY(0), 16); } r.hide = S.t > .2; if (r.hide) { S.x = S.t > 1 ? S.x : 1; if (S.t < 1.1 && d > 1.3) go(A, 7, true); if (Math.random() < dt * 40) { const p = F.at(r); Y.sparks.add(p.x + rnd(-.5, .5), .15, p.z + rnd(-.5, .5), { color: ['#8a5a34', '#5a8a3a'][Math.random() * 2 | 0], solid: .9, size: .34, life: .5, vy: 2.4, grav: 9 }); } } return false; } if (dig && once(S, 1.5, 'u')) { r.hide = false; sfx.plop(1); Y.puff(F.at(r).setY(0), 20); r.k = 1.3; } const T0 = dig ? 1.5 : 0; if (S.t < T0 + .55) { turn(A, 8); if (!dig && d > 1.7) go(A, k.v * 1.7); r.pitch = -.3 * clamp((S.t - T0) / .5); return false; } if (once(S, T0 + .55, 'a')) { sfx.hit(); r.pitch = .55; r.wave = .4; if (d < 1.1 + r.s * .95 && Y.air < 1) F.touch(k.zone === 2 && k.boss ? 'ink' : '', r, r, 8); } return S.t > T0 + 1.1; } },
   // Босс зовёт помощников: двое из его мира просыпаются рядом

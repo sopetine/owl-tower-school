@@ -1,6 +1,5 @@
 // Рендер: кадр в HDR → свечение → цвет и виньетка. Чёткость сама подстраивается под устройство.
 import * as T from 'three';
-import { storagePrefix } from './storage.js';
 export { T };
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, damp = (a, b, s, dt) => lerp(a, b, 1 - Math.exp(-s * dt));
 export const smooth = k => k * k * (3 - 2 * k), back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, line = k => k;
@@ -16,7 +15,7 @@ export class Engine {
   constructor(canvas) {
     const gl = this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.info.autoReset = false;
-    this.q = clamp(+localStorage.getItem(storagePrefix + 'owl-tower-res') || 0, 0, LEVELS.length - 1); this.slow = this.warm = this.calm = 0; this.rest = 30; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
+    this.q = clamp(+localStorage.getItem('owl-tower-res') || 0, 0, LEVELS.length - 1); this.slow = this.warm = this.calm = 0; this.rest = 30; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.ortho = new T.Camera();
     this.down = pass('uniform float th; void main(){ vec3 c = (g(0.,0.) * 4. + g(-1.,-1.) + g(1.,1.) + g(1.,-1.) + g(-1.,1.)) / 8.; if (th > 0.) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(th, th * 2., m); c = min(c, 6.); } gl_FragColor = vec4(c, 1.); }', { th: 0 });
     this.up = pass('uniform float k; void main(){ vec3 c = g(-2.,0.) + g(2.,0.) + g(0.,2.) + g(0.,-2.) + (g(-1.,1.) + g(1.,1.) + g(1.,-1.) + g(-1.,-1.)) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }', { k: 1 }); this.up.blending = T.AdditiveBlending; this.up.transparent = true;
@@ -45,7 +44,7 @@ export class Engine {
     const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, resolveDepthBuffer: false });
     this.chain = (this.q >= 4 ? [1, 2, 3] : [1, 2, 3, 4, 5]).map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
   }
-  step(d) { this.q += d; this.slow = this.warm = this.calm = 0; localStorage.setItem(storagePrefix + 'owl-tower-res', this.q); this.sharp(); this.mode?.res?.(); }
+  step(d) { this.q += d; this.slow = this.warm = this.calm = 0; localStorage.setItem('owl-tower-res', this.q); this.sharp(); this.mode?.res?.(); }
   // Глубина и точки сглаживания после кадра не нужны: телефон не тратит время на их запись в память
   drop() { const c = this.gl.getContext(), f = this.gl.properties.get(this.rt).__webglMultisampledFramebuffer; if (!f) return; c.bindFramebuffer(c.READ_FRAMEBUFFER, f); c.invalidateFramebuffer(c.READ_FRAMEBUFFER, [c.COLOR_ATTACHMENT0, c.DEPTH_ATTACHMENT]); c.bindFramebuffer(c.READ_FRAMEBUFFER, null); }
   draw(mat, src, dst, k) { mat.uniforms.a.value = src.texture; mat.uniforms.h.value.set(.5 / src.width * (k || 1), .5 / src.height * (k || 1)); this.quad.material = mat; this.gl.setRenderTarget(dst); this.gl.render(this.quad, this.ortho); }

@@ -1,7 +1,6 @@
 // Фотоохота использует только кадр игры. Снимки лежат отдельно от часто сохраняемого прогресса.
 import { V3, clamp, smooth } from './core/engine.js';
 import { P } from './core/save.js';
-import { storagePrefix } from './core/storage.js';
 import { dist, gap, gapZ, lift, near, nearZ } from './core/round.js';
 import { screen, icon, round, btn, coins, toast } from './core/ui.js';
 import { sfx, say } from './core/sound.js';
@@ -24,7 +23,7 @@ const secrets = [
   { id: 'gold', name: 'Искра дракона', place: 'dragon', hint: 'Коснись золота у горы дракона', x: 17.6, y: 1, z: -55.5, icon: 'stars', color: '#ffd36b' }
 ];
 const friends = [...hunt, {id:'g_dog',y:.77}, {id:'phoenix',y:0}, {id:'drake',y:1.58}, {id:'stud',y:1}, {id:'girl',y:1}];
-const all = [...hunt, ...secrets], found = a => !!P.explored?.[a.id], key = a => storagePrefix + 'owl-shot-' + P.hero + '-' + a.id;
+const all = [...hunt, ...secrets], found = a => !!P.explored?.[a.id], key = a => 'owl-shot-' + P.hero + '-' + a.id;
 function photo(a) {
   try { const data = localStorage.getItem(key(a)); if (/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(data)) return data; } catch {}
   return face(a.k);
