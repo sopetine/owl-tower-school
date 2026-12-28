@@ -72,6 +72,9 @@ const G = {
   mood: '<path d="M626-533q22.5 0 38.25-15.75T680-587q0-22.5-15.75-38.25T626-641q-22.5 0-38.25 15.75T572-587q0 22.5 15.75 38.25T626-533Zm-292 0q22.5 0 38.25-15.75T388-587q0-22.5-15.75-38.25T334-641q-22.5 0-38.25 15.75T280-587q0 22.5 15.75 38.25T334-533ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm-.5-181q57.5 0 106-26t78.5-72.4q6-11.6-.75-22.6-6.75-11-20.25-11H316.92q-13.92 0-20.42 11-6.5 11-.5 22.6 30 46.4 78.5 72.4 48.5 26 105 26Z"/>',
 };
 const L = {
+  flag_ru: '<path fill="#fff" d="M0 4h24v16H0z"/><path fill="#1544a1" d="M0 9.33h24v5.34H0z"/><path fill="#df2638" d="M0 14.67h24V20H0z"/>',
+  flag_pl: '<path fill="#fff" d="M0 4h24v8H0z"/><path fill="#dc143c" d="M0 12h24v8H0z"/>',
+  flag_en: '<svg y="4" width="24" height="16" viewBox="0 0 60 30" preserveAspectRatio="none"><path fill="#123572" d="M0 0h60v30H0z"/><path stroke="#fff" stroke-width="6" d="m0 0 60 30M0 30 60 0"/><path stroke="#d51c39" stroke-width="2" d="m0-1 30 15m0 2 30 15M0 31l30-15m0-2L60-1"/><path stroke="#fff" stroke-width="10" d="M30 0v30M0 15h60"/><path stroke="#d51c39" stroke-width="6" d="M30 0v30M0 15h60"/></svg>',
   radio: '<rect x="2" y="7" width="20" height="14" rx="3"/><circle cx="8.5" cy="14" r="3.5"/><path d="M5 7l13-5m-3 10h4m-4 4h3"/>',
   cards: '<rect x="8" y="5" width="13" height="17" rx="2"/><path d="M6 18 2 5l11-3m1.5 8 2.5 3.5-2.5 3.5-2.5-3.5Z"/>',
   brook: '<path d="M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13ZM9 14q-1 3 3 4"/>',

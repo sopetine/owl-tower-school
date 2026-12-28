@@ -251,6 +251,12 @@ body:has(.why.top) .meters { opacity: 0; } .meters { transition: opacity .2s; po
 .found .box { align-self: center; display: grid; justify-items: center; gap: 10px; padding: 16px; border-radius: 24px; background: #211a49ee; border: 1px solid #ffd475; }
 .print { width: min(52vw, 41vh, 256px); border: 5px solid #fff6e4; border-radius: 8px; transform: rotate(-3deg); }
 @media (max-width: 370px) { .bar:has(.hunt-btn) .round { width: 46px; height: 46px; flex: none; } .bar:has(.hunt-btn) .purse { font-size: 13px; padding: 0 4px; } }
-.languages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 18px; }
-.languages button { min-height: 48px; border-radius: 14px; background: #49366e; color: #fff5d8; border: 1px solid #fff3; font-size: 17px; font-weight: 700; }
+.lang-flag, .lang-choice { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 15px; background: var(--glass); }
+.lang-flag { align-self: flex-start; flex: none; border-radius: 24px; font-size: 16px; color: #ffe9b0; }
+.lang-flag .i, .lang-choice .i:first-child { width: 32px; height: 32px; }
+@media (min-aspect-ratio: 1/1) { .lang-flag { position: absolute; top: max(14px, env(safe-area-inset-top)); left: var(--pad); } }
+.languages { pointer-events: auto; width: min(290px, 92vw); padding: 16px; background: #25194a; color: #fff; border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 12px 50px #10082a99; }
+.languages::backdrop { background: #10082a99; }
+.lang-choice { width: 100%; margin-top: 8px; background: #49366e; }
+.lang-choice .i:last-child:not(:first-child) { margin-left: auto; }
 .languages [aria-pressed=true] { background: linear-gradient(#ffe9a1, #ffb53c); border-color: #fff3bd; color: #34204d; }
