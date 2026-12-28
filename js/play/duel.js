@@ -1,5 +1,6 @@
 // Дуэль заклинаний: верная буква превращается в заклинание и летит в соперника. Ошибка = экран испачкан, его можно стереть пальцем.
 // Новый соперник = строка в FOES, новое заклинание = строка в SPELL, новый конец боя = строка в END.
+import { S } from '../core/save.js';
 import { T, V3, rnd, pick, damp, clamp, back, line, smooth } from '../core/engine.js';
 import { Game } from '../core/game.js';
 import { Batch, inMat, clayMat } from '../core/assets.js';
@@ -79,7 +80,9 @@ export default class Duel extends Game {
   dust(x, z, n = 18, c = '#c8c2cc') { for (let i = 0; i < n; i++) { const a = rnd(6.28), v = rnd(1.5, 4.5); this.sparks.add(x + Math.cos(a) * .5, .15, z + Math.sin(a) * .5, { color: c, solid: .9, kind: SMOKE, size: rnd(.4, .9), grow: 1.4, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: rnd(.1, .9), drag: 2.4, life: 1.1, a: .55 }); } }
   swirl(p, k) { for (let i = 0; i < 3; i++) { const a = k * 34 + i * 2.1; this.sparks.add(p.x + Math.cos(a) * 1.6, .2 + k * 3, p.z + Math.sin(a) * 1.2, { color: pick(['#ffd24a', '#ff9ad0', '#8fe0ff', '#b8ff8a']), kind: STAR, size: .45, life: .9, spin: 5 }); } }
   hearts(x, y, z) { for (let i = 0; i < 44; i++) { const t = i / 44 * 6.283; this.sparks.add(x, y, z, { vx: 16 * Math.sin(t) ** 3 / 6, vy: (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 6, drag: 2.6, color: pick(['#ff6b9a', '#ff9ad0', '#ffd0e8']), size: .34, life: 1.6 }); } }
-  show(t) { this.hud.task((t.hint ? t.q + `<small>${t.hint}</small>` : t.q), t.text ? 'text' : ''); this.deal(t); this.hero.face('think', 1.4); }
+  show(t) { const clue = S.lang !== 'ru' && this.run.last?.id === 'first' ? `<small translate="no">${t.word}</small>` : '';
+    const q = S.lang !== 'ru' && t.word ? `<span translate="no">${t.q}</span>` : t.q;
+    this.hud.task((t.hint ? q + `<small>${t.hint}</small>` : q) + clue, t.text ? 'text' : ''); this.deal(t); this.hero.face('think', 1.4); }
   // Шары с ответами: короткие буквы на светящихся шарах, длинные ответы на свитках
   deal(t) {
     this.orbs.forEach(o => { this.scene.remove(o.g); o.g.traverse(m => m.isMesh && m.geometry.dispose()); }); const long = t.opts.some(o => String(o).length > 4), two = long && t.opts.some(o => String(o).length > 17), H = two ? .92 : .62; this.orbs = t.opts.map((o, i) => { const g = new T.Group(), c = ORB[i % 4], str = String(o); if (long) { const W = this.wideOf(t), m = new T.Mesh(clay([['slab', ['#ffc566', '#fff0c4'], 0, 0, 0, [W, H, .1]], ['pill', ['#8a4a2a', '#d08a4e'], -W / 2, 0, 0, [.2, H - .2, .2]], ['pill', ['#8a4a2a', '#d08a4e'], W / 2, 0, 0, [.2, H - .2, .2]]]), paper); m.castShadow = true; g.add(m); const w = words(two ? fold(str) : str, { size: .4, color: '#3a1d5e', edge: null, px: 90 }); if (w.scale.x > W - .22) w.scale.multiplyScalar((W - .22) / w.scale.x); w.material.depthTest = false; g.add(w); g.w = W; g.h = H; } else { const m = new T.Mesh(new T.SphereGeometry(.56, 32, 24), new T.MeshPhysicalMaterial({ color: c, emissive: c, emissiveIntensity: .32, roughness: .12, clearcoat: 1, transparent: true, opacity: .8 })); m.castShadow = true; g.add(m, glow(c, 2.1, .5)); const w = words(str.length === 1 && t.word ? str : str, { size: str.length > 2 ? .5 : .82, edge: '#2a1450' }); w.material.depthTest = false; g.add(w); g.w = 1.2; } this.scene.add(g); return { g, v: o, i, k: 0, ph: i * 1.7 }; }); this.long = long; this.layout();

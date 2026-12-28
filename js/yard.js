@@ -1,4 +1,5 @@
 // Двор Совиной Башни и мир вокруг: здесь гуляют. Станции игр, фонари, жители, вещи, находки, герой-спутник.
+import { tr } from './core/lang.js';
 import { discover, petAnimal } from './hunt.js';
 import { Mode, T, V3, rnd, damp, clamp, pick, smooth } from './core/engine.js';
 import { env, Batch, Field, geo, propMat, inMat, leafMat, clayMat, shinyMat } from './core/assets.js';
@@ -73,13 +74,16 @@ export class Yard extends Mode {
   };
   lens = this.lenses[S.lens] ? S.lens : 4;
   bank = 0;
+  lean = 0;
+  sway = 0;
+  bob = 0;
   pace = 0;
   eyeMix = 0;
   yaw = 0;
   framing = 0;
   range = 1;
   track(dt, w, speed) {
-    if (this.title || this.race) { this.facing = null; this.bank = this.pace = this.eyeMix = this.yaw = this.framing = this.turning = 0; this.range = 1; return; }
+    if (this.title || this.race) { this.facing = null; this.lean = this.bank = this.sway = this.bob = this.pace = this.eyeMix = this.yaw = this.framing = this.turning = 0; this.range = 1; return; }
     const L = this.lenses[this.lens], free = this.closeView();
     // Выбор цели не управляет камерой. Направление задают ходьба, транспорт и сам выстрел.
     this.facing ??= this.hero.root.rotation.y;
@@ -93,11 +97,22 @@ export class Yard extends Mode {
     const delta = (free ? this.facing + Math.PI : 0) - this.yaw;
     this.turning = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) * L.turn, -L.turn, L.turn);
     this.yaw += this.turning * dt;
-    // Наклоняем горизонт только в движении. Выбор цели и выстрел не раскачивают камеру.
-    const ride = this.ride, limit = ride ? ride.D.h > .9 ? .31 : .21 : .058;
-    const steer = ride ? ride.turn : this.turning / L.turn;
-    const lean = free && w.v > .5 && Math.abs(steer) > .045 && !(this.deeds.faceT > 0) ? limit * this.pace * clamp(steer, -1, 1) : 0;
-    this.bank = damp(this.bank, lean, lean ? 7 : 5, dt);
+    // Руль начинает крен, а камера удерживает его, пока догоняет поворот.
+    const ride = this.ride, mounted = ride || this.wonders.aura?.K.gear, flying = ride?.D.h > .9;
+    const limit = flying ? .46 : mounted ? .33 : .135;
+    const follow = this.turning / L.turn, steer = ride ? .45 * ride.turn + .55 * follow : follow;
+    const moving = free && w.v > .5 && !(this.deeds.faceT > 0);
+    const bend = Math.sign(steer) * Math.tanh(2.3 * Math.max(0, Math.abs(steer) - .045));
+    this.lean = damp(this.lean, moving ? limit * this.pace * bend : 0, 12, dt);
+    this.bank = damp(this.bank, this.lean, 9, dt);
+    // На прямой сдвигаем камеру в такт шагам или парению, не меняя угол и масштаб.
+    const run = this.hero.base.Running_A, phase = run.time * 2 * Math.PI / run.getClip().duration;
+    this.stride = Math.sin(phase);
+    const motion = moving && (mounted || !this.air) ? this.pace * (1 - .55 * this.eyeMix) : 0;
+    const side = flying ? .16 * Math.sin(this.t * 1.45) : mounted ? .075 * Math.sin(this.t * 3.6) : .048 * this.stride;
+    const rise = flying ? .075 * Math.sin(this.t * 2.3) : mounted ? .045 * Math.sin(this.t * 7.2) : -.036 * Math.cos(2 * phase);
+    this.sway = damp(this.sway, motion * side, 13, dt);
+    this.bob = damp(this.bob, motion * rise, 16, dt);
     this.framing = damp(this.framing, free ? 1 : 0, 2.5, dt);
     const range = L.range * (this.lens === 1 ? 130 / (S.zoom * S.cameraZoom[1]) : 1);
     this.range = damp(this.range, 1 + (range - 1) * this.framing, 4, dt);
@@ -120,7 +135,7 @@ export class Yard extends Mode {
     b.add(clay([['tube', ['#4a2a1c', '#7a4a2c'], 0, .6, 0, [.42, 1.3, .42]], ...FIR]), 0, 0, -1, 0, .95); F.post(0, -1, 1.5); blobs.push([0, -1, 4.6, .8]);
     for (let i = 0; i < 90; i++) { const k = i / 90, a = i * .62, r = (1 - k) * 2.45 + .18; G.push({ x: Math.sin(a) * r, y: 1.55 + k * 7, z: -1 + Math.cos(a) * r, c: ['#ffd24a', '#ff5a7a', '#5ad8ff', '#8dff7a', '#ff9a3c'][i % 5], s: .62, k: 2, w: 1 + i % 4 }); } G.push({ x: 0, y: 9.55, z: -1, c: '#ffd86a', s: 4.4, k: 1.7, w: 1.2 }); const star = new T.Mesh(clay([['star', ['#ff9d1e', '#fff0a8'], 0, 0, 0, .62]]), new T.MeshBasicMaterial({ color: '#ffd86a' })); star.position.set(0, 9.55, -1); star.material.color.multiplyScalar(1.8); s.add(star); this.star = star;
     // Станции
-    this.stations = [...GAMES, ...HOMES].map(g => { const [x, z] = g.at, c = new T.Color(g.color), r = rune(g.color, 1.9, 1.5), sign = g.sign && new T.Mesh(clay(g.sign), clayMat); r.position.set(x, .04, z); s.add(r); if (sign) { sign.position.set(x, 3.4, z); sign.scale.setScalar(1.25); sign.castShadow = true; s.add(sign); G.push({ x, y: 3.4, z, c: g.color, s: 3.6, k: .55, w: 1.1 }); } const t = words(g.name, { size: .54, edge: '#1a1040' }); t.material.alphaTest = .04; t.material.depthWrite = true; t.position.set(x, sign ? 4.65 : 3.3, z); s.add(t); return { g, x, z, r, sign, t, c }; });
+    this.stations = [...GAMES, ...HOMES].map(g => { const [x, z] = g.at, c = new T.Color(g.color), r = rune(g.color, 1.9, 1.5), sign = g.sign && new T.Mesh(clay(g.sign), clayMat); r.position.set(x, .04, z); s.add(r); if (sign) { sign.position.set(x, 3.4, z); sign.scale.setScalar(1.25); sign.castShadow = true; s.add(sign); G.push({ x, y: 3.4, z, c: g.color, s: 3.6, k: .55, w: 1.1 }); } const t = words(tr(g.name), { size: .54, edge: '#1a1040' }); t.material.alphaTest = .04; t.material.depthWrite = true; t.position.set(x, sign ? 4.65 : 3.3, z); s.add(t); return { g, x, z, r, sign, t, c }; });
     // Арена, лабиринт, кольца, озеро, доска
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 + .39, x = 13.5 + Math.sin(a) * 4.5, z = -1 + Math.cos(a) * 4.3; if (Math.sin(a) < -.85) continue; b.add('pillar', x, 0, z, a, .72); F.post(x, z, .42); G.push({ x, y: 3.75, z, c: '#b57bff', s: 1.7, k: .9, w: 1 }); blobs.push([x, z, 1.2, .6]); b.add(clay([['gem', ['#7a3cff', '#e3c8ff'], 0, 0, 0, [.26, .42, .26]]]), x, 3.7, z); }
     const hedge = clay([['low', ['#0f4a2c', '#2f8f4a'], 0, .75, 0, [.72, .85, .72]], ['low', ['#14532f', '#3aa355'], .3, 1, .2, .5], ['low', ['#0f4a2c', '#2f8f4a'], -.3, .9, -.2, .52]]); const H = ['#########', '#...#...#', '#.#.#.#.#', '#.#...#.#', '#.#####.#', '#...#...#', '####.####']; H.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') b.add(hedge, -13 + (i - 4) * 1.15, 0, -21.6 + j * 1.02, i * 1.7 + j, 1); })); F.box(-13, -18.6, 5.3, 3.4); b.add('arch_gate', -13, 0, -15, 0, .85); G.push({ x: -13, y: 1.6, z: -15.4, c: '#8dff5a', s: 3.4, k: .7 }); blobs.push([-13, -18, 7, .45]);
@@ -171,6 +186,12 @@ export class Yard extends Mode {
   leave() { super.leave(); env.mist.value.w = 0; this.calm(); this.care = false; this.foes.clear(); this.builds.clear(); this.wonders.clear(); this.deeds.leave(); this.walker.detach(); this.still = 0; this.land.share(false); env.see.value.w = 0; for (const L of this.flares) this.land.light({ ...L, k: -L.now }); this.flares.forEach(L => { L.on?.(0); L.end?.(); }); this.flares = []; this.burn = 0; this.lamps.forEach(l => { l.busy = false; }); }
   // Облачко с репликой над персонажем
   bubble(text) { this.onNote?.(text, 1, false); }
+  localizeSigns() {
+    for (const { g, t } of this.stations) {
+      const sign = words(tr(g.name), { size: .54, edge: '#1a1040' });
+      t.material.map = sign.material.map; t.scale.copy(sign.scale); sign.material.dispose();
+    }
+  }
   walkOn() { this.title = 0; this.zoom(S.zoom); this.walker.attach(); this.wheel ??= addEventListener('wheel', e => { if (!this.title && this.eng.mode === this && e.target.id === 'c') { this.changeZoom(1 + clamp(e.deltaY, -60, 60) * .002); save(); } }, { passive: true }) ?? 1; }
   frameUp(w, h) { const a = w / h, t = Math.tan((this.title ? this.cam.fov : 45) * Math.PI / 360); this.dist = Math.max(a < 1 ? 16.5 : 13.5, (a < 1 ? 3.7 : 8) / (t * a)) * S.zoom; this.wide = a > 1; const d = this.dist; this.span = [d * .66 * a + 1, d * .89 + 2, d * .41 + 5]; }
   closeView() { return !this.title && !this.race && !this.care && !this.search && !this.wonders.trip; }
@@ -378,7 +399,7 @@ export class Yard extends Mode {
   showHand() {
     this.sleeve.visible = this.eyeMix > .94 && !this.ride && !this.builds.hold;
     if (!this.sleeve.visible) return;
-    const h = this.hero, c = this.cam, D = this.deeds, t = this.t, step = this.pace * Math.sin(11 * t);
+    const h = this.hero, c = this.cam, D = this.deeds, t = this.t, step = this.pace * this.stride;
     const pulse = Math.sin(Math.PI * clamp((D.wait - D.cool) / .36 || 0));
     c.updateMatrixWorld(); this.sleeve.matrix.copy(c.matrixWorld); this.sleeve.matrixWorldNeedsUpdate = true;
     const y = .48 / c.projectionMatrix.elements[5], x = y * c.aspect;
@@ -443,6 +464,7 @@ export class Yard extends Mode {
     }
     this.k = Math.min(1, (this.k ?? 1) + dt / 1.6); if (this.k < 1) { const e = 1 - Math.pow(1 - this.k, 3); c.position.lerp(to, e * .2 + (this.k > .9 ? .3 : 0)); this.cl.lerp(at, e * .22 + (this.k > .9 ? .3 : 0)); c.lookAt(this.cl); c.setViewOffset(this.w, this.h, this.off[0] * (1 - e), this.off[1] * (1 - e), this.w, this.h); } else { if (c.view?.enabled) c.clearViewOffset(); c.position.copy(to); c.lookAt(at);
       if (Math.abs(this.bank) > .0001) c.rotateZ(this.bank);
+      if (close) { c.translateX(this.sway); c.translateY(this.bob); }
     }
   }
 }

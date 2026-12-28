@@ -1,3 +1,4 @@
+import { S } from '../core/save.js';
 import { Board } from '../core/board.js';
 import { clamp } from '../core/engine.js';
 import { sfx, say } from '../core/sound.js';
@@ -14,7 +15,7 @@ export default class Radio extends Board {
       const img = this.pictures[id] = new Image();
       img.src = photo(this.eng,fig(id).m,undefined,160);
     }
-    this.question(task.q);
+    this.question(`<span translate="no">${task.q}</span>`);
   }
   arrange() {
     const { W, H, top, w, task } = this;
@@ -49,7 +50,9 @@ export default class Radio extends Board {
   down(x,y) {
     if (this.lock) return;
     if (Math.abs(y-this.send)<=24 && Math.abs(x-this.w/2)<78) {
-      if (this.dial>=0) this.transmit(); else this.speak();
+      if (this.dial>=0) this.transmit();
+      else if (S.lang === 'ru') this.speak();
+      else this.question(`<span translate="no">${this.task.q.split(' · ').map((word,i) => i === this.sent ? `<b>${word}</b>` : word).join(' · ')}</span>`);
     } else if (Math.abs(y-this.row)<Math.max(34,this.rh*.21)) {
       this.held = true; this.tune(x,true);
     }
@@ -95,7 +98,9 @@ export default class Radio extends Board {
       }
     }
     this.box(x+b*.25,mid-r,b*.5,2*r,12,'#10223c');
-    if (!task.listen) {
+    if (task.listen && S.lang !== 'ru') {
+      this.label(WORD[id][0], w/2, mid, Math.min(24,r), '#fff3af', b*.45);
+    } else if (!task.listen) {
       const img=this.pictures[id];
       if(img.complete) c.drawImage(img,w/2-r,mid-r,r*2,r*2);
     } else {

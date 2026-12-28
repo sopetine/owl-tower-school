@@ -36,8 +36,9 @@ export default class Cards extends Board {
     this.layout();
   }
   message(s) {
-    this.prompt = this.task.say = s;
-    if (this.hud.qEl.textContent !== s) {
+    this.task.say = s;
+    if (this.prompt !== s) {
+      this.prompt = s;
       this.hud.task(s,'text');
       const el = this.hud.taskEl;
       if (this.top && el.offsetTop + el.offsetHeight + 6 > this.top) this.layout();

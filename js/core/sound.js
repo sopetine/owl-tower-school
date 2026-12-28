@@ -63,7 +63,7 @@ export const hasLine = s => !!idx[key(s)];
 const recent = new Map();
 export function announce(text, voice) {
   const now = performance.now();
-  if (!S.voice || speaking || document.hidden || now < nextCall || now < (recent.get(text) ?? 0)) return;
+  if (S.lang !== 'ru' || !S.voice || speaking || document.hidden || now < nextCall || now < (recent.get(text) ?? 0)) return;
   for (const [k, until] of recent) if (until <= now) recent.delete(k);
   recent.set(text, now + 30000);
   const line = text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, '');
@@ -77,7 +77,7 @@ function speakingNow(on) {
 export function hush() { turn++; if (speaking) speakingNow(false); srcs.forEach(q => { q.onended = null; q.stop(); q.done(); }); srcs = []; window.speechSynthesis?.cancel(); }
 // parts: строка или список строк и чисел. Возвращает обещание, которое выполняется, когда фраза дослушана.
 export async function say(parts, { force = false, gap = .02, voice } = {}) {
-  if (!S.voice && !force) return;
+  if (S.lang !== 'ru' || (!S.voice && !force)) return;
   unlock(); hush(); const me = turn;
   speakingNow(true);
   try { await read(parts, me, gap, voice); }

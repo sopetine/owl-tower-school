@@ -1,4 +1,5 @@
 // Фотоохота использует только кадр игры. Снимки лежат отдельно от часто сохраняемого прогресса.
+import { tr } from './core/lang.js';
 import { V3, clamp, smooth } from './core/engine.js';
 import { P } from './core/save.js';
 import { dist, gap, gapZ, lift, near, nearZ } from './core/round.js';
@@ -161,7 +162,7 @@ function search(Y,a,back,go) {
       const angle = Math.atan2(gapZ(target.z-Y.pos.z) - (a.id==='post' ? 2.5 : 0),gap(target.x-Y.pos.x));
       arrow.style.transform = 'translate('+Math.cos(angle)*66+'px,'+Math.sin(angle)*66+'px) rotate('+angle+'rad)';
     }
-    const text = ready ? a.k ? 'Снять' : 'Открыть тайник' : 'Иди по стрелке';
+    const text = tr(ready ? a.k ? 'Снять' : 'Открыть тайник' : 'Иди по стрелке');
     if (tip.textContent !== text) tip.textContent = text;
   }
   function snap() {

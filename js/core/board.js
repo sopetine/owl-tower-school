@@ -1,4 +1,5 @@
 // Рисуем прямо в пикселях экрана. Жесты получает обычный холст игры под рисунком.
+import { tr } from './lang.js';
 import { T } from './engine.js';
 import { Game } from './game.js';
 import { sky } from './land.js';
@@ -54,7 +55,7 @@ export class Board extends Game {
   }
   label(str,x,y,size,color = '#fff',width = this.w,font = 'Text') {
     const c = this.c; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color;
-    c.font = '700 '+size+'px '+font+', sans-serif'; c.fillText(str,x,y,width);
+    c.font = '700 '+size+'px '+font+', sans-serif'; c.fillText(tr(str),x,y,width);
   }
   stroke(points,width,color) {
     const c = this.c; c.beginPath(); for (const [x,y] of points) c.lineTo(x,y);
