@@ -1,6 +1,6 @@
 // Земля и небо: снег с блёстками, брусчатка, лёд, пятна света от фонарей, северное сияние.
 import { T, clamp, lerp, rnd } from './engine.js';
-import { env, BEND } from './assets.js';
+import { env, BEND, groundMist } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const data = (a, n, rep = true, m = n) => { const t = new T.DataTexture(a, n, m); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function noiseTex(n = 256) { // бесшовный шум: r, g крупный, b средний, a мелкий
@@ -45,7 +45,8 @@ let NOISE, COB; export const noise = () => env.nz.value = NOISE ??= noiseTex();
 
 // Лист земли для холмов: рядом с героем клетка в метр, дальше крупнее. Углы всегда попадают в целые метры, поэтому холмы не дрожат
 function sheet() {
-  const L = []; for (let i = -100; i <= 100; i += Math.abs(i + .5) < 40 ? 1 : Math.abs(i + .5) < 64 ? 2 : 4) L.push(i); const n = L.length, p = [], ix = []; for (const z of L) for (const x of L) p.push(x, 0, z);
+  // Дальние кольца закрывают просвет под силуэтами вплоть до края камеры.
+  const L = [-288, -192, -144, -116]; for (let i = -100; i <= 100; i += Math.abs(i + .5) < 40 ? 1 : Math.abs(i + .5) < 64 ? 2 : 4) L.push(i); L.push(116, 144, 192, 288); const n = L.length, p = [], ix = []; for (const z of L) for (const x of L) p.push(x, 0, z);
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(ix); return g;
 }
 // Картинка рельефа для видеокарты: цвет земли и высота. Клетки без холмов белые и ровные
@@ -64,7 +65,7 @@ export class Land {
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * nz * 4); for (let o = 0, q = 0; o < n * nz; o++) { m[q++] = clamp(.5 - Math.min(sd[o], sr[o]) / 3) * 255; m[q++] = clamp(.5 - si[o] / 3) * 255; m[q++] = ao[o] * 255; m[q++] = clamp(.5 - sr[o] / 3) * 255; }
     this.ln = lights; this.lz = Math.round(lights * long / size); this.acc = new Float32Array(this.ln * this.lz * 3); this.ld = new Uint8Array(this.ln * this.lz * 4); this.lt = data(this.ld, this.ln, false, this.lz); const mask = data(m, n, false, nz); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { wetGarden: { value: 0 }, tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, tK: { value: null }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { foot: { value: new T.Vector4() }, uUp: env.up, uMist: env.mist, wetGarden: { value: 0 }, tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, tK: { value: null }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
@@ -75,7 +76,8 @@ export class Land {
 #ifdef HILL
  vec4 hq = HH(vW.xz); vHC = hq.rgb; vHN = vec3(HH(vW.xz - vec2(1., 0.)).a - HH(vW.xz + vec2(1., 0.)).a, 2., HH(vW.xz - vec2(0., 1.)).a - HH(vW.xz + vec2(0., 1.)).a); transformed.y += hq.a; vW.y += hq.a;
 #endif`);
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr, wetGarden; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + SHORE + '\n#endif\n' + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr, wetGarden, uUp; uniform vec4 foot, uMist; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + SHORE + '\n#endif\n' + s.fragmentShader
+        .replace('#include <fog_fragment>', groundMist('vW', 'tN'))
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
           vec3 snow = mix(s0, s1, clamp(n1.g * .7 + n2.g * .5, 0., 1.)), st = mix(c0, c1, cb.b * (.55 + .45 * cb.a)); vec4 n3 = vec4(.5), n4 = n3; if (gr > 0.) { n3 = texture2D(tN, q * vec2(1.7, 1.1)); n4 = texture2D(tN, q * vec2(4.9, 2.7) + n3.rg * .1); snow *= .34 + n4.a * .62 + n3.b * .62; snow = mix(snow, snow * vec3(1.35, 1.12, .66), smoothstep(.5, .78, n2.r) * .6); }
@@ -109,10 +111,17 @@ export class Land {
               }
               path *= 1. - dc; } }
           #endif
-           al *= 1. - m.b * vec3(.86, .82, .7); diffuseColor.rgb = al;
+           al *= 1. - m.b * vec3(.86, .82, .7);
+          #ifdef HILL
+            vec2 offset = (q - foot.xy) / max(.1, foot.z);
+            float rr = dot(offset, offset);
+            al *= 1. - foot.w * (.30 * (1. - smoothstep(0., .16, rr)) + .17 * (1. - smoothstep(.02, .69, rr)));
+          #endif
+          diffuseColor.rgb = al;
           vec2 sl = mix((n2.rg - .5) * .5 + (n1.rg - .5) * .5, (cb.rg - .5) * vec2(1.5), path) * (1. - ice * .8) + (n4.rg + n3.rg - 1.) * .55 * gr * (1. - path); gN = normalize(vec3(sl.x, 1., sl.y));
           #ifdef HILL
-            gN = normalize(hn + vec3(sl.x, 0., sl.y));
+            // Вдали мелкий рельеф брусчатки не должен мерцать.
+            gN = normalize(hn + vec3(sl.x, 0., sl.y) * (1. - .85 * smoothstep(.035, .24, px)));
           #endif
           
           vec2 g = mod(floor(q * 17.), 3400.); vec3 h3 = fract(vec3(g.xyx) * vec3(.1031, .1030, .0973)); h3 += dot(h3, h3.yxz + 33.33); h3 = fract((h3.xxy + h3.yzz) * h3.zyx); float h = h3.x, tw = pow(.5 + .5 * sin(h3.y * 900. + t * 2.2 + dot(cameraPosition.xz, vec2(2.0735, 1.2881))), 14.); vec2 f = fract(q * 17.) - .5 - (h3.yz - .5) * .7;
@@ -139,9 +148,9 @@ export class Land {
 }
 
 export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora = 1 } = {}) {
-  const m = new T.Mesh(new T.SphereGeometry(180, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { t: env.t, tN: { value: noise() }, a: { value: new T.Color(top) }, b: { value: new T.Color(mid) }, c: { value: new T.Color(low) }, k: { value: aurora }, summerSky: { value: new T.Vector4() } },
+  const m = new T.Mesh(new T.SphereGeometry(180, 40, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { t: env.t, tN: { value: noise() }, a: { value: new T.Color(top) }, b: { value: new T.Color(mid) }, c: { value: new T.Color(low) }, k: { value: aurora }, meteors: { value: false }, summerSky: { value: new T.Vector4() }, horizon: { value: new T.Vector4() } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 d; uniform sampler2D tN; uniform vec3 a, b, c; uniform float t, k; uniform vec4 summerSky;
+    fragmentShader: `varying vec3 d; uniform sampler2D tN; uniform vec3 a, b, c; uniform float t, k; uniform bool meteors; uniform vec4 summerSky, horizon;
       void main(){ vec3 q = normalize(d); float y = max(q.y, 0.), u = atan(q.x, -q.z); vec3 o = mix(c, b, smoothstep(0., .22, y)); o = mix(o, a, smoothstep(.15, .8, y));
         if(summerSky.x>0. && q.y>0.) {
           float dusk=summerSky.y, wet=summerSky.z, day=summerSky.x;
@@ -156,6 +165,19 @@ export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora 
         }
         vec2 g = vec2(u * 60., q.y * 70.), gi = floor(g); float h = fract(sin(dot(gi, vec2(12.99, 78.23))) * 43758.5); vec2 sp = fract(g) - .5 - (vec2(fract(h * 91.7), fract(h * 47.3)) - .5) * .6;
         float night = 1. - summerSky.x;
+        if (meteors && night > .05 && y > .055 && y < .55) {
+          float age = mod(t, 5.7);
+          if (age < 1.25) {
+            float seed = fract(floor(t / 5.7) * .618);
+            float dx = mod(u - seed * 6.283 - age * .75 + 1.55, 2.0944) - 1.0472;
+            float dy = y - .31 - .13 * seed + age * .21;
+            float tail = clamp(-dx, 0., .32);
+            float r = length(vec2(dx + tail, dy - tail * .28));
+            float fade = smoothstep(0., .14, age) * (1. - smoothstep(.75, 1.25, age));
+            o += night * fade * (1. - smoothstep(0., .32, tail)) * mix(vec3(2.5,2.1,1.4), vec3(.18,.55,1.5), smoothstep(0., .18, tail))
+               * (1. - smoothstep(0., .0035, r) + .23 * (1. - smoothstep(0., .016, r)));
+          }
+        }
         if (h > .93 && y > .02) {
           float pulse = .5 + .5 * sin(t * (1. + h * 3.) + h * 90.);
           float star = 1. - smoothstep(.015, .13, length(sp));
@@ -170,6 +192,7 @@ export function sky({ top = '#070620', mid = '#1c1a5c', low = '#5a3f9e', aurora 
         vec3 mo = normalize(vec3(-.42, .5, -.75)); float md = distance(q, mo);
         o += night * ((1. - smoothstep(.056, .062, md)) * vec3(1.9, 1.75, 1.5) * (.82 + .18 * texture2D(tN, q.xy * 2.).b)
           + exp(-md * 8.) * vec3(.34, .46, .78) + (1. - smoothstep(.0, .025, abs(md - .16))) * vec3(.045, .033, .07));
+        o = mix(o, horizon.rgb, horizon.a * (1. - smoothstep(.0, .115, y)));
         gl_FragColor = vec4(o, 1.); }` })); m.renderOrder = -10; m.frustumCulled = false; return m;
 }
 // Море облаков: одна плоскость, рельеф рисует шейдер. off двигает облака навстречу.

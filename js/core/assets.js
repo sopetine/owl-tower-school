@@ -6,7 +6,22 @@ import { near, nearZ } from './round.js';
 export const unzip = async u => { const r = await fetch(u + '.gz'); if (!r.ok) throw new Error(`${u}: ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
 export const loadGLB = async u => new GLTFLoader().parseAsync(await unzip(u), '');
 // see = где на экране герой: ели перед ним становятся прозрачными; nz = шум для фактуры, lm = карта света двора (её видят все предметы), ls = 1 / размер карты по x и z, 0 = карты нет; hill = высоты холмов (hs = 1, когда они есть), up = высота земли под героем
-export const env = { t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: new T.Vector2() }, hill: { value: null }, hs: { value: 0 }, up: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, bend: { value: new T.Vector2() } };
+// Вода, лучи и световые вывески исчезают вместе с поверхностью под ними.
+export function mistMaterial(options) {
+  const uniforms = { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...options.uniforms };
+  const fragmentShader = `uniform float fogNear, fogFar;
+    #define main paintSurface
+    ${options.fragmentShader}
+    #undef main
+    void main() {
+      float haze = smoothstep(fogNear, fogFar, 1. / gl_FragCoord.w);
+      if (haze >= 1.) discard;
+      paintSurface();
+      gl_FragColor.a *= 1. - haze;
+    }`;
+  return new T.ShaderMaterial({ ...options, uniforms, fragmentShader, fog: true });
+}
+export const env = { mist: { value: new T.Vector4() }, t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: new T.Vector2() }, hill: { value: null }, hs: { value: 0 }, up: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, bend: { value: new T.Vector2() } };
 // Изгиб мира (игра-бег): чем дальше вещь, тем сильнее её уводит по bend. В остальных сценах bend = 0
 export const BEND = '#include <project_vertex>\n float bz = max(0., -mvPosition.z - 9.); mvPosition.xy += uBend * bz * bz; gl_Position = projectionMatrix * mvPosition;', bend = m => { m.onBeforeCompile = s => { s.uniforms.uBend = env.bend; s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>', BEND); }; return m; };
 
@@ -27,9 +42,24 @@ const JOINT = `attribute vec4 limb, anim; vec3 jAt; mat3 jR;
   void joint(){ float k = floor(limb.w + .02), s = sin(anim.x), a = 0.; jAt = limb.xyz; jR = mat3(1.); if (k < .5) return;
     if (k < 4.5) a = k < 1.5 ? s * .75 * anim.y : k < 2.5 ? -s * .75 * anim.y : k < 3.5 ? -s * .6 * anim.y - anim.w * 2.5 : s * .6 * anim.y; else if (k < 6.5) a = (k < 5.5 ? 1. : -1.) * (s * .75 * anim.y + .15); else if (k < 7.5) a = sin(anim.x * .5) * .45; else a = anim.z;
     float c = cos(a); s = sin(a); jR = k < 4.5 ? mat3(1., 0., 0., 0., c, s, 0., -s, c) : k < 6.5 ? mat3(c, s, 0., -s, c, 0., 0., 0., 1.) : mat3(c, 0., -s, 0., 1., 0., s, 0., c); }\n`;
+// Дымка у земли: один рисунок на дорожках и предметах, плавно движется вместе с ветром.
+export function groundMist(position, noise) {
+  return `
+    #if defined(USE_FOG) && !defined(FOG_EXP2)
+      if (uMist.w > 0. && vFogDepth > 6.) {
+        vec3 world = ${position};
+        vec2 uv = world.xz / 80. + uMist.w * vec2(.006, -.002);
+        float drift = texture2D(${noise}, uv).g;
+        float layer = 1. - smoothstep(.3, 2.4 + drift * 3., world.y - uUp);
+        float density = smoothstep(6., 24., vFogDepth) * layer * (.035 + .17 * smoothstep(.28, .72, drift));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor + uMist.rgb * .16, density);
+      }
+    #endif
+    #include <fog_fragment>`;
+}
 export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false, wind = false } = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGust: env.t, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
+    Object.assign(s.uniforms, { uMist: env.mist, uGust: env.t, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
     s.vertexShader = (see ? 'uniform float uGust; uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vOP = position; vON = normal;
       vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); mat4 wm = modelMatrix;
@@ -37,8 +67,9 @@ export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = fa
         wm = modelMatrix * instanceMatrix;
       #endif
       ${wind ? 'transformed.x += .017 * max(position.y, 0.) * sin(uGust * 1.4 + wm[3].x * .42 + wm[3].z * .28);' : ''}
-      ${see ? 'vec2 io = wm[3].xz - uMe.xy; vHide = uMe.z * smoothstep(7., 5.5, io.y) * smoothstep(-.1, .7, io.y) * smoothstep(3.6, 2.4, abs(io.x)) * .8;' : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
-    s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uUp; uniform vec2 uLS; uniform vec4 uSee; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
+      ${see ? 'vec2 right = vec2(viewMatrix[0].x, viewMatrix[2].x), delta = wm[3].xz - uMe.xy; vec2 io = vec2(dot(delta, right), dot(delta, vec2(-right.y, right.x))); vHide = uMe.z * (1. - smoothstep(5.5, 7., io.y)) * smoothstep(-.1, .7, io.y) * (1. - smoothstep(2.4, 3.6, abs(io.x))) * .8;' : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
+    s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uUp; uniform vec2 uLS; uniform vec4 uSee, uMist; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
+      .replace('#include <fog_fragment>', groundMist('vWP', 'uNz'))
       .replace('#include <color_fragment>', `${see ? 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > (.14 + e) * smoothstep(.34, .56, vViewPosition.z / uSee.z)) discard; }' : ''} vec3 an = abs(vON); vec2 gu = an.y > an.x && an.y > an.z ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; float gd = length(vViewPosition); vec4 gz = textureLod(uNz, gu * .33, max(0., log2(gd * .047))), gf = textureLod(uNz, gu * 1.7 + .3, max(0., log2(gd * .24)));
         diffuseColor.rgb *= vTint.rgb * (1. + ((gz.b - .5) * .5 + (gf.a - .5) * .45) * ${grain.toFixed(2)});
         #ifdef USE_COLOR

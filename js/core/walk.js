@@ -4,11 +4,11 @@ const joy = document.createElement('div'); joy.id = 'joy'; joy.innerHTML = '<i><
 const KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 export class Walker {
   // free(x, z) = можно ли встать; bounds = [x0, z0, x1, z1] или одно число: столько метров вокруг героя
-  constructor(mode, { speed = 5.6, free, bounds, onTap } = {}) { Object.assign(this, { mode, speed, free, bounds, onTap, path: [], keys: new Set(), dir: V3(), on: true }); mode.multi = true; this.kd = e => { if (KEY[e.code]) { this.keys.add(e.code); this.path = []; e.preventDefault(); } }; this.ku = e => this.keys.delete(e.code); }
+  constructor(mode, { speed = 5.6, free, bounds, onTap } = {}) { Object.assign(this, { mode, speed, free, bounds, onTap, path: [], keys: new Set(), dir: V3(), on: true }); mode.multi = true; this.kd = e => { if (KEY[e.code]) { if (!this.keys.has(e.code)) this.axis = null; this.keys.add(e.code); this.path = []; e.preventDefault(); } }; this.ku = e => { if (this.keys.delete(e.code)) this.axis = null; }; }
   attach() { addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); document.body.append(joy); this.idle(); }
   idle() { joy.classList.remove('on'); joy.classList.toggle('rest', !!this.mode.stick); joy.firstChild.style.transform = ''; }
   detach() { removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); joy.remove(); this.stop(); }
-  stop() { this.ptr = null; this.path = []; this.keys.clear(); this.idle(); }
+  stop() { this.ptr = null; this.path = []; this.keys.clear(); this.axis = null; this.idle(); }
   down(x, y, e) { if (!this.on || this.ptr) return; this.ptr = { id: e.pointerId, x, y, x0: x, y0: y, t: performance.now(), moved: false, mouse: e.pointerType === 'mouse' }; }
   move(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; p.x = x; p.y = y; if (!p.moved && Math.hypot(x - p.x0, y - p.y0) > 12) { p.moved = true; this.path = []; if (!p.mouse) { joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; joy.classList.remove('rest'); joy.classList.add('on'); } } if (p.moved && !p.mouse) { const L = Math.hypot(x - p.x0, y - p.y0), m = 64; if (L > m) { p.x0 += (x - p.x0) * (1 - m / L); p.y0 += (y - p.y0) * (1 - m / L); joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; } } }
   up(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; if (!p.moved && performance.now() - p.t < 420) { const g = this.mode.ground(p.x, p.y); if (g && !this.onTap?.(p.x, p.y, g)) this.go(g.x, g.z); } this.ptr = null; this.idle(); }
@@ -26,9 +26,26 @@ export class Walker {
   want(dt) {
     let x = 0, z = 0, k = 1; const p = this.ptr, me = this.mode.pos; if (!this.on) return { x: 0, z: 0, v: 0 };
     if (this.keys.size) for (const c of this.keys) { x += KEY[c][0]; z += KEY[c][1]; }
-    else if (p && p.mouse && performance.now() - p.t > 220) { const g = this.mode.ground(p.x, p.y); if (g) { x = g.x - me.x; z = g.z - me.z; if (Math.hypot(x, z) < .4) x = z = 0; } this.path = []; }
+    else if (p && p.mouse && performance.now() - p.t > 220) {
+      // Пока мышь не сдвинулась, поворот камеры не меняет заданный курс.
+      if (this.mode.yaw != null && p.mx === p.x && p.my === p.y) { x = p.dx; z = p.dz; }
+      else {
+        const g = this.mode.ground(p.x, p.y);
+        if (g) { x = g.x - me.x; z = g.z - me.z; }
+        p.mx = p.x; p.my = p.y; p.dx = x; p.dz = z;
+      }
+      if (Math.hypot(x, z) < .4) x = z = 0;
+      this.path = [];
+    }
     else if (p?.moved && !p.mouse) { x = p.x - p.x0; z = p.y - p.y0; const L = Math.hypot(x, z), m = Math.min(L, 46); k = clamp((L - 6) / 40); joy.firstChild.style.transform = `translate(${x / (L || 1) * m}px,${z / (L || 1) * m}px)`; if (L < 8) x = z = 0; }
     else if (this.path.length) { const [a, b] = this.path[0]; x = a - me.x; z = b - me.z; const d = Math.hypot(x, z); if (d < (this.path.length > 1 ? .45 : .18)) { this.path.shift(); return this.want(dt); } if (this.path.length === 1) k = clamp(d / .8, .35, 1); this.stuck = (this.last ?? 1e9) - d < .004 ? (this.stuck || 0) + dt : 0; this.last = d; if (this.stuck > (this.patience ?? .5)) { this.path = []; this.stuck = 0; } }
+    // Фиксируем направление экрана до отпускания пальца, иначе камера уведёт бег по кругу.
+    if (this.mode.yaw != null && (this.keys.size || (p?.moved && !p.mouse))) {
+      const input = this.keys.size ? this : p;
+      if (!x && !z) { input.axis = null; return { x: 0, z: 0, v: 0 }; }
+      const angle = input.axis ??= this.mode.yaw, sn = Math.sin(angle), cs = Math.cos(angle);
+      [x, z] = [x * cs + z * sn, z * cs - x * sn];
+    }
     const L = Math.hypot(x, z); return L < 1e-4 ? { x: 0, z: 0, v: 0 } : { x: x / L * this.speed * k, z: z / L * this.speed * k, v: this.speed * k, dir: Math.atan2(x, z) };
   }
 }

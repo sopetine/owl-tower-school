@@ -17,15 +17,63 @@ export class Engine {
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.info.autoReset = false;
     this.q = 0; this.rest = 3; this.seen = { n: 0, t: 0, late: 0 }; this.iris = 1; this.to = 1; this.center = new T.Vector2(.5, .5);
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.ortho = new T.Camera();
-    this.down = pass('uniform float th; void main(){ vec3 c = (g(0.,0.) * 4. + g(-1.,-1.) + g(1.,1.) + g(1.,-1.) + g(-1.,1.)) / 8.; if (th > 0.) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(th, th * 2., m); c = min(c, 6.); } gl_FragColor = vec4(c, 1.); }', { th: 0 });
+    this.down = pass(`uniform float th, lens;
+      float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
+      vec3 tap(float x, float y){
+        vec3 c = g(x,y);
+        // Один некорректный пиксель не должен разрастаться на всех уровнях свечения.
+        if (th > 0. && (any(isnan(c)) || any(isinf(c)))) return vec3(0.);
+        // Сжимаем только очень яркие искры до смешивания с соседними пикселями.
+        if (lens > 0. && th > 0.) c /= 1. + .18 * max(0., peak(c) - 2.);
+        return c;
+      }
+      void main(){
+        vec3 c = (tap(0.,0.) * 4. + tap(-1.,-1.) + tap(1.,1.) + tap(1.,-1.) + tap(-1.,1.)) / 8.;
+        if (th > 0.) {
+          float m = peak(c);
+          if (lens > 0.) {
+            float light = mix(m, dot(c, vec3(.213,.715,.072)), .35);
+            c *= smoothstep(th * .74, th * 1.92, light);
+          } else c = min(c * smoothstep(th, th * 2., m), 6.);
+        }
+        gl_FragColor = vec4(c, 1.);
+      }`, { th: 0, lens: 0 });
     this.up = pass('uniform float k; void main(){ vec3 c = g(-2.,0.) + g(2.,0.) + g(0.,2.) + g(0.,-2.) + (g(-1.,1.) + g(1.,1.) + g(1.,-1.) + g(-1.,-1.)) * 2.; gl_FragColor = vec4(c / 12. * k, 1.); }', { k: 1 }); this.up.blending = T.AdditiveBlending; this.up.transparent = true;
-    this.fin = pass(`uniform sampler2D b; uniform float k, ex, vg, iris, asp, sat; uniform vec2 ic; uniform vec3 shade;
+    this.fin = pass(`uniform sampler2D b, depthMap; uniform vec3 focus; uniform float grain, warmth;
+      uniform float k, ex, vg, iris, asp, sat; uniform vec2 ic; uniform vec3 shade;
+      // Диск нерезкости растёт с обратной глубиной. Вблизи героя оставляем резкой и дорогу.
+      float coc(vec2 uv){
+        float depth = texture2D(depthMap, uv).r;
+        return max(0., 1. - (focus.z + 14.) * mix(1. / focus.x, 1. / focus.y, depth));
+      }
+      vec4 gatherFar(vec2 p, float blur){
+        vec2 uv = v + p * h * 2.;
+        // Ближний край не должен растекаться по дальнему фону.
+        float weight = smoothstep(.0, .86 * blur, coc(v + sign(p) * ceil(abs(p)) * h * 2.));
+        return vec4(texture2D(a, uv).rgb, 1.) * weight;
+      }
+      vec4 disk(vec2 p, float blur){
+        vec2 q = vec2(-p.y, p.x);
+        return gatherFar(p, blur) + gatherFar(q, blur) + gatherFar(-p, blur) + gatherFar(-q, blur);
+      }
       void main(){ vec3 base = texture2D(a, v).rgb, glow = texture2D(b, v).rgb * k;
+        if (focus.x > 0.) {
+          float blur = coc(v);
+          if (blur > .002) {
+            float r = min(3.4, .0021 / max(h.x, h.y)) * blur;
+            vec4 sum = vec4(base, 1.) + disk(vec2(.29, .06) * r, blur)
+              + disk(vec2(-.21, .49) * r, blur) * .88 + disk(vec2(.56, .42) * r, blur) * .68
+              + disk(vec2(.88, -.25) * r, blur) * .37;
+            base = mix(base, sum.rgb / sum.a, smoothstep(.0, .24, blur));
+          }
+        }
+        glow *= vec3(1. + .22 * warmth, 1. + .08 * warmth, 1.);
+        base *= vec3(1. + .06 * warmth, 1., 1. - .055 * warmth);
         vec3 c = (base + glow / (1. + .6 * max(base.r, max(base.g, base.b)))) * ex; c = clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.);
         float l = dot(c, vec3(.3, .59, .11)); c = mix(vec3(l), c, sat); c += shade * (1. - l) * (1. - l); vec2 q = v - .5; c *= 1. - vg * smoothstep(.12, .62, dot(q, q));
         if (iris < 1.) { vec2 d = (v - ic) * vec2(asp, 1.); float r = length(d) * (1. + .1 * cos(atan(d.y, d.x) * 5. - 1.57)), e = iris * iris * 1.9; c = mix(vec3(.02, .01, .06), c, smoothstep(e, e - .012, r)); c += vec3(1., .62, .2) * exp(-abs(r - e) * 45.) * min(1., iris * 6.); }
-        c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.); }`,
-      { b: null, k: .8, ex: 1, vg: .5, sat: 1.14, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
+        c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + grain) * 43758.5453) - .5) * (grain > 0. ? .032 : 1. / 255.), 1.); }`,
+      { b: null, depthMap: null, focus: V3(), grain: 0, warmth: 0, k: .8, ex: 1, vg: .5, sat: 1.14, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
     this.resize(); addEventListener('resize', () => this.resize());
     // Новый палец завершает жест прежнего, и предмет не зависает. Где нужны оба (multi), игра различает их сама
     for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => {
@@ -42,7 +90,8 @@ export class Engine {
   // Холст всегда полного размера, меняется только размер кадра внутри: поэтому смена чёткости не мигает
   sharp() {
     const { w, h } = this, [k, aa] = LEVELS[this.q], dpr = this.dpr = this.full * k; [this.rt, ...this.chain ?? []].forEach(r => r?.dispose());
-    const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, resolveDepthBuffer: false });
+    const W = Math.round(w * dpr), H = Math.round(h * dpr), o = { type: T.HalfFloatType, depthBuffer: false }; const depthTexture = this.mode?.look?.softFocus ? new T.DepthTexture(W, H) : null;
+    this.rt = new T.WebGLRenderTarget(W, H, { type: T.HalfFloatType, samples: aa, depthTexture, resolveDepthBuffer: !!depthTexture });
     this.chain = [1, 2, 3, 4, 5].map(i => new T.WebGLRenderTarget(Math.max(2, W >> i), Math.max(2, H >> i), o)); this.fin.uniforms.asp.value = w / h;
   }
   resetTiming() { this.frames = this.elapsed = this.calm = 0; this.warm = 3; }
@@ -54,12 +103,18 @@ export class Engine {
   // Переход между сценами: звёздная диафрагма закрывается, работа выполняется в темноте, затем открывается.
   async go(work, x = .5, y = .5) { this.center.set(x, 1 - y); this.to = 0; await new Promise(r => { this.shut = r; }); await work(); await new Promise(r => setTimeout(r, 60)); this.center.set(.5, .5); this.to = 1; }
   frame(now) {
-    const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms, c = this.chain; this.info = { ...g.info.render }; g.info.reset();
+    const raw = (now - this.last) / 1000; this.last = now; if (!this.mode) return; const dt = Math.min(raw, .05), m = this.mode, g = this.gl, u = this.fin.uniforms; this.info = { ...g.info.render }; g.info.reset();
     m.tick(dt); this.iris = clamp(this.iris + Math.sign(this.to - this.iris) * dt * 2.6); if (this.iris === 0 && this.shut) { const f = this.shut; this.shut = null; f(); }
     if (m.paper?.isConnected && this.iris === 1) return; // весь экран закрыт игровым полем
+    // Сохраняем текстуру глубины только для размытия дальнего плана.
+    if (!!this.rt.depthTexture !== !!m.look.softFocus) this.sharp();
+    const c = this.chain;
     m.hillUp?.(); g.setRenderTarget(this.rt); g.render(m.scene, m.cam); m.hillDown?.(); if (m.gala?.on) { g.autoClear = false; g.clearDepth(); g.render(m.gala.scene, m.gala.cam); g.autoClear = true; } this.drop(); const L = m.look;
-    this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < c.length; i++) this.draw(this.down, c[i - 1], c[i]);
-    g.autoClear = false; for (let i = c.length - 1; i > 0; i--) { this.up.uniforms.k.value = .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
+    this.down.uniforms.lens.value = L.lensLight ? 1 : 0; this.down.uniforms.th.value = L.th; this.draw(this.down, this.rt, c[0]); this.down.uniforms.th.value = 0; for (let i = 1; i < c.length; i++) this.draw(this.down, c[i - 1], c[i]);
+    g.autoClear = false; for (let i = c.length - 1; i > 0; i--) { this.up.uniforms.k.value = L.lensLight && i > 2 ? .71 : .85; this.draw(this.up, c[i], c[i - 1]); } g.autoClear = true;
+    u.depthMap.value = this.rt.depthTexture;
+    u.focus.value.set(L.softFocus && !m.gala?.on ? m.cam.near : 0, m.cam.far, L.focusDistance ?? 0);
+    u.grain.value = L.grain ? 1 + Math.floor(now / 50) % 127 : 0; u.warmth.value = L.warmGlow ? 1 : 0;
     u.b.value = c[0].texture; u.k.value = L.bloom; u.ex.value = L.ex; u.vg.value = L.vg; u.sat.value = L.sat ?? 1.14; u.iris.value = this.iris; this.draw(this.fin, this.rt, null); m.snapshot?.(g.domElement); this.adapt(raw);
   }
   // Ровные 30 кадров/с на телефоне — норма. Оцениваем несколько секунд после прогрева сцены.

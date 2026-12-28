@@ -8,7 +8,7 @@ import { Owl } from './core/owl.js';
 import { DRAKES, FOLK, BEASTS } from './data/folk.js';
 import { gap, dist, gapZ, lift } from './core/round.js';
 import { sfx } from './core/sound.js';
-import { P, save } from './core/save.js';
+import { P, S as settings, save } from './core/save.js';
 const Q = Math.PI / 2, LR = [-1, 1], GOLD = ['#b8801e', '#ffe08a'], WOOD = ['#5a3420', '#b8804c'];
 const wheel = (s, z) => [['half', ['#127a86', '#3fd0d4'], s * .72, .44, z, [.3, .46, .58]], ['tube', ['#1c1a24', '#3a3644'], s * .78, .34, z, [.34, .22, .34], [0, 0, Q]], ['tube', ['#c8c8d4', '#ffffff'], s * .9, .34, z, [.19, .04, .19], [0, 0, Q]]];
 const PARTS = {
@@ -98,9 +98,24 @@ export class Rides {
   // Расставить модель и седоков. up = высота
   place(dt, up, v) {
     const Y = this.Y, R = Y.ride, D = R.D, S = Y.sparks, t = Y.t, H = [Y.hero, Y.pal], p = Y.pos; let hop = 0; if (D.hop) { const run = clamp(v / 3); R.ph = (R.ph ?? 0) + dt * (run > .2 ? 1.75 : 0); const k = R.ph % 1; hop = Math.sin(k * Math.PI) * D.hop * run; if (k < (R.k0 ?? 0) && run > .2) { sfx.boing(); Y.shake = .05; S.ring(V3(p.x, .15, p.z), 18, { color: '#e6ecd8', solid: .8, kind: SMOKE, speed: 4, size: .5, a: .5 }); this.shock(p, 2.2, 3); } R.k0 = k; } if (D.gallop) hop = Math.abs(Math.sin(t * 7)) * .16 * clamp(v / 5);
-    R.up = Math.max(0, (R.up ?? 0) + (R.vy ?? 0) * dt); if (R.vy !== undefined) { R.vy -= 16 * dt; if (R.up <= 0 && R.vy < 0) { if (R.vy < -4) { sfx.boing(); this.shock(p, 3, 5); S.ring(V3(p.x, .2, p.z), 26, { color: '#c8f0ff', speed: 6, size: .4 }); } R.vy = undefined; R.up = 0; } } hop += R.up; Y.hopY = hop;
+    R.up = Math.max(0, (R.up ?? 0) + (R.vy ?? 0) * dt); if (R.vy !== undefined) { R.vy -= 16 * dt; if (R.up <= 0 && R.vy < 0) { if (R.vy < -4) { sfx.boing(); this.shock(p, 3, 5); S.ring(V3(p.x, .2, p.z), 26, { color: '#c8f0ff', speed: 6, size: .4 }); } R.vy = undefined; R.up = R.jumps = 0; } } hop += R.up; Y.hopY = hop;
     this.cars.forEach((m, i) => { let x = p.x, z = p.z, a = R.a; if (i) { const b = this.b, tx = p.x + Math.sin(R.a + 2.5) * 2.3, tz = p.z + Math.cos(R.a + 2.5) * 2.3; b.x = damp(b.x, tx, 4.5, dt); b.z = damp(b.z, tz, 4.5, dt); x = b.x; z = b.z; } const hill = Math.atan((lift(x + Math.sin(a), z + Math.cos(a)) - lift(x - Math.sin(a), z - Math.cos(a))) / 2); m.o.position.set(x, up + hop, z); m.o.rotation.set(-hill + (D.h > .9 ? clamp(v / D.v) * .1 + (D.hop ? 0 : Math.sin(t * 1.7 + i) * .025) : D.hop ? -Math.cos((R.ph ?? 0) % 1 * Math.PI) * .22 * clamp(v / 3) : 0), a + R.spin, -R.turn * (D.two ? .28 : .42) * clamp(v / 4) + (R.roll ?? 0)); m.o.updateMatrixWorld(true); });
     H.forEach((h, i) => { if (i && Y.race) return; const m = this.cars[i] ?? this.cars[0], q = i && D.two ? D.pal : D.seat, k = V3(...q); m.o.localToWorld(k); h.root.rotation.order = 'YXZ'; h.root.position.copy(k); h.root.rotation.set(m.o.rotation.x, m.o.rotation.y, m.o.rotation.z); }); if (D.two) { this.b.x = p.x - Math.sin(R.a) * 1.4 + Math.cos(R.a) * .8; this.b.z = p.z - Math.cos(R.a) * 1.4 - Math.sin(R.a) * .8; } this.cars.forEach((m, i) => m.update(dt, v, R.turn, H[i]));
+    // Две световые нити за крыльями. Шаг по расстоянию, чтобы след не рвался при редких кадрах.
+    if (settings.lightTrail && !Y.race && D.h > .9 && v > 3) {
+      const wing = .55 + (D.trail?.wide ?? 0) + .22 * Math.abs(R.turn);
+      R.wake ??= [];
+      for (const [i, side] of LR.entries()) {
+        const tip = this.cars[0].o.localToWorld(V3(side * wing, .36 + .09 * Math.sin(t * 5 + side), -.7));
+        const last = R.wake[i] ??= tip.clone(), dx = gap(tip.x - last.x), dz = gapZ(tip.z - last.z), dy = tip.y - last.y;
+        const d = Math.hypot(dx, dy, dz), count = d > 2 ? 1 : Math.floor(d / .11);
+        for (let j = 0; j < count; j++) {
+          const f = j / count;
+          S.add(tip.x - dx * f, tip.y - dy * f, tip.z - dz * f, { color: i ? '#ffbf69' : '#75eaff', size: .42, life: .36 + .14 * Math.abs(R.turn), a: .36, vy: .18 });
+        }
+        if (count) last.copy(tip);
+      }
+    } else R.wake = null;
     const L = D.trail; if (L && v > 1) for (const m of this.cars) for (let i = 0; i < (L.fan ? 6 : 1); i++) if (Math.random() < dt * 60 * L.rate * (L.fan ? .8 : 1)) { const k = V3((L.wide ?? .1) * rnd(-1, 1), L.y + (L.fan ? i * .13 : rnd(-.1, .1)), L.z); m.o.localToWorld(k); S.add(k.x, k.y, k.z, { color: L.fan ? L.c[i % L.c.length] : pick(L.c), kind: L.kind, size: L.fan ? .36 : rnd(.2, .42), life: L.fan ? 1.1 : rnd(.7, 1.3), spin: 4, vy: L.up ? rnd(.3, L.up) : rnd(-.3, .3), grav: L.grav ?? .5, solid: L.kind === LEAF ? .7 : 0 }); }
   }
   // Толчок по кругу: вещи отлетают, жители подпрыгивают

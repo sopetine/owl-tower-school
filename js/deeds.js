@@ -37,7 +37,7 @@ export class Deeds {
   // ——— Заклинание
   cast() {
     const Y = this.Y, id = this.spell, D = SPELLS[id], h = Y.hero, S = Y.sparks; if (this.cool > 0 || Y.title) return false; this.cool = this.wait = D.cool; const W = WANDS[P.wand] ?? WANDS.wand0, beam = id === 'light', c = beam ? W.c : undefined, kind = beam ? W.kind : STAR, L = D.all ? [] : this.aim(beam ? W.n ?? 1 : 1); if (Y.builds.hold) { const A = this.aim(12), q = A.find(o => o.r?.K.k.foe && !(o.r.good > 0)) ?? A[0], a = h.root.rotation.y; h.play('Swing', { speed: 2.4, half: true }); return Y.builds.toss(q ? this.at(q) : V3(Y.pos.x + Math.sin(a) * 9, .6, Y.pos.z + Math.cos(a) * 9), q?.r); }
-    if (L[0] && !Y.ride) { const p = this.at(L[0]); this.face = Math.atan2(p.x - Y.pos.x, p.z - Y.pos.z); this.faceT = .35; } h.play('Spellcast_Shoot', { speed: 1.9 }); sfx.spell(Math.floor(rnd(4))); const from = V3(), tip = () => { h.tip.getWorldPosition(from); S.burst(from, 12, { color: c ?? D.c, speed: 2.2, kind: id === 'frost' ? FLAKE : id === 'bubble' ? RING : STAR, size: .26, life: .5, spin: 5 }); S.add(from.x,from.y,from.z,{kind:RING, color:(c ?? D.c)[0], size:.34, life:.36, grow:2}); return from.clone(); };
+    if (L[0] && !Y.ride) { const p = this.at(L[0]); this.face = Math.atan2(p.x - Y.pos.x, p.z - Y.pos.z); this.faceT = .35; } h.play('Spellcast_Shoot', { speed: 1.9 }); sfx.spell(Math.floor(rnd(4))); const from = V3(), tip = () => { const k = Y.sleeve.visible ? .17 : 1; Y.wandPoint(from); S.burst(from, Y.sleeve.visible ? 5 : 12, { color: c ?? D.c, speed: 2.2 * k, kind: id === 'frost' ? FLAKE : id === 'bubble' ? RING : STAR, size: .26 * k, life: .5, spin: 5 }); S.add(from.x,from.y,from.z,{kind:RING, color:(c ?? D.c)[0], size:.34*k, life:.36, grow:2*k}); return from.clone(); };
     if (id === 'wind') { Y.after(.12, () => { tip(); const a = h.root.rotation.y; Y.magic.gale(V3(Y.pos.x + Math.sin(a), 0, Y.pos.z + Math.cos(a)), a, 12, p => { for (const q of this.around(p, 2.3)) this.whirl(q, p); }); }); return true; }
     if (id === 'dance') { Y.after(.12, () => this.party(V3(Y.pos.x, .4, Y.pos.z), 9)); return true; } if (id === 'stars') { Y.after(.12, () => { tip(); this.rain(Y.pos, 9); }); return true; }
     Y.after(.1, () => { const a = tip(); if (!L.length) { const r = h.root.rotation.y, to = V3(Y.pos.x + Math.sin(r) * 9, .5, Y.pos.z + Math.cos(r) * 9); Y.magic.bolt(id, a, () => to, { c, kind }).then(p => { Y.magic.boom(id, p, .8, c, kind); for (const q of this.around(p, id === 'fire' ? 3.6 : 1.4)) this.zap(id, q, p, true); }); return; }
@@ -84,10 +84,24 @@ export class Deeds {
   jump() {
     const Y = this.Y, h = Y.hero; if (Y.title || deepJump(Y)) return;
     if (['s_quad', 'd_sup'].includes(Y.wonders?.aura?.id)) { Y.wonders.drop(); Y.vy = 4; sfx.hop(); return; }
-    if (Y.ride) { if (Y.ride.vy === undefined && !(Y.ride.up > 0)) { Y.ride.vy = 7; Y.ride.up = .01; sfx.hop(); } return; }
-    if (Y.air > 0) { if (this.flip2) return; this.flip2 = 1; Y.vy = 7.2; sfx.whoosh(); sfx.chime(5); Y.tween(.55, k => { const a = smooth(k) * 6.283; h.body.rotation.x = a; h.body.position.set(0, .8 * (1 - Math.cos(a)), -.8 * Math.sin(a)); }).then(() => { h.body.rotation.x = 0; h.body.position.set(0, 0, 0); }); Y.sparks.ring(V3(Y.pos.x, Y.air + .4, Y.pos.z), 24, { color: '#8fd8ff', speed: 4.5, kind: STAR, spin: 4 }); } else { this.flip2 = 0; Y.leap(1.3); sfx.hop(); }
+    if (Y.ride) {
+      const R = Y.ride, jumps = R.up > 0 ? R.jumps ?? 1 : 0;
+      if (jumps >= 3) return;
+      R.jumps = jumps + 1; R.vy = 7; R.up = R.up || .01; sfx.hop();
+      if (jumps) sfx.chime(3 + jumps * 2);
+      return;
+    }
+    if (!Y.air) { Y.leap(1.3); sfx.hop(); return; }
+    if (this.extraJumps >= 2) return;
+    this.extraJumps = (this.extraJumps || 0) + 1;
+    if (this.extraJumps === 2) {
+      Y.vy = 7.6; sfx.whoosh(); sfx.chime(7);
+      Y.sparks.ring(V3(Y.pos.x, Y.air + .3, Y.pos.z), 32, { color: '#ffdc73', speed: 5, kind: STAR, spin: 6, vy: -1.6 });
+      return;
+    }
+    Y.vy = 7.2; sfx.whoosh(); sfx.chime(5); Y.tween(.55, k => { const a = smooth(k) * 6.283; h.body.rotation.x = a; h.body.position.set(0, .8 * (1 - Math.cos(a)), -.8 * Math.sin(a)); }).then(() => { h.body.rotation.x = 0; h.body.position.set(0, 0, 0); }); Y.sparks.ring(V3(Y.pos.x, Y.air + .4, Y.pos.z), 24, { color: '#8fd8ff', speed: 4.5, kind: STAR, spin: 4 });
   }
-  landed() { if (!this.flip2) return; this.flip2 = 0; const Y = this.Y, p = V3(Y.pos.x, .2, Y.pos.z); sfx.thud(); Y.shake = .1; Y.sparks.ring(p, 34, { color: '#cfe6ff', speed: 7, size: .4, life: .5 }); this.shock(Y.pos, 2.6, 5); }
+  landed() { if (!this.extraJumps) return; this.extraJumps = 0; const Y = this.Y, p = V3(Y.pos.x, .2, Y.pos.z); sfx.thud(); Y.shake = .1; Y.sparks.ring(p, 34, { color: '#cfe6ff', speed: 7, size: .4, life: .5 }); this.shock(Y.pos, 2.6, 5); }
   // ——— Кляксята
   pop(r, c) {
     if (r.gone > 0) return; const Y = this.Y, p = this.at({ r }), S = Y.sparks, ink = '#' + r.c.getHexString(), w = this.word(), mine = r.l && r.l === w?.[P.word.n]; r.gone = rnd(30, 55); r.seen = false; sfx.plop(1); sfx.giggle(); S.burst(p, 40, { color: [ink, ink, '#ffffff'], solid: .9, speed: 4.6, size: .4, life: 1, grav: 9, up: .7 }); S.burst(p, 20, { color: c ?? [ink, '#fff'], speed: 5, kind: STAR, spin: 5, life: 1 }); S.ring(V3(p.x, .1, p.z), 20, { color: ink, solid: .9, speed: 3.6, size: .5, life: .7 }); const g = this.tags.get(r); if (g) { this.tags.delete(r); Y.tween(.7, k => { g.position.y += .03; g.material.opacity = 1 - k; g.scale.multiplyScalar(mine ? 1.02 : .97); }).then(() => Y.scene.remove(g)); }
@@ -97,7 +111,7 @@ export class Deeds {
   word() { if (!P.word?.w) this.newWord(); return P.word.w.toUpperCase(); }
   letters(dt, t) {
     const Y = this.Y, w = this.word(), need = w[P.word.n], f = Y.focus, L = this.blots.filter(r => r.seen && !(r.gone > 0)); for (const r of L) if (!r.l) r.l = !L.some(q => q.l === need) || Math.random() < .35 ? need : pick(Math.random() < .5 ? [...w] : ABC); if (L.length && !L.some(q => q.l === need)) { const r = L.at(-1); r.l = need; }
-    for (const r of L) { let g = this.tags.get(r); if (g && g.l !== r.l) { Y.scene.remove(g); g = null; } if (!g) { g = words(r.l, { size: .72, color: '#ffffff', edge: '#2a1650' }); g.l = r.l; Y.scene.add(g); this.tags.set(r, g); } g.position.set(near(r.x, f.x), r.y + (r.dy ?? 0) + 1.42 + Math.sin(t * 3 + r.q) * .05, nearZ(r.z, f.z)); const on = r.l === need; g.material.color.setRGB(...(on ? [1.15, 1, .5] : [.82, .86, 1])); } for (const [r, g] of this.tags) if (!L.includes(r)) { Y.scene.remove(g); this.tags.delete(r); }
+    for (const r of L) { let g = this.tags.get(r); if (g && g.l !== r.l) { Y.scene.remove(g); g = null; } if (!g) { g = words(r.l, { size: .72, color: '#ffffff', edge: '#2a1650' }); g.material.alphaTest = .04; g.material.depthWrite = true; g.l = r.l; Y.scene.add(g); this.tags.set(r, g); } g.position.set(near(r.x, f.x), r.y + (r.dy ?? 0) + 1.42 + Math.sin(t * 3 + r.q) * .05, nearZ(r.z, f.z)); const on = r.l === need; g.material.color.setRGB(...(on ? [1.15, 1, .5] : [.82, .86, 1])); } for (const [r, g] of this.tags) if (!L.includes(r)) { Y.scene.remove(g); this.tags.delete(r); }
   }
   // Кляксёнок дразнится и брызгает чернилами
   tease(r) { const Y = this.Y, p = this.at({ r }), ink = '#' + r.c.getHexString(); Y.sparks.burst(p, 18, { color: [ink, '#fff'], solid: .9, speed: 3, size: .3, life: .8, grav: 8, up: .8 }); r.up = 1; if (Math.hypot(gap(r.x - Y.pos.x), gapZ(r.z - Y.pos.z)) < 1.6 && !Y.ride) { this.inky = 1.6; this.inkC = r.c; sfx.ink(); Y.hero.face('wow', 1); } }

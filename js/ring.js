@@ -2,7 +2,7 @@
 // Форма дороги = точки PTS, вершины = PEAK, миры = ZONES (цвет земли, свет, что растёт). Новый предмет = запись в grow своего мира.
 import { T, V3, rnd, pick, clamp, damp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
-import { clayMat, shinyMat } from './core/assets.js';
+import { mistMaterial, clayMat, shinyMat } from './core/assets.js';
 import { landAt, LANDS } from './far.js';
 import { STAR, SMOKE, FLAKE, GLOW, RING as BUB, LEAF, HEART } from './core/fx.js';
 import { SIZE, SX as WIDTH, FAR, EDGE, EZ, HILL, HUE3, gap, near, nearZ, wrap, lift } from './core/round.js';
@@ -164,7 +164,7 @@ export function plant(Y, { lit, lightMat }) {
   const chev = lit(CHEV); Y.pads = PADS.map(([m, e]) => { const p = road(m, e), a = road(m + 1, e), b = road(m - 1, e), o = mesh(chev, lightMat, p.x, p.z, p.a); o.rotation.x = -Math.atan((lift(a.x, a.z) - lift(b.x, b.z)) / 2); return { ...p, o, t: 0 }; });
   // Вершина: хрустальный пик, который видно отовсюду; луч уходит в небо
   { const [x, z] = TOP, g = clay([[0, 0, 2.6, 0], [.9, .3, 1.7, -.3], [-.9, .2, 1.8, .32], [.2, -.9, 1.4, .1], [-.3, .9, 1.2, -.1]].map(([a, b, h, t]) => ['gem', ['#5a8aff', '#f0faff'], a, h * .8, b, [h * .3, h, h * .3], [t * .6, 0, t]])); mesh(g, shinyMat, x, z, 0); F.post(x, z, 1.6);
-    const beam = new T.Mesh(new T.CylinderGeometry(2.2, .5, 46, 16, 1, true).translate(0, 25, 0), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, blending: T.AdditiveBlending, vertexShader: 'varying float y; varying vec3 n, v; void main(){ y = uv.y; vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float y; varying vec3 n, v; void main(){ float e = abs(dot(n, v)); gl_FragColor = vec4(vec3(.45, .75, 1.3) * e * e * (1. - y) * .5, 1.); }' })); beam.position.set(x, 0, z); s.add(beam); Y.lampAt({ x, y: 2, z, r: 13, c: '#8ac0ff', k: 1.8 });
+    const beam = new T.Mesh(new T.CylinderGeometry(2.2, .5, 46, 16, 1, true).translate(0, 25, 0), mistMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, blending: T.AdditiveBlending, vertexShader: 'varying float y; varying vec3 n, v; void main(){ y = uv.y; vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float y; varying vec3 n, v; void main(){ float e = abs(dot(n, v)); gl_FragColor = vec4(vec3(.45, .75, 1.3) * e * e * (1. - y) * .5, 1.); }' })); beam.position.set(x, 0, z); s.add(beam); Y.lampAt({ x, y: 2, z, r: 13, c: '#8ac0ff', k: 1.8 });
     Y.alive.push({ x, z, f: (dt, t) => { if (Math.random() < dt * 14) Y.sparks.add(x + rnd(-2, 2), rnd(.5, 4), z + rnd(-2, 2), { color: pick(['#a8d8ff', '#ffffff', '#d8c0ff']), kind: STAR, size: .35, life: 1.6, vy: .8, spin: 3 }); } }); }
 }
 // Воздух мира: туман, свет и летающие огоньки плавно меняются там, где герой. Вне кольца всё как раньше
