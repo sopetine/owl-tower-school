@@ -70,9 +70,10 @@ export class Yard extends Mode {
   lenses = {
     0: { name: 'Глаза', tip: 'Вид от первого лица с палочкой', tilt: .24, range: .36, turn: 9, eyes: true },
     1: { name: 'Сзади', tip: 'За спиной, взгляд вдаль', tilt: .16, range: .36, turn: 5.5 },
+    2: { name: 'Сверху', tip: 'Классический вид 2D без поворотов', tilt: .84, range: 1, turn: 5.5, top: true },
     4: { name: 'Рывок', tip: 'Ровный ракурс с плавным наклоном в поворотах', tilt: .34, range: .57, turn: 3.8, rush: true }
   };
-  lens = this.lenses[S.lens] ? S.lens : 4;
+  lens = this.lenses[S.lens] ? S.lens : 2;
   bank = 0;
   lean = 0;
   sway = 0;
@@ -80,6 +81,7 @@ export class Yard extends Mode {
   pace = 0;
   eyeMix = 0;
   yaw = 0;
+  turning = 0;
   framing = 0;
   range = 1;
   track(dt, w, speed) {
@@ -87,20 +89,30 @@ export class Yard extends Mode {
     const L = this.lenses[this.lens], free = this.closeView();
     // Выбор цели не управляет камерой. Направление задают ходьба, транспорт и сам выстрел.
     this.facing ??= this.hero.root.rotation.y;
-    const heading = this.ride?.a ?? (w.v > .1 ? w.dir : null);
-    if (!this.ride && this.deeds.faceT > 0) this.facing = this.deeds.face;
+    const firing = !this.ride && this.deeds.faceT > 0;
+    const manual = free && w.steer != null && !firing;
+    const heading = w.v > .1 ? this.ride?.a ?? w.dir : null;
+    if (firing) this.facing = this.deeds.face;
     // В пятом режиме мелкое дрожание пальца не меняет курс камеры (около 3°).
-    else if (heading != null && (!L.rush || Math.cos(heading - this.facing) < .9986)) this.facing = heading;
+    else if (!manual && heading != null && (!L.rush || Math.cos(heading - this.facing) < .9986)) this.facing = heading;
     this.pace = damp(this.pace, free ? clamp(speed / 6) : 0, 4, dt);
     const eyes = free && L.eyes ? 1 : 0;
     this.eyeMix = Math.abs(eyes - this.eyeMix) < .001 ? eyes : damp(this.eyeMix, eyes, 7, dt);
-    const delta = (free ? this.facing + Math.PI : 0) - this.yaw;
-    this.turning = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) * L.turn, -L.turn, L.turn);
+    const rate = manual ? 2.2 : L.turn;
+    if (manual) {
+      // Поворачиваем камеру только отклонением вбок. Ход назад не разворачивает экран.
+      const side = Math.abs(w.steer) < .06 ? 0 : w.steer;
+      this.turning = damp(clamp(this.turning, -rate, rate), -side * rate, 12, dt);
+    } else {
+      const delta = (free ? this.facing + Math.PI : 0) - this.yaw;
+      this.turning = clamp(Math.atan2(Math.sin(delta), Math.cos(delta)) * rate, -rate, rate);
+    }
     this.yaw += this.turning * dt;
+    if (manual) this.facing = this.yaw - Math.PI;
     // Руль начинает крен, а камера удерживает его, пока догоняет поворот.
     const ride = this.ride, mounted = ride || this.wonders.aura?.K.gear, flying = ride?.D.h > .9;
     const limit = flying ? .46 : mounted ? .33 : .135;
-    const follow = this.turning / L.turn, steer = ride ? .45 * ride.turn + .55 * follow : follow;
+    const follow = this.turning / rate, steer = ride && !manual ? .45 * ride.turn + .55 * follow : follow;
     const moving = free && w.v > .5 && !(this.deeds.faceT > 0);
     const bend = Math.sign(steer) * Math.tanh(2.3 * Math.max(0, Math.abs(steer) - .045));
     this.lean = damp(this.lean, moving ? limit * this.pace * bend : 0, 12, dt);
@@ -194,7 +206,7 @@ export class Yard extends Mode {
   }
   walkOn() { this.title = 0; this.zoom(S.zoom); this.walker.attach(); this.wheel ??= addEventListener('wheel', e => { if (!this.title && this.eng.mode === this && e.target.id === 'c') { this.changeZoom(1 + clamp(e.deltaY, -60, 60) * .002); save(); } }, { passive: true }) ?? 1; }
   frameUp(w, h) { const a = w / h, t = Math.tan((this.title ? this.cam.fov : 45) * Math.PI / 360); this.dist = Math.max(a < 1 ? 16.5 : 13.5, (a < 1 ? 3.7 : 8) / (t * a)) * S.zoom; this.wide = a > 1; const d = this.dist; this.span = [d * .66 * a + 1, d * .89 + 2, d * .41 + 5]; }
-  closeView() { return !this.title && !this.race && !this.care && !this.search && !this.wonders.trip; }
+  closeView() { return !this.lenses[this.lens].top && !this.title && !this.race && !this.care && !this.search && !this.wonders.trip; }
   reach() { return 43 + Math.min(16, (this.lift || 0) * 3) + (S.farView ? 15 : 0); }
   // Видимая часть мира: только в ней рисуются ели, жители и вещи
   view(m = 0) { if (this.title) return this.wide ? [-26, -33, 32, 10] : [-14, -28, 19, 10]; if (this.closeView()) {

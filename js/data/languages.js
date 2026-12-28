@@ -2745,6 +2745,8 @@ export default {
   "Сбито:": ["Cut:", "Cięcie:"],
   "Свернусь клубком!": ["I'll curl up!", "Ja się zwinę!"],
   "Сверхскорость!": ["Superspeed!", "Superspeed!"],
+  "Сверху": ["Top view", "Z góry"],
+  "Классический вид 2D без поворотов": ["Classic 2D view without rotation", "Klasyczny widok 2D bez obrotów"],
   "Сверху темы, где ошибок больше. Проценты считаются по последним ответам с первой попытки. Задания с ошибкой игра сама возвращает позже.": ["Topics with more mistakes are shown first. Scores use recent first attempts. Missed questions appear again later.", "Na górze są tematy z największą liczbą błędów. Wyniki dotyczą ostatnich pierwszych prób. Pytania z błędną odpowiedzią wracają później."],
   "Свет погас, зато всё светится!": ["The lights are out, but everything is shining!", "Światła zgasły, ale wszystko świeci!"],
   "Светлый олень": ["Light deer", "Jeleń lekki"],
