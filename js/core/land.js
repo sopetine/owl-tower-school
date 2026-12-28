@@ -1,8 +1,8 @@
 // Земля и небо: снег с блёстками, брусчатка, лёд, пятна света от фонарей, северное сияние.
-import { T, clamp, lerp, rnd } from './engine.js';
+import { T, MAX_ANISOTROPY, clamp, lerp, rnd } from './engine.js';
 import { env, BEND, groundMist } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const data = (a, n, rep = true, m = n) => { const t = new T.DataTexture(a, n, m); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
+const data = (a, n, rep = true, m = n) => { const t = new T.DataTexture(a, n, m); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = MAX_ANISOTROPY; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function noiseTex(n = 256) { // бесшовный шум: r, g крупный, b средний, a мелкий
   const a = new Uint8Array(n * n * 4), layer = (oct, f0) => { const gr = []; for (let o = 0; o < oct; o++) gr.push(Array.from({ length: (f0 << o) ** 2 }, R)); return (x, y) => { let s = 0, w = 0; for (let o = 0; o < oct; o++) { const f = f0 << o, X = x / n * f, Y = y / n * f, i = X | 0, j = Y | 0, u = (X - i) ** 2 * (3 - 2 * (X - i)), v = (Y - j) ** 2 * (3 - 2 * (Y - j)), g = (p, q) => gr[o][(q % f) * f + p % f], k = .5 ** o; s += k * lerp(lerp(g(i, j), g(i + 1, j), u), lerp(g(i, j + 1), g(i + 1, j + 1), u), v); w += k; } return s / w; }; };
   const L = [layer(5, 4), layer(5, 5), layer(4, 16), layer(2, 64)]; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let k = 0; k < 4; k++) a[(y * n + x) * 4 + k] = clamp((L[k](x, y) - .5) * 1.7 + .5) * 255; return data(a, n);

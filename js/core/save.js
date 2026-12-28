@@ -1,7 +1,7 @@
 // Сохранение на устройстве: общие настройки и отдельный прогресс каждого ребёнка.
 const KEY = 'owl-tower-v2', today = () => new Date().toLocaleDateString('ru-RU');
 const kid = (hero, grade) => ({ hero, grade, name: '', coins: 0, stars: 0, steps: {}, stats: {}, retry: {}, best: {}, potions: [], owned: ['none', 'robe0'], hat: 'none', robe: 'robe0', wand: 'wand0', spell: 'light', pet: 'pet0', trail: 'trail0', ride: '', word: null, day: '', zoo: {}, rest: {}, met: [], bags: {}, quest: {}, seen: {} });
-const fresh = () => ({ who: -1, sound: true, music: true, voice: true, slow: false, full: true, zoom: 1.3, mist: true, fireflies: true, meteors: true, lightTrail: true, cameraZoom: [100, 100], kids: [kid('lada', 2), kid('tim', 0)] });
+const fresh = () => ({ who: -1, sound: true, music: true, voice: true, slow: false, full: true, zoom: 1.3, farView: true, mist: true, fireflies: true, meteors: true, lightTrail: true, cameraZoom: [100, 100], kids: [kid('lada', 2), kid('tim', 0)] });
 let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* испорченное сохранение: начинаем заново */ }
 export const S = { ...fresh(), ...s, kids: fresh().kids.map((k, i) => ({ ...k, ...s.kids?.[i] })) };
 export let P = S.kids[Math.max(0, S.who)];

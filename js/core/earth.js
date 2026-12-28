@@ -1,5 +1,5 @@
 // Земля: материки, страны, океаны и природные зоны. Очертания: Natural Earth (общественное достояние), файл делает tools/earth.py.
-import { T, clamp } from './engine.js';
+import { T, MAX_ANISOTROPY, clamp } from './engine.js';
 import { unzip } from './assets.js';
 export const W = 1440, H = 720, map = new Uint8Array(W * H); // номер страны в клетке, 0 = вода
 export const LANDS = ['', 'Евразия', 'Африка', 'Северная Америка', 'Южная Америка', 'Австралия', 'Антарктида', 'Океания'];
@@ -36,6 +36,6 @@ function picture(w) {
   return px;
 }
 const pics = {};
-export function texture(w = 360) { if (pics[w]) return pics[w]; const t = pics[w] = new T.DataTexture(new Uint8Array(w * w * 2), w, w / 2); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = T.RepeatWrapping; t.anisotropy = 4; ready.then(() => { t.image.data.set(picture(w)); t.needsUpdate = true; }); return t; }
+export function texture(w = 720) { if (pics[w]) return pics[w]; const t = pics[w] = new T.DataTexture(new Uint8Array(w * w * 2), w, w / 2); t.colorSpace = T.SRGBColorSpace; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.wrapS = T.RepeatWrapping; t.anisotropy = MAX_ANISOTROPY; ready.then(() => { t.image.data.set(picture(w)); t.needsUpdate = true; }); return t; }
 // Глобус: суша с картинки, океан от бирюзового у берега до синего
-export function earth(w = 360, Mat = T.MeshLambertMaterial) { const m = new Mat({ map: texture(w) }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 mp = texture2D(map, vMapUv); float cw = fwidth(mp.a) * .8 + .004, ld = smoothstep(.5 - cw, .5 + cw, mp.a); vec3 sea = mix(vec3(.012, .06, .24), vec3(.03, .3, .5), smoothstep(.1, .5, mp.a)); diffuseColor.rgb = mix(sea, mp.rgb, ld) * (1. - .45 * smoothstep(cw * 2.5, 0., abs(mp.a - .5)));'); }; m.customProgramCacheKey = () => 'earth'; return m; }
+export function earth(w = 720, Mat = T.MeshLambertMaterial) { const m = new Mat({ map: texture(w) }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 mp = texture2D(map, vMapUv); float cw = fwidth(mp.a) * .8 + .004, ld = smoothstep(.5 - cw, .5 + cw, mp.a); vec3 sea = mix(vec3(.012, .06, .24), vec3(.03, .3, .5), smoothstep(.1, .5, mp.a)); diffuseColor.rgb = mix(sea, mp.rgb, ld) * (1. - .45 * smoothstep(cw * 2.5, 0., abs(mp.a - .5)));'); }; m.customProgramCacheKey = () => 'earth'; return m; }

@@ -1,8 +1,8 @@
 // Эффекты: частицы, снег, следы, рунные круги, надписи.
-import { T, rnd, pick } from './engine.js';
+import { T, MAX_ANISOTROPY, rnd, pick } from './engine.js';
 import { env } from './assets.js';
 import { near, nearZ, lift } from './round.js';
-export function paint(w, h, f, repeat) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+export function paint(w, h, f, repeat) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = MAX_ANISOTROPY; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
 const radial = (g, x, y, r, stops) => { const a = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([k, c]) => a.addColorStop(k, c)); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); };
 export const GLOW = 0, STAR = 1, SMOKE = 2, FLAKE = 3, HEART = 4, NOTE = 5, LEAF = 6, RING = 7;
 const atlas = paint(1024, 128, g => {

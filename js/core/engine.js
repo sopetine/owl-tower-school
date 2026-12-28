@@ -1,6 +1,8 @@
 // Рендер: кадр в HDR → свечение → цвет и виньетка. Чёткость сама подстраивается под устройство.
 import * as T from 'three';
 export { T };
+// При загрузке текстуры Three.js ограничивает запрос возможностями видеокарты.
+export const MAX_ANISOTROPY = Infinity;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, damp = (a, b, s, dt) => lerp(a, b, 1 - Math.exp(-s * dt));
 export const smooth = k => k * k * (3 - 2 * k), back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, line = k => k;
 export const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), int = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[Math.floor(Math.random() * a.length)];

@@ -282,11 +282,21 @@ export class Yard extends Mode {
     this.sky.material.uniforms.horizon.value.set(tint.r, tint.g, tint.b, this.title ? 0 : 1); }
   // Холмы. Вся жизнь на карте идёт по плоской земле, а перед самым рисованием каждая фигура поднимается на высоту холма под ней и сразу после опускается
   hillUp() {
-    // Прячем модель только на время отрисовки, не меняя состояние героя в мире.
-    if (this.eyeMix > .78 && this.hero.root.visible) { this.hiddenHero = this.hero.root; this.hiddenHero.visible = false; }
+    // Внутри транспорта не видны его корпус и седоки. После кадра возвращаем модели в мир.
+    const hidden = this.hiddenRiders ??= [];
+    if (this.eyeMix > (this.ride ? .55 : .78)) {
+      if (this.hero.root.visible) hidden.push(this.hero.root);
+      if (this.ride) {
+        const mount = this.rides.cars[0].o;
+        if (mount.visible) hidden.push(mount);
+        if (this.ride.D.two && this.pal.root.visible) hidden.push(this.pal.root);
+      }
+      for (const o of hidden) o.visible = false;
+    }
     const U = this.risen ??= []; U.length = 0; for (const o of this.scene.children) { if (!o.matrixAutoUpdate || o.isInstancedMesh || o.isPoints || o === this.sky || o === this.moon || o === this.moon.target || o === this.land.mesh) continue; const h = lift(o.position.x, o.position.z); if (h) { o.position.y += h; U.push(o, h); } } }
   hillDown() {
-    if (this.hiddenHero) { this.hiddenHero.visible = true; this.hiddenHero = null; }
+    for (const o of this.hiddenRiders) o.visible = true;
+    this.hiddenRiders.length = 0;
     const U = this.risen; for (let i = 0; i < U.length; i += 2) U[i].position.y -= U[i + 1]; U.length = 0; }
   // Точка земли под пальцем: на холме луч встречает её раньше
   ground(x, y, h = 0) { let k = this.gy, g; for (let i = 0; i < 7; i++) { g = super.ground(x, y, h + k); if (!g || this.title) return g; const n = lift(g.x, g.z); if (Math.abs(n - k) < .06) break; k += (n - k) * .7; } return g.setY(h); }
@@ -417,9 +427,17 @@ export class Yard extends Mode {
     const clearance = Math.max(0, lift(to.x, to.z) + 2 - to.y);
     to.y += clearance; if (steady) at.y += clearance;
     if (this.eyeMix > .001) {
-      const root = this.hero.root.position, eye = this.hero.eyes[0].getWorldPosition(V3());
-      this.eyeHeight = damp(this.eyeHeight ?? eye.y - root.y, eye.y - root.y, 6, dt);
-      eye.set(root.x - sn * .18, root.y + this.eyeHeight + lift(root.x, root.z), root.z - cs * .18);
+      const eye = V3();
+      if (this.ride) {
+        const { seat, eye: [height, forward] } = this.ride.D;
+        const p = this.rides.cars[0].o.position;
+        eye.set(p.x - sn * forward - cs * seat[0], p.y + height + lift(p.x, p.z), p.z - cs * forward + sn * seat[0]);
+      } else {
+        const root = this.hero.root.position;
+        this.hero.eyes[0].getWorldPosition(eye);
+        this.eyeHeight = damp(this.eyeHeight ?? eye.y - root.y, eye.y - root.y, 6, dt);
+        eye.set(root.x - sn * .18, root.y + this.eyeHeight + lift(root.x, root.z), root.z - cs * .18);
+      }
       to.lerp(eye, this.eyeMix);
       at.lerp(eye.add(V3(-sn * 5, -.85, -cs * 5)), this.eyeMix);
     }
