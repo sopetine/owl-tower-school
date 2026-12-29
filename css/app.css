@@ -260,3 +260,11 @@ body:has(.why.top) .meters { opacity: 0; } .meters { transition: opacity .2s; po
 .lang-choice { width: 100%; margin-top: 8px; background: #49366e; }
 .lang-choice .i:last-child:not(:first-child) { margin-left: auto; }
 .languages [aria-pressed=true] { background: linear-gradient(#ffe9a1, #ffb53c); border-color: #fff3bd; color: #34204d; }
+/* Кубогорье: полоска блоков и мастерская */
+.cubes { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 5px; padding: 5px; max-width: min(520px, calc(100vw - 20px)); border-radius: 18px; background: var(--glass); border: 1.5px solid var(--line); z-index: 4; pointer-events: auto; }
+.cubes .row { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; } .cubes button { position: relative; flex: none; width: 46px; height: 46px; border-radius: 13px; border: 2px solid transparent; background: rgba(255, 255, 255, .12); color: var(--c, #fff); display: grid; place-items: center; font-size: 21px; } .cubes .on { border-color: #ffe08a; background: rgba(255, 224, 138, .24); }
+.cubes b { position: absolute; right: 3px; bottom: 0; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.cube { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(160deg, var(--a) 45%, var(--b) 46%); outline: 1.5px dashed rgba(255, 255, 255, .5); outline-offset: -4px; }
+.bench { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 6; width: min(400px, calc(100vw - 24px)); max-height: min(56vh, 420px); overflow: auto; touch-action: pan-y; pointer-events: auto; padding: 12px; border-radius: 22px; background: #241a4aee; border: 1.5px solid var(--line); display: grid; gap: 7px; color: #fff; } .bench h3 { margin: 0 4px; font-size: 20px; }
+.bench button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border-radius: 14px; border: 0; background: rgba(255, 255, 255, .13); color: #fff; text-align: left; font-size: 17px; } .bench small { display: block; font-size: 14px; opacity: .85; } .bench .no { opacity: .5; }
+@media (max-aspect-ratio: 1/1) { .cubes { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 208px); } .bench { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 276px); max-height: 44vh; } }

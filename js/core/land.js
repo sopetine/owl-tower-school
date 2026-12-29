@@ -69,7 +69,7 @@ export class Land {
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
- uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(560., 400.)); return texelFetch(tH, ivec2(i), 0); }
+ uniform sampler2D tH; varying vec3 vHN, vHC; vec4 HH(vec2 p){ vec2 i = mod(floor(p + .5) - vec2(-75., -275.), vec2(810., 400.)); return texelFetch(tH, ivec2(i), 0); }
 #endif
 ` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
  vW = (modelMatrix * vec4(transformed, 1.)).xyz;
@@ -93,14 +93,14 @@ export class Land {
           if (ice > .01) ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;
           vec3 al = mix(mix(snow, st, path), ic, ice); float ci = 0.; vec3 se = vec3(0.);
           #ifdef HILL
-            vec2 cw = vec2(mod(q.x + 75., 560.) - 75., mod(q.y + 275., 400.) - 275.); ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
+            vec2 cw = vec2(mod(q.x + 75., 810.) - 75., mod(q.y + 275., 400.) - 275.); if (cw.x > 496. && cw.x < 608.) discard; ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
             if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
           #endif
           #ifdef HILL
             { float ga = smoothstep(230., 233., cw.x) * smoothstep(344., 341., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); if (sp0 > .01) { float ri, rr = vor(vec2((cw.x + cw.y) * .95, vW.y * 1.25) + n1.rg * 1.4, ri); vec3 cl = mix(vec3(.5, .43, .35), vec3(.98, .88, .72), ri * .6 + n2.g * .4); cl *= .6 + .44 * smoothstep(.0, .2, rr); cl *= .88 + .14 * sin(vW.y * 1.9 + n1.r * 6.); cl = mix(cl, vec3(.74, .45, .28), smoothstep(.58, .78, n1.b) * .45); cl = mix(cl, vec3(.3, .44, .2), smoothstep(.6, .72, n2.r) * .5); cl = mix(cl, vec3(.9, .95, 1.) * (.82 + .18 * sin(vW.y * 9. + n1.r * 9.)), step(.97, min(vHC.r, vHC.b))); gg = mix(gg, cl, sp0); } al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
           #endif
           #ifdef HILL
-            { float dc = smoothstep(344., 346., cw.x); if (dc > 0.) { vec3 way = mix(mix(vec3(.5, .36, .2), vec3(.82, .64, .4), n2.g * .7 + n1.b * .3), snow * .92, smoothstep(-168., -178., cw.y)); al = mix(al, way, path * dc * .9);
+            { float dc = smoothstep(344., 346., cw.x) * smoothstep(484., 482., cw.x); if (dc > 0.) { vec3 way = mix(mix(vec3(.5, .36, .2), vec3(.82, .64, .4), n2.g * .7 + n1.b * .3), snow * .92, smoothstep(-168., -178., cw.y)); al = mix(al, way, path * dc * .9);
               if (cw.y > -174.) {
                 float k = dc * smoothstep(-174.,-165.,cw.y);
                 float shade = texture2D(tN, cw*.026 + vec2(t*.004, t*.001)).g;

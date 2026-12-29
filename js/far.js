@@ -3,12 +3,13 @@
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clouds } from './core/land.js';
-import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, deep, deck, lift, wrap, wrapZ, gap, gapZ, noise } from './core/round.js';
+import { SX, SZ, EDGE, EZ, FAR, HILL, HUE3, DECKS, CUBE, deep, deck, lift, wrap, wrapZ, gap, gapZ, noise } from './core/round.js';
 import { TBILISI } from './tbilisi.js';
 import { CIRCUS } from './circus.js';
 import { ANTALYA, gulfStep } from './antalya.js';
 import { DACHA } from './dacha.js';
-export const LANDS = [TBILISI, CIRCUS, ANTALYA, DACHA], ABYSS = -26, SEA = -9;
+import { KUBO, generate, height } from './kubo.js';
+export const LANDS = [TBILISI, CIRCUS, ANTALYA, DACHA, KUBO], ABYSS = -26, SEA = -9;
 const soft = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, END = EDGE + SX;
 export { noise };
 // Сколько метров до края мира, внутри больше нуля
@@ -18,6 +19,7 @@ export const landAt = (x, z) => { x = wrap(x); z = wrapZ(z); return x < FAR + 8 
 export const RAILS = [[FAR - 1.5, 62.4, TBILISI.box[0] + 3, 62.4, 4.4, 0], [TBILISI.box[2] - 3, 62.4, 336, 62.4, 4.4, 0], [END - 12, 62.4, END + 1.5, 62.4, 4.4, 0]], EAST = [TBILISI.box[2] - 4, 0, ANTALYA.box[0] + 4, 0, 5.4, 0], GATE = [FAR - 1.5, 0, TBILISI.box[0] + 4, 0, 5.4, 0];
 
 export function farShape() {
+  generate();
   // У моста в цирк старый склон опускается до моста
   for (let z = -108; z < -84; z++) for (let x = 108; x < FAR; x++) { const o = (z - EZ) * SX + x - EDGE, k = soft(108, 119, x) * (1 - soft(4, 11, Math.abs(z + 96))); HILL[o] *= 1 - k; }
   const c = new T.Color(), rock = new T.Color('#8a7a9a');
@@ -27,11 +29,12 @@ export function farShape() {
     for (const L of LANDS) { const e = inside(L.box, x, z); if (e < -4) continue; const k = soft(-1.5, 2.2, e + (n - .5) * 4); h += (L.h(x, z) - h) * k; if (k > .3) L.hue(x, z, c); }
     HILL[o] = h; HUE3[o * 3] = c.r; HUE3[o * 3 + 1] = c.g; HUE3[o * 3 + 2] = c.b;
   }
+  CUBE.h = height;
   DECKS.push(GATE, EAST, ...RAILS, ...LANDS.flatMap(L => L.decks));
 }
 // Крутые обрывы не пускают: одинаковые клетки подряд сливаются в одну стену
 export function cliffs(F) {
-  for (let x = FAR - 1; x < END + 1; x += 2) { let a = null; const end = z => { if (a !== null) F.box(x, (a + z) / 2 - 1, 1, (z - a) / 2, 0, 2); a = null; }; for (let z = EZ + 1; z <= EZ + SZ + 1; z += 2) { const q = [deep(x - 1, z - 1), deep(x + 1, z - 1), deep(x - 1, z + 1), deep(x + 1, z + 1)], top = Math.max(...q), bad = z < EZ + SZ && top - Math.min(...q) > 2.7 && top > -2.4 && deck(x, z, .9) === null; if (bad) a ??= z; else end(z); } }
+  for (let x = FAR - 1; x < END + 1; x += 2) { if (x > CUBE.a - 3 && x < CUBE.b + 3) continue; let a = null; const end = z => { if (a !== null) F.box(x, (a + z) / 2 - 1, 1, (z - a) / 2, 0, 2); a = null; }; for (let z = EZ + 1; z <= EZ + SZ + 1; z += 2) { const q = [deep(x - 1, z - 1), deep(x + 1, z - 1), deep(x - 1, z + 1), deep(x + 1, z + 1)], top = Math.max(...q), bad = z < EZ + SZ && top - Math.min(...q) > 2.7 && top > -2.4 && deck(x, z, .9) === null; if (bad) a ??= z; else end(z); } }
 }
 // Всё, что стоит у пропасти: перила, каменный мост, виадуки, летающие островки, море облаков
 export function plantFar(Y) {

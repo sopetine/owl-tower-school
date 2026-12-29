@@ -22,10 +22,13 @@ import { ARTISTS } from './data/circus.js';
 import { SEASIDE } from './data/antalya.js';
 import { vista } from './dacha-day.js';
 import { COUNTRY } from './data/dacha.js';
+import { CUBERS } from './data/kubo.js';
 import { circusPose } from './circus-life.js';
 import { gearOff, swimPose, wade } from './antalya-life.js';
 import { Wonders } from './wonders.js';
 import { cottageTap } from './dacha-yard.js';
+import { cubeWalk, showCubes } from './kubo.js';
+import { cubeTap } from './kubo-dig.js';
 import { Foes, place } from './foes.js';
 import { Builds } from './builds.js';
 import { build, lightMat, PLACES, ROADS, SQUARES, LAKES, LIGHTS, RAIL, TOWN, PEAKS } from './world.js';
@@ -167,7 +170,7 @@ export class Yard extends Mode {
     b.build(s); this.clean.build(s); this.town.build(s); this.townS.build(s); for (const g of G) g.y += lift(g.x, g.z); this.glows = new Glows(s, G); for (const L of this.early) this.shine(L); this.early = null;
     // Вещи, которые можно катать, жители, находки, поезд, мельница
     this.toys = new Toys(s, F, toyKinds()); for (const [k, x, z, q] of TOYS) this.toys.add(k, x, z, q); for (let i = 0; i < 11; i++) { const a = i * .75 + 1, r = rnd(2.5, 3.4); this.toys.add('gift' + i % 3, Math.sin(a) * r, -1 + Math.cos(a) * r, rnd(.75, 1.15)); }
-    this.wonders = new Wonders(this); place(this); for (const k of NORTH) k.at = seat(k.zone, k.n, 3.4); this.crowd = new Crowd(s, [...FOLK, ...NORTH, ...CITIZENS, ...ARTISTS, ...SEASIDE, ...COUNTRY, ...FOES], { free: this.free, sparks: this.sparks, on: (k, r) => this.greet(k, r) }); this.tracked = this.crowd.all.filter(r => ['cat','unicorn','hippo'].includes(r.K.k.id)); this.finds = new Finds(this); this.train = new Train(this); this.rides = new Rides(this); this.deeds = new Deeds(this); this.foes = new Foes(this); this.builds = new Builds(this); { const [x, z, r, k] = this.fan, n = 'building_windmill_yellow/building_windmill_top_fan_yellow', o = this.vane = new T.Mesh(geo(n), propMat), a = V3(0, .96, .33).multiplyScalar(k).applyAxisAngle(V3(0, 1, 0), r); o.position.set(x + a.x, a.y, z + a.z); o.rotation.set(0, r, 0, 'YXZ'); o.scale.setScalar(k); o.castShadow = true; s.add(o); }
+    this.wonders = new Wonders(this); place(this); for (const k of NORTH) k.at = seat(k.zone, k.n, 3.4); this.crowd = new Crowd(s, [...FOLK, ...NORTH, ...CITIZENS, ...ARTISTS, ...SEASIDE, ...COUNTRY, ...CUBERS, ...FOES], { free: this.free, sparks: this.sparks, on: (k, r) => this.greet(k, r) }); this.tracked = this.crowd.all.filter(r => ['cat','unicorn','hippo'].includes(r.K.k.id)); this.finds = new Finds(this); this.train = new Train(this); this.rides = new Rides(this); this.deeds = new Deeds(this); this.foes = new Foes(this); this.builds = new Builds(this); { const [x, z, r, k] = this.fan, n = 'building_windmill_yellow/building_windmill_top_fan_yellow', o = this.vane = new T.Mesh(geo(n), propMat), a = V3(0, .96, .33).multiplyScalar(k).applyAxisAngle(V3(0, 1, 0), r); o.position.set(x + a.x, a.y, z + a.z); o.rotation.set(0, r, 0, 'YXZ'); o.scale.setScalar(k); o.castShadow = true; s.add(o); }
     this.man = new T.Mesh(clay(SNOWMAN), clayMat); this.man.position.set(-3.9, 0, 9.2); this.man.rotation.y = .5; this.man.castShadow = true; s.add(this.man); F.post(-3.9, 9.2, .7);
     this.ladle = new T.Mesh(clay([['tube', ['#7a4a28', '#c98a4e'], 0, .75, 0, [.05, 1.7, .05]], ['ball', '#e2b04a', 0, 1.62, 0, .09]]), clayMat); this.ladle.castShadow = true; s.add(this.ladle); // черпак сам мешает зелье
     // Рука в пространстве камеры. Палочка берёт модель и цвет из наряда героя.
@@ -241,7 +244,7 @@ export class Yard extends Mode {
     if (c.right === k) return;
     c.left = -k; c.right = k; c.top = k * 1.3; c.bottom = -k * 1.3; c.updateProjectionMatrix(); }
   tap(x, y, g) {
-    if (this.search) return false;
+    if (this.search) return false; if (!this.race && cubeTap(this, x, y)) return true;
     if (!this.race && (cottageTap(this,x,y) || discover(this,x,y) || petAnimal(this,x,y))) return true;
     for (const t of this.stations) if (dist(g, t) < 2.2) { this.sparks.ring(V3(t.x,1.2,t.z),16,{ kind:STAR, speed:2, color:'#ffe08a', size:.22 }); if (this.near === t) this.onEnter?.(t.g); else this.walker.go(near(t.x, g.x), nearZ(t.z, g.z) + .4); return true; } if (Math.hypot(g.x + 3.9, g.z - 9) < 1.3) { this.jolly = 1; sfx.boing(); this.onTalk?.('snowman'); return true; }
     if (Math.hypot(g.x - this.pos.x, g.z - this.pos.z) > 13) return false; const lamp = this.lamps.findIndex(l => { if (dist(l, this.pos) > 13) return false; const q = this.screen(V3(l.lx, 2.6, l.z)); return Math.hypot(q.x - x, q.y - y) < 34; }); if (lamp >= 0) { this.kindle(lamp); return true; }
@@ -258,7 +261,7 @@ export class Yard extends Mode {
     this.moon.shadow.autoUpdate = !this.title; if (this.title) this.moon.shadow.needsUpdate = !this.seen || !this.beat;
     const ice = this.title ? 0 : LAKES.some(([x, z, r]) => Math.hypot(gap(this.pos.x - x), gapZ(this.pos.z - z)) < r), R = this.ride, A = R?.D.h > .9 ? R : null, C = this.charm; const wet = this.wonders ? wade(this.wonders) : 1; this.walker.speed = R ? R.D.v : 5.6 * wet * (C?.id === 'fast' ? 1.75 : C?.id === 'tiny' ? 1.2 : ice ? 1.25 : 1); const w = this.title ? { x: 0, z: 0, v: 0 } : this.race ? this.race.want(dt, this.walker.want(dt)) : this.wonders.move(this.foes.sway(this.walker.want(dt), dt), dt), b = this.body, v = b.linvel(), p = b.translation(), soft = ice ? 1.5 : Math.max(2.2, 14 - (1 - Math.min(1, wet)) * 34), go = R && this.rides.drive(dt, w, p); if (this.slick !== wet < 1) { this.slick = wet < 1; b.collider(0).setFrictionCombineRule(this.slick ? 1 : 0); } // в воде пол физики не тормозит (1 = берём меньшее трение)
     if (A && this.ride) { b.setLinvel({ x: 0, y: 0, z: 0 }, false); this.phys.step(dt); } else { b.setLinvel(R ? { x: R.vx, y: Math.min(v.y, 1), z: R.vz } : { x: damp(v.x, w.x, soft, dt), y: Math.min(v.y, 1), z: damp(v.z, w.z, soft, dt) }, true); this.phys.step(dt); Object.assign(p, b.translation()); if (R) { const q = b.linvel(); R.vx = q.x; R.vz = q.z; } }
-    const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
+    if (!this.title && cubeWalk(this, p)) b.setTranslation(p, true); const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
     const still = this.still || 0;
     this.still = !this.title && sp < .6 && !w.v && !this.wonders.trip ? still + dt : 0;
     if (this.air > 0 || this.vy > 0) { this.vy -= 15 * this.builds.grav * dt; this.air = Math.max(0, this.air + this.vy * dt); if (!this.air) { this.vy = 0; this.puff(this.pos, 12); sfx.step(); this.deeds.landed(); } } const up = this.lift = damp(this.lift ?? 0, this.rides.height(t), this.race?.hopY > .05 ? 18 : this.ride ? 2.4 : 3.4, dt); if (R?.all && this.ride === R) this.onRide?.(R);
@@ -315,6 +318,7 @@ export class Yard extends Mode {
     this.sky.material.uniforms.horizon.value.set(tint.r, tint.g, tint.b, this.title ? 0 : 1); }
   // Холмы. Вся жизнь на карте идёт по плоской земле, а перед самым рисованием каждая фигура поднимается на высоту холма под ней и сразу после опускается
   hillUp() {
+    showCubes(this, !this.title && this.focus.x > 420);
     // Внутри транспорта не видны его корпус и седоки. После кадра возвращаем модели в мир.
     const hidden = this.hiddenRiders ??= [];
     if (this.eyeMix > (this.ride ? .55 : .78)) {

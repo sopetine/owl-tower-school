@@ -11,6 +11,7 @@ import { P, save } from './core/save.js';
 import { gap, near, gapZ, nearZ } from './core/round.js';
 import { bag } from './core/learn.js';
 import { sfx } from './core/sound.js';
+import { inside } from './kubo.js';
 import { Tama } from './tama.js';
 import { zoo } from './data/zoo.js';
 // Слова, которые возвращают буквами кляксята: словарные для школы и короткие для малышей
@@ -91,7 +92,7 @@ export class Deeds {
       if (jumps) sfx.chime(3 + jumps * 2);
       return;
     }
-    if (!Y.air) { Y.leap(1.3); sfx.hop(); return; }
+    if (!Y.air) { Y.leap(P.cube?.boots && inside(Y.pos.x) ? 2.5 : 1.3); sfx.hop(); return; }
     if (this.extraJumps >= 2) return;
     this.extraJumps = (this.extraJumps || 0) + 1;
     if (this.extraJumps === 2) {
