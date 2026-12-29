@@ -131,8 +131,8 @@ export default class Radio extends Board {
       this.oval(u,send,21,21,'#ffa657'); this.oval(u,send,17,17,'#402d45');
       this.stroke([[u,send],[u+12*Math.sin(a),send-12*Math.cos(a)]],3,'#ffedbf');
     }
-    this.button(w/2,send,Math.min(156,b*.49),dial<0 ? 'Слушать' : this.sent===n ? 'В эфире!' : 'Передать');
-    if (d>285) this.label(dial<0 ? 'Веди по шкале' : WORD[task.opts[dial]][0],w/2,(row+sh/2+send-22)/2,18,'#fff3af');
+    this.button(w/2,send,Math.min(156,b*.49),dial<0 ? 'Слушать' : this.sent===n ? 'В эфире! Не чихать!' : 'Передать');
+    if (d>285) this.label(dial<0 ? 'Веди по шкале! Тише, там кто-то шепчет!' : WORD[task.opts[dial]][0],w/2,(row+sh/2+send-22)/2,18,'#fff3af');
     if (t-this.flash<.6) {
       const a=(t-this.flash)*60;
       for(let i=0;i<12;i++) this.oval(w/2+Math.cos(i*2.4)*a,mid+Math.sin(i*2.4)*a,3,3,'#ffffbf');

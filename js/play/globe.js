@@ -52,7 +52,7 @@ export const SHOW = [
   // Музыка Земли: материки и океаны загораются по нотам
   async (d, F) => { const o = F.o, U = d.U, y0 = d.yaw, tune = [0, 2, 4, 7, 5, 4, 2, 4, 5, 7, 4, 2, 0, 4, 2, 0, 7, 7], c = RAIN.map(q => new T.Color(q)); d.free = o; d.pull = 1; d.dance(); await d.leap(o, V3(0, d.topY, .2), 1.35); let was = -1; await d.tween(5.6, k => { const i = Math.min(tune.length - 1, Math.floor(k * tune.length)), u = k * tune.length - i; d.yaw = y0 + k * 12.566; if (i !== was) { was = i; sfx.note(tune[i]); sfx.dong(tune[i] % 5); const L = PARTS.filter(p => p[0] !== U.sel.value && dir(...p[3]).applyQuaternion(d.turn.quaternion).z > .3); U.sel.value = pick(L)[0]; U.hc.value.copy(c[i % 7]); d.sparks.ring(V3(0, C0.y, .2), 26, { color: RAIN[i % 7], speed: 5, size: .34, kind: STAR }); d.shake = .03; } U.amt.value = 2.2 * (1 - u * .7); o.position.y = d.topY + Math.abs(Math.sin(k * tune.length * 3.14)) * .35; o.rotation.y = Math.sin(k * 26) * .7; if (Math.random() < .5) d.sparks.add(rnd(-2, 2), rnd(-1, 2.8), 2.6, { color: pick(RAIN), kind: NOTE, size: .46, life: 1.4, vy: 1.4, vx: rnd(-.6, .6) }); }, line); d.yaw = y0; U.amt.value = 0; U.hc.value.set('#ffd24a'); d.sparks.fireworks(V3(0, 3.4, 0), 5, .25, d); await d.wait(1); d.pull = 0; await d.puff(o); },
 ];
-const toastOnce = d => { if (d.told) return; d.told = 1; d.hud.task('Лопай шарики пальцем!', 'text'); };
+const toastOnce = d => { if (d.told) return; d.told = 1; d.hud.task('Лопай шарики пальцем! Чпок, и ещё чпок!', 'text'); };
 
 export default class Globe extends Game {
   constructor() {

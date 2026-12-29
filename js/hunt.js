@@ -11,17 +11,17 @@ import { PLACES } from './world.js';
 import { face } from './shop.js';
 
 const hunt = [
-  ['cat','yard','Кто крадётся на мягких лапках?',.65],
-  ['post','yard','Кто несёт письмо над двором?',0],
-  ['unicorn','forest','У кого грива цвета радуги?',1.16],
-  ['deer','forest','Чьи рога сияют в лесу?',1.22],
-  ['dragonet','dragons','Кто прыгает в долине и пускает огонь?',.42],
-  ['dragon','dragon','Кто сторожит золото на горе?',1.18],
+  ['cat','yard','Кто крадётся на мягких лапках? Топ… топ… упс, ваза!',.65],
+  ['post','yard','Кто несёт письмо над двором и ни разу не чихнул?',0],
+  ['unicorn','forest','У кого грива цвета радуги? Не у парикмахера!',1.16],
+  ['deer','forest','Чьи рога сияют в лесу? Люстра туда не заходила!',1.22],
+  ['dragonet','dragons','Кто прыгает в долине и пускает огонь? Не чайник!',.42],
+  ['dragon','dragon','Кто сторожит золото на горе и храпит?',1.18],
 ].map(([id, place, hint, y]) => ({ id, place, hint, y, k: FOLK.find(k => k.id === id) }));
 const secrets = [
-  { id: 'snow', name: 'Снежный вальс', place: 'yard', hint: 'Пощекочи снеговика во дворе', x: -3.9, y: 1.15, z: 9, icon: 'frost', color: '#b2ebff' },
-  { id: 'pearl', name: 'Лунная жемчужина', place: 'lake', hint: 'Коснись тёмной воды в проруби', x: 50, y: .1, z: 51, icon: 'water', color: '#8dffec' },
-  { id: 'gold', name: 'Искра дракона', place: 'dragon', hint: 'Коснись золота у горы дракона', x: 17.6, y: 1, z: -55.5, icon: 'stars', color: '#ffd36b' }
+  { id: 'snow', name: 'Снежный вальс', place: 'yard', hint: 'Пощекочи снеговика во дворе. Он сам просил!', x: -3.9, y: 1.15, z: 9, icon: 'frost', color: '#b2ebff' },
+  { id: 'pearl', name: 'Лунная жемчужина', place: 'lake', hint: 'Коснись тёмной воды в проруби. Она не кусается!', x: 50, y: .1, z: 51, icon: 'water', color: '#8dffec' },
+  { id: 'gold', name: 'Искра дракона', place: 'dragon', hint: 'Коснись золота у горы дракона. Он вроде спит!', x: 17.6, y: 1, z: -55.5, icon: 'stars', color: '#ffd36b' }
 ];
 const friends = [...hunt, {id:'g_dog',y:.77}, {id:'phoenix',y:0}, {id:'drake',y:1.58}, {id:'stud',y:1}, {id:'girl',y:1}];
 const all = [...hunt, ...secrets], found = a => !!P.explored?.[a.id], key = a => 'owl-shot-' + P.hero + '-' + a.id;
@@ -34,7 +34,7 @@ function reward(a, x, y) {
   (P.explored ??= {})[a.id] = 1;
   const done = all.every(found);
   coins((a.k ? 5 : 10) + (done ? 25 : 0), x, y);
-  if (done) { sfx.win(); toast('Весь альбом собран! Ещё 25 монет!'); }
+  if (done) { sfx.win(); toast('Весь альбом собран! Ещё 25 монет! Альбом больше не закрывается!'); }
 }
 
 // Секреты можно открыть и без задания, встретив их на прогулке.

@@ -49,5 +49,5 @@ export class Finds {
     }
   }
   drop(q) { this.Y.scene.remove(q.o); this.list.splice(this.list.indexOf(q), 1); }
-  take(q) { const Y = this.Y, p = q.o.position.clone(), f = q.f; this.drop(q); Y.deeds.tama.did('finds'); Y.sparks.burst(p, 26, { color: [f.c, '#fff2b8'], speed: 3.6, kind: STAR, spin: 5, life: 1.2 }); Y.sparks.ring(p, 14, { color: f.c, speed: 3, size: .24 }); if (f.n) Y.onCoin?.(f.n, p); f.act?.(Y, p, Y.wonders); if (f.wear) Y.wonders.wear(f.wear); if (f.name) Y.onCharm?.(f.name); if (f.charm) Y.drink(pick(Object.keys(CHARMS))); if (f.hop || f.fly) Y.joy(f.yes ?? (f.fly ? 'Золотой летун пойман!' : 'Шоколадный лягушонок пойман!'), p); }
+  take(q) { const Y = this.Y, p = q.o.position.clone(), f = q.f; this.drop(q); Y.deeds.tama.did('finds'); Y.sparks.burst(p, 26, { color: [f.c, '#fff2b8'], speed: 3.6, kind: STAR, spin: 5, life: 1.2 }); Y.sparks.ring(p, 14, { color: f.c, speed: 3, size: .24 }); if (f.n) Y.onCoin?.(f.n, p); f.act?.(Y, p, Y.wonders); if (f.wear) Y.wonders.wear(f.wear); if (f.name) Y.onCharm?.(f.name); if (f.charm) Y.drink(pick(Object.keys(CHARMS))); if (f.hop || f.fly) Y.joy(f.yes ?? (f.fly ? 'Золотой летун пойман! А как он вертелся!' : 'Шоколадный лягушонок пойман! Лапы липкие!'), p); }
 }

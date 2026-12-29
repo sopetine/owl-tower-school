@@ -45,7 +45,7 @@ export default class Bank extends Lesson {
   need(i) { if (i < 1) return false; const j = i - 1; return this.done[j] === undefined && (this.cur[j] < this.below(j) || this.cur[j] === 0 && this.need(j)); }
   // Занять у разряда i для i − 1
   async lend(i, quiet) {
-    if (this.busy) return; if (!quiet) { if (i < 1) return toast('Занимаем у соседа слева'); if (!this.need(i)) return toast('Здесь пока хватает, занимать не нужно'); if (!this.cur[i]) return toast('Здесь пусто. Займи у следующего соседа'); }
+    if (this.busy) return; if (!quiet) { if (i < 1) return toast('Занимаем у соседа слева! Вежливо, со стуком!'); if (!this.need(i)) return toast('Здесь пока хватает, занимать не нужно! Соседи спят!'); if (!this.cur[i]) return toast('Здесь пусто. Займи у следующего соседа! Тут только паутинка!'); }
     this.busy = true; const T0 = this.token, o = this.items[i][this.count[i] - 1], a = o.position.clone(), b = V3(X[i - 1], 1.5, .4); this.cur[i]--; this.cur[i - 1] += 10; this.lent[i] = true; this.in[i - 1] = 1; sfx.creak(); const c = this.cart.position;
     c.x = X[i]; await this.tween(quiet ? .3 : .75, k => { c.x = X[i] + (X[i - 1] - X[i]) * k; if (k < .75) o.position.lerpVectors(a, V3(c.x, .5, 1.2), Math.min(1, k * 4)); else o.position.lerpVectors(V3(c.x, .5, 1.2), b, (k - .75) * 4); }, line); if (T0 !== this.token) return;
     sfx.merge(); this.sparks.burst(b, 34, { color: ['#ffd24a', '#fff'], speed: 3.4, kind: STAR, spin: 5 }); this.pile(i, this.cur[i]); this.pile(i - 1, this.cur[i - 1]); this.busy = false; this.draw();

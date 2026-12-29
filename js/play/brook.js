@@ -100,7 +100,7 @@ export default class Brook extends Board {
     this.oval(-15,-4,10,4,'#ff853e',.56); this.oval(-15,4,10,4,'#ff853e',-.56);
     this.oval(3,0,15,10,'#ff7629'); this.oval(2,0,5,10,'#ffeed1',-.18); this.oval(11,-2,3,3,'#34223a'); c.restore();
     if (path.length===1 || this.block>t) {
-      const msg=this.block>t ? 'Обойди камень' : 'Веди от рыбки', b=Math.max(this.top+14,y-r*1.98);
+      const msg=this.block>t ? 'Обойди камень! Он спит!' : 'Веди от рыбки! Она штурман!', b=Math.max(this.top+14,y-r*1.98);
       this.box(x-62,b-14,124,28,14,'#704126'); this.label(msg,x,b,16);
     }
     this.beds.forEach(([a,b],i) => {

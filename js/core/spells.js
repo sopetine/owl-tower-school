@@ -6,16 +6,16 @@ import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, LEAF, RING, film, glow } from '.
 import { sfx } from './sound.js';
 // cost = цена в лавке, cool = отдых в секундах, v = скорость полёта, arc = дуга; all = действует вокруг героя, а не летит в цель
 export const SPELLS = {
-  light: { name: 'Луч света', about: 'Зажигает, будит и толкает', c: ['#ffe28a', '#ffffff', '#ffb84a'], cost: 0, cool: .25, v: 30 },
-  frost: { name: 'Заморозка', about: 'Ледяная глыба на три секунды', c: ['#8fdcff', '#ffffff', '#5ab8f0'], cost: 40, cool: .4, v: 24 },
-  bubble: { name: 'Пузырь', about: 'Уносит вверх в мыльном пузыре', c: ['#c8f0ff', '#ffc8f0', '#ffffff'], cost: 60, cool: .4, v: 11 },
-  lift: { name: 'Невесомость', about: 'Поднимает и кружит в воздухе', c: ['#c08aff', '#ffffff', '#8a7aff'], cost: 80, cool: .4, v: 18 },
-  size: { name: 'Великан и кроха', about: 'То огромный, то крошечный', c: ['#8dff7a', '#fff6a0', '#ff8ad0'], cost: 100, cool: .5, v: 18 },
-  change: { name: 'Превращение', about: 'Был волшебник, стала тыква', c: ['#ff9ae0', '#8affd0', '#ffe07a'], cost: 130, cool: .6, v: 16 },
-  fire: { name: 'Огненный шар', about: 'Большой взрыв с искрами', c: ['#ff7a2a', '#ffe07a', '#ff3a1e'], cost: 160, cool: 1, v: 14, arc: 1.7 },
-  wind: { name: 'Вихрь', about: 'Смерч кружит всех на пути', c: ['#bfe8e0', '#ffffff', '#8fd0c8'], cost: 200, cool: 3, all: 1 },
-  dance: { name: 'Весёлый танец', about: 'Все вокруг пускаются в пляс', c: ['#ff7ad8', '#ffd24a', '#6ae0ff'], cost: 240, cool: 5, all: 1 },
-  stars: { name: 'Звездопад', about: 'Звёзды падают прямо с неба', c: ['#ffe07a', '#ffffff', '#8fc8ff'], cost: 320, cool: 7, all: 1 },
+  light: { name: 'Луч света', about: 'Зажигает, будит и толкает. Кофе с искрами', c: ['#ffe28a', '#ffffff', '#ffb84a'], cost: 0, cool: .25, v: 30 },
+  frost: { name: 'Заморозка', about: 'Ледяная глыба на три секунды. Нос не лизать', c: ['#8fdcff', '#ffffff', '#5ab8f0'], cost: 40, cool: .4, v: 24 },
+  bubble: { name: 'Пузырь', about: 'Уносит вверх в мыльном пузыре. Мыться не надо', c: ['#c8f0ff', '#ffc8f0', '#ffffff'], cost: 60, cool: .4, v: 11 },
+  lift: { name: 'Невесомость', about: 'Поднимает и кружит в воздухе. Завтрак держите', c: ['#c08aff', '#ffffff', '#8a7aff'], cost: 80, cool: .4, v: 18 },
+  size: { name: 'Великан и кроха', about: 'То огромный, то крошечный. Штаны растут вместе', c: ['#8dff7a', '#fff6a0', '#ff8ad0'], cost: 100, cool: .5, v: 18 },
+  change: { name: 'Превращение', about: 'Был волшебник, стала тыква. Умная тыква', c: ['#ff9ae0', '#8affd0', '#ffe07a'], cost: 130, cool: .6, v: 16 },
+  fire: { name: 'Огненный шар', about: 'Большой взрыв с искрами. Брови пригладить', c: ['#ff7a2a', '#ffe07a', '#ff3a1e'], cost: 160, cool: 1, v: 14, arc: 1.7 },
+  wind: { name: 'Вихрь', about: 'Смерч кружит всех на пути. Шапки в нём навсегда', c: ['#bfe8e0', '#ffffff', '#8fd0c8'], cost: 200, cool: 3, all: 1 },
+  dance: { name: 'Весёлый танец', about: 'Все вокруг пускаются в пляс. Даже ворчуны', c: ['#ff7ad8', '#ffd24a', '#6ae0ff'], cost: 240, cool: 5, all: 1 },
+  stars: { name: 'Звездопад', about: 'Звёзды падают прямо с неба. Каску надеть', c: ['#ffe07a', '#ffffff', '#8fc8ff'], cost: 320, cool: 7, all: 1 },
 };
 const ICE = new T.MeshStandardMaterial({ color: '#bfeaff', emissive: '#2a78b8', emissiveIntensity: .5, roughness: .08, transparent: true, opacity: .5, depthWrite: false }), HOT = new T.MeshBasicMaterial({ color: new T.Color('#ffd86a').multiplyScalar(2.2) });
 const G = {}, once = (k, f) => G[k] ??= f(), Q = Math.PI / 2;

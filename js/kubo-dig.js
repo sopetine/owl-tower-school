@@ -11,9 +11,9 @@ export const TOOLS = [['Деревянная кирка', '#c89058'], ['Медн
 // Рецепты: что нужно, что выйдет
 export const RECIPES = [
   { id: 'plank', need: { log: 1 }, n: 4 }, { id: 'brick', need: { loam: 2, coal: 1 }, n: 3 }, { id: 'glass', need: { sand: 2, coal: 1 }, n: 3 }, { id: 'lamp', need: { glass: 1, coal: 1 }, n: 2 },
-  { id: 'tool1', name: TOOLS[1][0], c: TOOLS[1][1], need: { log: 2, copper: 3 }, on: B => B.tool < 1, go: B => { B.tool = 1; }, about: 'Бьёт вдвое сильнее' },
-  { id: 'tool2', name: TOOLS[2][0], c: TOOLS[2][1], need: { copper: 3, star: 4 }, on: B => B.tool === 1, go: B => { B.tool = 2; }, about: 'Ломает сразу всё вокруг' },
-  { id: 'boots', name: 'Пружинные сапоги', c: '#ff9ac0', need: { wool: 3, copper: 2 }, on: B => !B.boots, go: B => { B.boots = 1; }, about: 'Прыжок на два блока' }
+  { id: 'tool1', name: TOOLS[1][0], c: TOOLS[1][1], need: { log: 2, copper: 3 }, on: B => B.tool < 1, go: B => { B.tool = 1; }, about: 'Бьёт вдвое сильнее. Камни уже боятся' },
+  { id: 'tool2', name: TOOLS[2][0], c: TOOLS[2][1], need: { copper: 3, star: 4 }, on: B => B.tool === 1, go: B => { B.tool = 2; }, about: 'Ломает сразу всё вокруг. Чихать осторожно' },
+  { id: 'boots', name: 'Пружинные сапоги', c: '#ff9ac0', need: { wool: 3, copper: 2 }, on: B => !B.boots, go: B => { B.boots = 1; }, about: 'Прыжок на два блока. Буп!' }
 ];
 // slot: -1 рука, 0 кирка, 1 стройка. brick = какой кубик ставим
 let slot = 0, brick = 'plank', bar, Y0, owner; const hurt = new Map(), undo = new Map();
@@ -30,7 +30,7 @@ const chips = (x, y, z, b, n = 16) => { const q = BLOCKS[b]; Y0.sparks.burst(V3(
 const guarded = (x, z) => Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) < VILLAGE[2] && Math.hypot(x - SITE[0], z - SITE[1]) > SITE[2] || Math.hypot(x - TEMPLE[0], z - TEMPLE[1]) < 10;
 // Удар киркой. Спиленное дерево падает целиком
 export function dig(x, y, z, k = [1, 2, 5][bag().tool]) {
-  const b = block(x, y, z); if (!b || b === ID.water || y < -4) return false; const own = mine(x, y, z); if (guarded(x, z) && !own) { sfx.tap(); Y0.onJoy?.('Это бережём! Копай за околицей'); return true; }
+  const b = block(x, y, z); if (!b || b === ID.water || y < -4) return false; const own = mine(x, y, z); if (guarded(x, z) && !own) { sfx.tap(); Y0.onJoy?.('Это бережём! Копай за околицей! Тут чья-то спальня!'); return true; }
   const o = cellOf(x, y, z), hp = (hurt.get(o) ?? BLOCKS[b].hp) - k; chips(x, y, z, b, hp > 0 ? 7 : 18); if (hp > 0) { hurt.set(o, hp); sfx.stone(); return true; } hurt.delete(o);
   steady(() => { if (b === ID.log && !own) fell(x, y, z); else { change(x, y, z, 0); if (!own) give(BLOCKS[b].id); } });
   b === ID.log ? sfx.wood(1) : BLOCKS[b].gem ? sfx.chime(b) : sfx.crack(); if (b === ID.star && !own) Y0.wonders.prize({ x, z }, Y0.wonders.G.length - 1, 2); save(); return true;

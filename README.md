@@ -76,7 +76,7 @@ python3 tools/offline.py
 - **Предмет или декорация:** описывается списком простых фигур, см. `js/core/clay.js`. Готовые модели собирает `tools/pack.py`.
 - **Игра:** файл `js/play/имя.js` с классом-наследником `Game` (`js/core/game.js`): сцена в `constructor()`, новое задание в `show(task)`, ответ через `this.right()` или `this.wrong()`. Плюс строка в `js/data/games.js` и картинка `assets/pics/имя.jpg`. Меню, двор, ступени, монеты и голос подключатся сами.
 - **Герой:** параметры лица, волос и одежды в `tools/hero/cfg.py`. Один раз `python3 tools/hero/get.py`, затем `python3 tools/hero/build.py файл.glb имя`, сжать в `assets/models/имя.glb.gz` и дописать в `LOOK` в `js/core/hero.js`. Скелет общий, поэтому все движения уже подходят.
-- **Голос:** `node tools/voice/lines.mjs` собирает все фразы игры, `python tools/voice/make.py` озвучивает новые, проверяет их распознаванием, слушает ударения и дописывает в `voice/`. Ударения берутся из `tools/voice/stress.txt`; `python tools/voice/stress.py` покажет слова, которых там ещё нет. Нужен Mac с Apple Silicon, ffmpeg и пакеты `mlx-audio` и `librosa`. Пока записи нет, фразу прочитает русский голос устройства.
+- **Голос:** у каждого героя свой, список и реплики в `tools/voice/script.json`. Как записать новые фразы или придумать голос: `tools/guide/voice.md`. Нужен Mac с Apple Silicon и 48 ГБ памяти.
 - **Проверка слов:** `python3 tools/check/letters.py` сверяет трудные буквы, проверочные слова и ударные слоги со словарём ударений.
 
 ## Проверка

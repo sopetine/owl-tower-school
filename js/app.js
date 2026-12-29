@@ -8,7 +8,7 @@ import { loadHero, LOOK } from './core/hero.js';
 import { physics } from './core/phys.js';
 import { S, P, save, setKid, owlStage } from './core/save.js';
 import { screen, btn, round, purse, icon, h, esc, toast, coins, refresh } from './core/ui.js';
-import { sfx, unlock, play, say, announce, hush, setMusic } from './core/sound.js';
+import { sfx, unlock, play, say, announce, hush, host, setMusic } from './core/sound.js';
 import { GAMES, gameOf } from './data/games.js';
 import { HATS } from './data/shop.js';
 import { open, onWalk, shop, tower, leaveShop, face, hatPic, ridePic } from './shop.js';
@@ -41,7 +41,7 @@ const languageActions = {
     if (yard.title === 1) who(); else home();
   }
 };
-function who() { hush(); walking = false; yard.title = 1; yard.enter(); eng.set(yard); play('yard'); go(null); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack"><p class="ask">Кто сегодня играет?</p><div class="line">${S.kids.map((k, i) => `<button class="pickcard" data-go="kid" data-v="${i}">${k.name ? `<span translate="no">${nameOf(k)}</span>` : nameOf(k)}<small>${AGE[k.grade]}</small></button>`).join('')}</div></div>`, { ...languageActions, kid: v => { setKid(+v); yard.enter(); yard.hero.play('Cheer'); yard.hero.face('joy', 2); say(`Привет, ${LOOK[P.hero].name}!`); home(true); yard.hello = yard.t; } }, 'home'); }
+function who() { hush(); walking = false; yard.title = 1; yard.enter(); eng.set(yard); play('yard'); go(null); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack"><p class="ask">Кто сегодня играет?</p><div class="line">${S.kids.map((k, i) => `<button class="pickcard" data-go="kid" data-v="${i}">${k.name ? `<span translate="no">${nameOf(k)}</span>` : nameOf(k)}<small>${AGE[k.grade]}</small></button>`).join('')}</div></div>`, { ...languageActions, kid: v => { setKid(+v); yard.enter(); yard.hero.play('Cheer'); yard.hero.face('joy', 2); say(`Привет, ${LOOK[P.hero].name}! Башня уже заждалась!`); home(true); yard.hello = yard.t; } }, 'home'); }
 function home(quiet) { walking = false; yard.title = 2; yard.enter(); eng.set(yard); play('yard'); go(null); if (!quiet) hush(); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack">${btn('walk', 'walk', 'Гулять по миру', 'gold')}${btn('menu', 'grid', 'Все игры')}<div class="line">${round('pet', 'paw', 'Мой питомец')}${round('who', 'swap', 'Сменить игрока')}${round('shop', 'shop', 'Лавка чудес')}${round('tower', 'cup', 'Успехи и альбом')}${round('set', 'gear', 'Настройки')}${round('adult', 'family', 'Для родителей')}</div></div>`, { ...languageActions, walk, pet: () => { walk(); pet(); }, menu: () => menu(home), who, shop: () => { go(() => leaveShop(home)); shop(home); }, tower: () => { go(() => leaveShop(home)); tower(home); }, set: () => settings(home), adult: () => adult(home) }, 'home'); }
 
 // ——— Прогулка
@@ -66,17 +66,17 @@ function rideButtons(el, R) {
 // Лента выбора над кнопками: заклинания или транспорт
 function choose(kind) {
   const old = document.querySelector('.choose'); old?.remove(); if (old?.dataset.kind === kind) return; sfx.tap(); const mine = kind === 'spell' ? mySpells() : Object.keys(RIDES).filter(id => P.owned.includes(id)), it = kind === 'spell' ? mine.map(id => `<button data-v="${id}" class="${id === yard.deeds.spell ? 'on' : ''}" style="--c:${SPELLS[id].c[0]}"><span class="sp">${icon(id)}</span><b>${SPELLS[id].name}</b></button>`) : mine.map(id => { const n = resting(id); return `<button data-v="${id}" class="${n ? 'tired' : ''}"><img src="${ridePic(id)}" alt=""><b>${RIDES[id].name}</b>${n ? `<small>Отдых ${n} с<br>${icon('coin')}${skip(id)} сразу</small>` : ''}</button>`; });
-  const e = h(`<div class="choose ${kind}" data-kind="${kind}">${it.join('')}${kind === 'ride' && !mine.length ? '<p>Прокатиться можно на светящихся кругах по всей карте. А свой транспорт продаётся в лавке.</p>' : ''}<button data-v="+"><span class="sp">${icon('shop')}</span><b>В лавку</b></button></div>`); document.getElementById('ui').append(e); e.addEventListener('click', x => { const b = x.target.closest('button'); if (!b) return; e.remove(); if (b.dataset.v === '+') { yard.walker.detach(); go(() => leaveShop(walk)); return shop(walk, kind); } if (kind === 'spell') { sfx.tap(); setSpell(b.dataset.v); } else fly(b.dataset.v); });
+  const e = h(`<div class="choose ${kind}" data-kind="${kind}">${it.join('')}${kind === 'ride' && !mine.length ? '<p>Прокатиться можно на светящихся кругах по всей карте. А свой транспорт ждёт в лавке и уже фырчит от нетерпения.</p>' : ''}<button data-v="+"><span class="sp">${icon('shop')}</span><b>В лавку</b></button></div>`); document.getElementById('ui').append(e); e.addEventListener('click', x => { const b = x.target.closest('button'); if (!b) return; e.remove(); if (b.dataset.v === '+') { yard.walker.detach(); go(() => leaveShop(walk)); return shop(walk, kind); } if (kind === 'spell') { sfx.tap(); setSpell(b.dataset.v); } else fly(b.dataset.v); });
 }
 // Уход за питомцем
 function pet() { document.querySelector('.choose')?.remove(); if (!yard.ride) go(() => { closePet(); walk(); }); petcare(yard, walk, () => { go(() => leaveShop(walk)); shop(walk, 'pet'); }); }
 // Свой транспорт: 25 секунд поездки, столько же отдыха. Не хочешь ждать: заплати
-function fly(id) { if (resting(id)) { const c = skip(id); if (P.coins < c) { sfx.bad(); toast(`Пусть отдохнёт ещё ${resting(id)} с`); return; } P.coins -= c; P.rest[id] = 0; save(); refresh(); sfx.coin(); } yard.rides.start(id, undefined, true); }
+function fly(id) { if (resting(id)) { const c = skip(id); if (P.coins < c) { sfx.bad(); toast(`Пусть отдохнёт ещё ${resting(id)} с. Он пыхтит!`); return; } P.coins -= c; P.rest[id] = 0; save(); refresh(); sfx.coin(); } yard.rides.start(id, undefined, true); }
 // Слово, буквы которого унесли кляксята
 function word(w, n, done) { const e = document.getElementById('word'); if (!e) return; const L = [...w.toUpperCase()]; e.innerHTML = L.map((c, i) => `<i class="${i < n ? 'ok' : i === n ? 'now' : ''}">${i < n || i === n ? c : ''}</i>`).join(''); e.classList.toggle('done', !!done); if (done) say(w);
   if (!P.seen.word && n === 0 && !done) yard.after(9, () => {
     if (P.seen.word || !e.isConnected || P.word.n || document.querySelector('#news .toast')) return;
-    if (note('Кляксята унесли буквы! Попади лучом в ту, что светится.', 2)) { P.seen.word = 1; save(); }
+    if (note('Кляксята унесли буквы! Попади лучом в ту, что светится! Она машет тебе хвостиком!', 2)) { P.seen.word = 1; save(); }
   });
 }
 addEventListener('keydown', e => { const k = { Space: 'jump', KeyE: 'cast', Enter: 'cast', KeyR: 'hit', KeyF: 'hit', KeyQ: 'next', KeyT: 'ride', KeyP: 'pet' }[e.code]; if (!k || !document.querySelector('.pad') || e.repeat && k !== 'cast' || /INPUT/.test(e.target.tagName)) return; e.preventDefault(); doing[k](); });
@@ -105,7 +105,7 @@ function readNearby() {
 function hookYard() {
   yard.onStop = readNearby;
   yard.onNear = near; yard.onEnter = g => { sfx.tap(); enter(g.id); }; yard.onCoin = (n, p) => { const q = yard.screen(p); coins(n, q.x, q.y); };
-  yard.onLamp = (n, p) => { const q = yard.screen(p); coins(n - 2, q.x, q.y); if (n === 5) yard.joy('Пять фонарей горят сразу!', p); }; yard.onNote = note; yard.onJoy = t => note(t, 3); yard.onWord = word; yard.onCharm = t => note(t);
+  yard.onLamp = (n, p) => { const q = yard.screen(p); coins(n - 2, q.x, q.y); if (n === 5) yard.joy('Пять фонарей горят сразу! Ночь ушла домой!', p); }; yard.onNote = note; yard.onJoy = t => note(t, 3); yard.onWord = word; yard.onCharm = t => note(t);
   yard.onPlace = p => note(p.name);
   yard.onMeet = k => {
     if (!yard.mini?.isConnected) return;
@@ -114,8 +114,8 @@ function hookYard() {
     if (e) { const img = new Image(); img.alt = ''; img.src = face(k); e.prepend(img); }
   };
   yard.onRide = R => { const b = document.querySelector('.ride0'); if (!b) return; b.style.setProperty('--k', R?.all ? Math.max(0, R.t / R.all) : 0); if (b.closest('.screen').classList.contains('riding') !== !!R) rideButtons(b.closest('.screen'), R); if (R && !R.said) { R.said = 1; note(R.D.name); } };
-  const M = yard.deeds.tama; M.onTrick = t => note(t, 1, false); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => note(`Глава «${c[0]}» закончена!`, 2, false);
-  yard.onTalk = w => { const T = { pal: ['Я с тобой!', 'Как здесь красиво!', 'Смотри, сколько находок!', yard.wonders.gulf.here ? 'Побежали к морю!' : 'Давай покатаем снежок!'], snowman: ['Хи-хи, щекотно!', 'Какой чудесный мороз!'] }[w], t = T[Math.floor(Math.random() * T.length)]; if (w === 'pal') note(t, 0); else { note(t, 2, false); say(t); } };
+  const M = yard.deeds.tama; M.onTrick = t => note(t, 1, false); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => note(`Глава «${c[0]}» закончена! Закладку не жуём!`, 2, false);
+  yard.onTalk = w => { const T = { pal: ['Я с тобой! Я вообще всегда сзади!', 'Как здесь красиво! Аж лапы подкосились!', 'Смотри, сколько находок! Чур, половина моя! И вторая!', yard.wonders.gulf.here ? 'Побежали к морю! Кто последний, тот медуза!' : 'Давай покатаем снежок! До размера слона!'], snowman: ['Хи-хи, щекотно! Морковка сейчас отвалится!', 'Какой чудесный мороз! Не то что ваша батарея!'] }[w], t = T[Math.floor(Math.random() * T.length)]; if (w === 'pal') note(t, 0); else { note(t, 2, false); say(t); } };
 }
 // Карта мира: коснись места, и совёнок отнесёт туда
 function map() { go(walk); const e = screen(page('Карта', `<div class="list wide"><div class="chart"><div class="sheet"></div>${PLACES.map(p => { const [x, y] = spot(p.x, p.z); return `<button class="pin" data-go="fly" data-v="${p.id}" style="left:${x}%;top:${y}%"><i style="background:${p.c}"></i><b>${p.name.replace(' Совиной Башни', '')}</b></button>`; }).join('')}<span class="you" style="left:${spot(yard.pos.x, 0)[0]}%;top:${spot(0, yard.pos.z)[1]}%"></span></div><p class="note">Коснись места, и ${owlStage() ? 'Уголёк' : 'ветер'} отнесёт туда.</p></div>`), { back: walk, fly: v => { const p = PLACES.find(q => q.id === v); sfx.whoosh(); eng.go(() => { yard.carry(...p.at); walk(); yard.onPlace(p); }); } }, 'page'); e.querySelector('.sheet').append(chart(yard)); e.querySelector('.you').scrollIntoView({ block: 'center', inline: 'center' }); }
@@ -132,8 +132,8 @@ function card(g, from) {
   screen(page(g.name, `<div class="list"><div class="head" style="${pic(g.id)}"><div><h2>${g.subj}</h2><p>${g.about}</p></div></div>${g.id === 'race' ? flyRow() : ''}<div class="line" style="margin-top:12px">${btn('play', 'play', 'Играть', 'gold', best.id)}${btn('inf', 'inf', 'Без конца')}</div>${g.id === 'race' ? `<div class="line" style="margin-top:12px">${btn('free', 'race', 'Просто гонка без заданий')}</div>` : ''}${T0.map(row).join('')}${rest.length ? `<p class="note">${P.grade ? 'Полегче' : 'Потруднее, как во втором классе'}</p>${rest.map(row).join('')}` : ''}</div>`), { back: from, play: v => start(g, g.topics.find(t => t.id === v), from), inf: () => start(g, null, from), fly: flyPick, free: () => start(g, null, from, true) }, 'page');
 }
 async function start(g, topic, from, free) {
-  const run = Object.assign(new Run(g.id, g.topics, topic, g.len), { free }), again = () => card(g, from); hush(); sfx.whoosh(); let mode;
-  await eng.go(async () => { screen(''); document.querySelector('.toast')?.remove(); try { mode = loaded[g.id] ??= new (await import(`./play/${g.id}.js`)).default(); eng.set(mode); mode.begin(run, r => over(g, topic, run, r, from)); play(TUNE[g.id]); } catch (e) { console.error(e); delete loaded[g.id]; toast('Эта игра пока не открылась'); out(again); } }); if (mode) go(() => over(g, topic, run, null, from));
+  const run = Object.assign(new Run(g.id, g.topics, topic, g.len), { free }), again = () => card(g, from); hush(); host(g.id); sfx.whoosh(); let mode;
+  await eng.go(async () => { screen(''); document.querySelector('.toast')?.remove(); try { mode = loaded[g.id] ??= new (await import(`./play/${g.id}.js`)).default(); eng.set(mode); mode.begin(run, r => over(g, topic, run, r, from)); play(TUNE[g.id]); } catch (e) { console.error(e); delete loaded[g.id]; toast('Эта игра пока не открылась. Наверное, шнурки завязывает.'); out(again); } }); if (mode) go(() => over(g, topic, run, null, from));
 }
 const out = f => { yard.title = walking ? 0 : 2; yard.enter(); eng.set(yard); play('yard'); f(); };
 // Сундук за хороший уровень: монеты, иногда шапка или новый житель для альбома
@@ -142,8 +142,8 @@ function prize() { const r = Math.random(), H = HATS.filter(x => x[2] && x[2] <=
 function openChest(e) { const box = e.closest('.chests'); if (box.dataset.open) return; box.dataset.open = 1; const q = e.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2, z = prize(); save(); e.classList.add('open'); sfx.knock(); setTimeout(() => { e.classList.add('up'); sfx.win(); sfx.merge(); if (z.n) coins(z.n, x, y); else say(z.say).then(() => say(z.name)); box.querySelector('p').textContent = z.n ? `Монет: ${z.n}` : z.name; if (z.img) e.append(h(`<img class="gift" src="${z.img}" alt="">`)); }, 650); }
 // Итог уровня: res = null, если ребёнок вышел сам
 function over(g, topic, run, res, from) {
-  const leave = () => eng.go(() => { screen(''); out(() => card(g, from)); }), mode = loaded[g.id]; mode.hud?.remove(); hush(); if (!res && !run.got && !run.note) return leave(); go(leave); mode.bow(); const good = res?.stars > 1;
-  if (res) { good ? sfx.win() : sfx.good(); mode.cheer?.(res.stars); setTimeout(() => coins(res.coins), 900); const s = res.stars === 3 ? 'великолепно ни одной ошибки' : good ? 'отлично получилось' : 'хорошее начало попробуй ещё раз'; say(s).then(() => good && document.querySelector('.chests:not([data-open])') && say('Выбери сундук!')); }
+  const leave = () => eng.go(() => { screen(''); out(() => card(g, from)); }), mode = loaded[g.id]; mode.hud?.remove(); hush(); host(''); if (!res && !run.got && !run.note) return leave(); go(leave); mode.bow(); const good = res?.stars > 1;
+  if (res) { good ? sfx.win() : sfx.good(); mode.cheer?.(res.stars); setTimeout(() => coins(res.coins), 900); const s = res.stars === 3 ? 'великолепно ни одной ошибки я аж перья выронил' : good ? 'отлично получилось уголёк хлопает ушами' : 'хорошее начало попробуй ещё раз я в тебя верю всеми перьями'; say(s).then(() => good && document.querySelector('.chests:not([data-open])') && say('Выбери сундук! Один уже хихикает!')); }
   screen(`${purse()}<div class="grow"></div><div class="box">${res ? `<div class="stars3">${[1, 2, 3].map(i => `<i class="${i <= res.stars ? 'on' : ''}">${icon('star')}</i>`).join('')}</div><h2>${res.stars === 3 ? 'Великолепно!' : good ? 'Отлично!' : 'Хорошее начало!'}</h2><p>${topic.name}, ступень ${res.step}${good ? '. Открыта следующая!' : '. Для следующей ступени нужно две звезды.'}</p>${good ? `<div class="chests"><p>Выбери сундук!</p>${[1, 2, 3].map(i => `<button data-go="chest" data-v="${i}" aria-label="Сундук ${i}"><img src="${chestPic(0)}" alt=""><img src="${chestPic(1)}" alt=""></button>`).join('')}</div>` : ''}` : `<h2>${topic ? 'Уже уходишь?' : 'Славная игра!'}</h2><p>Верных ответов: ${run.got}${topic ? '' : `. Рекорд подряд: ${P.best[g.id] || 0}`}</p>`}${run.note ? `<p>${run.note}</p>` : ''}<div class="stack">${btn('more', good || !res ? 'play' : 'again', res ? (good ? 'Дальше' : 'Ещё раз') : 'Играть ещё', 'gold')}${btn('out', from === walk ? 'walk' : 'grid', from === walk ? 'Во двор' : 'К темам')}</div></div>`, { chest: (v, e) => openChest(e), more: () => start(g, topic, from), out: from === walk ? () => eng.go(() => { screen(''); out(walk); }) : leave }, 'res');
 }
 
@@ -178,5 +178,5 @@ try {
   const { Yard } = await import('./yard.js'); eng = new Engine(document.getElementById('c')); yard = new Yard(); open(eng, yard); onWalk(walk); hookYard(); history.pushState({}, ''); S.who < 0 ? who() : home(); step(100); setTimeout(() => boot.classList.add('off'), 250); setTimeout(() => boot.remove(), 900); window.game = { eng, yard, loaded, start, gameOf, walk, menu, card, tower, shop, home, P, S };
   // Код всех игр берётся в память сразу: обновление, которое скачается посреди игры, не смешает старые и новые файлы
   for (const g of GAMES) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `js/play/${g.id}.js` }));
-  fresh(() => eng.mode === yard && yard.title && !document.querySelector('input:focus'), () => toast('Вышла новая версия игры. Загружаю!', 2000));
+  fresh(() => eng.mode === yard && yard.title && !document.querySelector('input:focus'), () => toast('Вышла новая версия игры. Загружаю! Она почти не упирается.', 2000));
 } catch (e) { console.error(e); boot.querySelector('p').textContent = 'Не получилось открыть игру. Обновите страницу или браузер.'; }

@@ -17,7 +17,7 @@ import { lit, lightMat } from '../world.js';
 import { Tricks } from './race-tricks.js';
 import { road, spotOn, SITES, LEN, HALF, zoneAt, ZONES } from '../ring.js';
 
-const HUE = ['#4ab8ff', '#ff7ac8', '#ffc23a'], LAPS = 2, V = 13, PLACE = ['', 'Первое место!', 'Второе место!', 'Третье место!', 'Четвёртое место!'], PRIZE = [0, 5, 4, 3, 2], LR = [-1, 1];
+const HUE = ['#4ab8ff', '#ff7ac8', '#ffc23a'], LAPS = 2, V = 13, PLACE = ['', 'Первое место! Кубок, иди сюда!', 'Второе место! Первый просто был ближе к финишу!', 'Третье место! Целый пьедестал под ногами!', 'Четвёртое место! Зато видел все спины!'], PRIZE = [0, 5, 4, 3, 2], LR = [-1, 1];
 // Соперники: кто едет (hero = второй герой), рост, на сколько ниже седла сидит, насколько смелый
 const RIVALS = [{ hero: 1, lat: -3.2, k: .5 }, { being: 'toad', s: 1.7, dip: .35, lat: 1.2, k: -1 }, { being: 'frost', s: .8, dip: .28, lat: 3.3, k: -2 }];
 // На чём они летают: каждую гонку следующие трое по кругу, без повторов и без транспорта героя
@@ -46,7 +46,7 @@ export default class Race extends Game {
     this.cars.forEach((c, i) => { c.s = -3 - (i % 2) * 2; c.at = c.lat; c.v = 0; c.a = p.a; c.w = rnd(6); Y.scene.add(c.m.o); if (c.b) Y.scene.add(c.b.o); }); { const D = this.cars[0].m.D; Y.pal.pose = D.pose === undefined ? 'sit' : D.pose; } this.fun.start(); this.gates.forEach(o => { o.visible = false; Y.scene.add(o); });
     const n = this.info = h('<div class="meters race"></div>'); this.hud.el.append(n); this.show2(); this.count();
   }
-  async count() { if (!P.seen.race) { P.seen.race = 1; save(); toast(this.run.free ? 'Веди пальцем, собирай чудеса и обгоняй!' : 'Веди пальцем и лети в ворота с верным ответом!', 3000); } for (const [i, t] of ['3', '2', '1', 'Вперёд!'].entries()) { await this.wait(i ? .8 : .7); if (!this.hud) return; this.big(t); i < 3 ? sfx.tick?.() ?? sfx.tap() : (sfx.win(), this.going = true); } }
+  async count() { if (!P.seen.race) { P.seen.race = 1; save(); toast(this.run.free ? 'Веди пальцем, собирай чудеса и обгоняй! Ветер не догонит!' : 'Веди пальцем и лети в ворота с верным ответом! Неверные бодаются!', 3000); } for (const [i, t] of ['3', '2', '1', 'Вперёд! Усы по ветру!'].entries()) { await this.wait(i ? .8 : .7); if (!this.hud) return; this.big(t); i < 3 ? sfx.tick?.() ?? sfx.tap() : (sfx.win(), this.going = true); } }
   speak() { if (this.task) super.speak(); }
   big(t) { document.querySelector('.count')?.remove(); const e = h(`<div class="count">${t}</div>`); this.hud?.el.append(e); }
   leave() {
@@ -56,7 +56,7 @@ export default class Race extends Game {
 
   // ——— Задания и ворота
   unlabel(o) { if (o.tag) { o.remove(o.tag); o.tag.material.dispose(); o.tag = null; } }
-  next() { if (this.run.free) { this.gateS = Infinity; this.passed = null; this.task = null; this.lock = true; this.end = true; this.hud.task('Кто быстрее?'); return; } if (this.run.done) { this.gates.forEach(o => { o.visible = false; }); this.end = true; this.hud.task('К финишу!'); say('К финишу!'); return; } super.next(); this.lock = true; }
+  next() { if (this.run.free) { this.gateS = Infinity; this.passed = null; this.task = null; this.lock = true; this.end = true; this.hud.task('Кто быстрее?'); return; } if (this.run.done) { this.gates.forEach(o => { o.visible = false; }); this.end = true; this.hud.task('К финишу! Финиш заждался!'); say('К финишу! Финиш заждался!'); return; } super.next(); this.lock = true; }
   // Новое задание: ворота встают на следующем месте дороги, вопрос виден сразу
   show(task) {
     this.site++; const n = SITES.length; this.gateS = Math.floor(this.site / n) * LEN + SITES[this.site % n]; while (this.gateS < this.prog + 24) { this.site++; this.gateS = Math.floor(this.site / n) * LEN + SITES[this.site % n]; }
@@ -87,7 +87,7 @@ export default class Race extends Game {
     const Y = this.Y, R = Y.ride; if (!R || !this.going || this.hold || this.done) return { x: 0, z: 0, v: 0, dir: R?.a };
     const aim = this.passed && this.gateS > this.prog ? this.passed.lat : clamp(this.off * .92, 1.2 - HALF, HALF - 1.2), q = road(this.last + 7, aim), auto = Math.atan2(gap(q.x - Y.pos.x), q.z - Y.pos.z), away = this.gateS - this.prog, out = Math.abs(this.off) - HALF;
     const slow = this.passed || this.end || away > 24 || away < 0 ? 1 : .42, top = V * slow * (this.boost > 0 ? 1.5 : 1) * (out > 1 ? .6 : 1); let dir = auto, v = top * (w.v > .1 ? 1 : .8);
-    if (w.v > .1) { const d = Math.atan2(Math.sin(w.dir - auto), Math.cos(w.dir - auto)), help = this.passed ? .75 : clamp((P.grade ? .22 : .42) + out * .22, 0, .85); dir = auto + d * (1 - help); if (Math.cos(d) < -.35) { v *= .5; if ((this.wrongT += dt) > 1.6) { this.wrongT = -4; toast('Разворот! Дорога в другую сторону.'); } } else this.wrongT = Math.min(0, this.wrongT + dt); }
+    if (w.v > .1) { const d = Math.atan2(Math.sin(w.dir - auto), Math.cos(w.dir - auto)), help = this.passed ? .75 : clamp((P.grade ? .22 : .42) + out * .22, 0, .85); dir = auto + d * (1 - help); if (Math.cos(d) < -.35) { v *= .5; if ((this.wrongT += dt) > 1.6) { this.wrongT = -4; toast('Разворот! Дорога в другую сторону. Она не потерялась, это мы!'); } } else this.wrongT = Math.min(0, this.wrongT + dt); }
     const X = this.fun; if (X.lane !== null || X.side) { const p = road(this.last + 7, clamp(X.lane ?? this.off + X.side * 1.6, .8 - HALF, HALF - .8)), a = Math.atan2(gap(p.x - Y.pos.x), p.z - Y.pos.z), k = X.lane !== null ? .85 : .5; if (away > 22 || away < 0) dir += Math.atan2(Math.sin(a - dir), Math.cos(a - dir)) * k; } this.speed = damp(this.speed ?? 0, Math.min(v * X.v, V * 2.2), 3.5, dt); this.pace = clamp(this.speed / V, 0, 1); return { dir, v: this.speed, x: Math.sin(dir) * this.speed, z: Math.cos(dir) * this.speed };
   }
   // На сколько секунд вперёд смотрит камера: и на медленном ходу видно дорогу впереди
@@ -100,7 +100,7 @@ export default class Race extends Game {
   frame(dt) {
     const Y = this.Y, S = this.sparks, q = spotOn(Y.pos.x, Y.pos.z, this.last), t = this.t; let d = q.s - this.last; d -= LEN * Math.round(d / LEN); this.prog += d; this.last = q.s; this.off = q.off; const run = this.going && !this.hold && !this.done; if (run) this.clock += dt; this.boost -= dt; this.fun.frame(dt, run);
     // Далеко съехал с дороги: совёнок возвращает
-    if (run && q.d > HALF + 9) { toast('Уголёк вернул тебя на дорогу.'); sfx.hoot(); this.push(this.prog); }
+    if (run && q.d > HALF + 9) { toast('Уголёк вернул тебя на дорогу. За шкирку, но бережно!'); sfx.hoot(); this.push(this.prog); }
     for (const g of Y.pads) { g.t = Math.max(0, g.t - dt); g.o.scale.setScalar(1 + Math.sin(t * 5 + g.x) * .06 + g.t * .5); if (run && g.t <= 0 && Math.hypot(gap(g.x - Y.pos.x), g.z - Y.pos.z) < 1.7) { g.t = 1; this.rush(.9); } }
     // Ворота
     const away = this.gateS - this.prog; if (this.hud && !this.end) { this.gates.forEach((o, i) => { if (!o.visible) return; o.k = damp(o.k, away < 46 || this.passed ? 1 : .55, 4, dt); o.scale.setScalar(o.k * (1 + Math.sin(t * 3 + i * 2) * .02)); if (o.tag) o.tag.visible = away < 60; });
@@ -108,7 +108,7 @@ export default class Race extends Game {
       else if (this.task && !this.hold) { if (this.lock && this.going && away < 26 && away > 0 && this.run.res.length < (this.run.len || 1e9)) this.lock = false; if (!this.lock && away < .5) { const L = this.gates.filter(o => o.visible && !o.shut), o = L.sort((a, b) => Math.abs(a.lat - this.off) - Math.abs(b.lat - this.off))[0]; if (o) this.choose(o); } } }
     if (this.boost > 0) for (let i = 0; i < 3; i++) S.add(Y.pos.x + rnd(-.5, .5), Y.lift + rnd(.2, 1.2), Y.pos.z + rnd(-.5, .5), { color: pick(['#ffd24a', '#ff9a5a', '#fff2b8']), kind: pick([STAR, GLOW]), size: .4, life: .7, spin: 4 });
     this.rivals(dt, run); if (!Y.ride) { Y.pal.update(dt, 0); }
-    const lap = Math.max(1, Math.floor(this.prog / LEN) + 1), n = 1 + this.cars.filter(c => c.s > this.prog).length; if (!this.done && (lap !== this.lap || n !== this.rank || Math.floor(t * 2) !== this.beat)) { if (lap > this.lap && (!this.run.len && !this.run.free || lap <= LAPS)) { this.big(this.run.len || this.run.free ? 'Последний круг!' : `Круг ${lap}`); sfx.chime(7); } this.beat = Math.floor(t * 2); this.lap = lap; this.rank = n; this.show2(); }
+    const lap = Math.max(1, Math.floor(this.prog / LEN) + 1), n = 1 + this.cars.filter(c => c.s > this.prog).length; if (!this.done && (lap !== this.lap || n !== this.rank || Math.floor(t * 2) !== this.beat)) { if (lap > this.lap && (!this.run.len && !this.run.free || lap <= LAPS)) { this.big(this.run.len || this.run.free ? 'Последний круг! Жми на все пёрышки!' : `Круг ${lap}`); sfx.chime(7); } this.beat = Math.floor(t * 2); this.lap = lap; this.rank = n; this.show2(); }
     if (!this.done && this.end && this.prog >= LAPS * LEN) this.goal();
   }
   show2() { this.info.innerHTML = `${icon('race')}<b>${this.rank}</b> место ${icon('star')}<b>${this.fun.n}</b> <span>круг ${this.run.len || this.run.free ? `${Math.min(LAPS, this.lap)} из ${LAPS}` : this.lap}</span>`; }

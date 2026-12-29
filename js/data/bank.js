@@ -22,9 +22,9 @@ const oops = s => {
   const t = Math.random() < .6 ? step(SUB, Math.min(9, s + 1)) : step(ADD, Math.min(7, s + 1)), r = D(t.a), n = String(t.a).length, [x, y] = t.nums.map(D), L = [];
   for (let i = 0; i < n; i++) { const wrong = t.op === '−' ? [Math.abs(x[i] - y[i]), r[i] + 1] : [r[i] - 1, (r[i] + 1) % 10]; for (const w of wrong) if (w !== r[i] && w >= 0 && w < 10 && !(i === n - 1 && !w)) L.push([i, w]); }
   const [at, w] = pick(L), bad = r.slice(0, n); bad[at] = w; const shown = +[...bad].reverse().join(''), W = ['единицах', 'десятках', 'сотнях'];
-  return { ...t, q: `${t.q} = ${shown}<small>В каком столбике гоблин ошибся?</small>`, say: ['Гоблин ошибся. Найди столбик с ошибкой'], a: at, show: t.a, bad, why: `Ошибка в ${W[at]}: там должно быть ${r[at]}. Верный ответ ${t.a}` };
+  return { ...t, q: `${t.q} = ${shown}<small>В каком столбике гоблин ошибся?</small>`, say: ['Гоблин ошибся. Найди столбик с ошибкой! Он уже прячет глаза!'], a: at, show: t.a, bad, why: `Ошибка в ${W[at]}: там должно быть ${r[at]}. Верный ответ ${t.a}` };
 };
-const coins = s => { const n = s < 5 ? int(2, Math.min(9, 3 + s * 2)) : int(11, 19); return { q: 'Сколько здесь?<small>сосчитай монеты</small>', say: ['Сколько здесь монет? Сосчитай'], op: '', nums: [n], a: n, key: n, why: n > 9 ? `Слиток — это десять монет. Ещё ${n - 10}. Вместе ${n}` : `Считай по одной. Здесь ${n}` }; };
+const coins = s => { const n = s < 5 ? int(2, Math.min(9, 3 + s * 2)) : int(11, 19); return { q: 'Сколько здесь?<small>сосчитай монеты</small>', say: ['Сколько здесь монет? Сосчитай! Только не чихни на них!'], op: '', nums: [n], a: n, key: n, why: n > 9 ? `Слиток — это десять монет. Ещё ${n - 10}. Вместе ${n}` : `Считай по одной. Здесь ${n}` }; };
 const small = s => { const a = int(1, Math.min(5, 1 + s)), b = int(1, Math.min(4, 1 + s)); return { ...plus([a, b]), why: `Сосчитай все монеты вместе: ${a} + ${b} = ${a + b}` }; };
 const uniq = f => s => { const t = f(s); return { ...t, q: t.q.replace('<small>', `<small data-n="${t.key}">`) }; };
 export const BANK = [

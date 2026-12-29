@@ -12,7 +12,7 @@ import { Being } from './crowd.js';
 import { AIR, tint } from './land.js';
 import { bag } from './learn.js';
 import { show } from './wonder.js';
-const PRAISE = ['Ух ты! Верно!', 'Вот это да!', 'Здорово!', 'Так держать!', 'Ура! Получилось!', 'Ничего себе!', 'Угу! Всё правильно!', 'Ого! Настоящее волшебство!']; // говорит Уголёк
+const PRAISE = ['Ух ты! Верно! Башня подпрыгнула!', 'Вот это да! У меня очки запотели!', 'Здорово! Дай пять! Ой, у меня крылья!', 'Так держать! Двумя руками держать!', 'Ура! Получилось! Бросаем шапки!', 'Ничего себе! Это точно без волшебства?', 'Угу! Всё правильно! Сова подтверждает!', 'Ого! Настоящее волшебство! Даже без палочки!']; // говорит Уголёк
 // Кто заглядывает в игры: вид, сколько, во сколько раз крупнее, секунд, голос, путь (loop = кружат вокруг, cross = летят мимо, hop = скачут мимо). Новый гость = новая строка
 const PASSERS = [['bat', 7, 1.7, 5, 'flap', 'cross'], ['pixie', 6, 1.7, 7, 'giggle', 'loop'], ['post', 4, 1.3, 6, 'hoot', 'cross'], ['key', 6, 1.7, 7, 'chime', 'loop'], ['toad', 3, 1, 6, 'croak', 'hop'], ['tome', 5, 1.2, 7, 'flap', 'loop'], ['flyer', 3, .9, 5, 'whoosh', 'cross'], ['phoenix', 1, .8, 7, 'fire', 'loop'], ['cap', 4, .7, 6, 'boing', 'hop'], ['dragonet', 2, .7, 6, 'croak', 'cross']], FLASH = new T.Color('#dfe8ff');
 export class Game extends Mode {
@@ -50,7 +50,7 @@ export class Game extends Mode {
   marks() { this.hud?.dots(this.run.res, this.run.len, this.run.streak, Math.max(P.best[this.run.g] || 0, this.run.streak)); }
   async speak() { const t = this.task; await this.praise; if (t && t === this.task && this.hud) say(t.say ?? parts(t.q)); }
   // Верно: монеты летят из точки (x, y)
-  right(x, y) { const r = this.run.answer(true); this.marks(); this.hud?.bump(true); sfx.good(); if (r.coins) coins(r.coins + (this.gold && !this.goldLost ? 5 : 0), x, y); this.hero?.face('joy', 2); const s = pick(PRAISE); if (r.streak % 3 === 0 && !this.run.done && hasLine(s)) this.praise = say(s); if (this.run.up) { toast(`Новая ступень: ${this.run.up.name}`); this.run.up = null; } if (this.run.star) { this.run.star = false; toast('Десять верных ответов: звезда!'); } return r; }
+  right(x, y) { const r = this.run.answer(true); this.marks(); this.hud?.bump(true); sfx.good(); if (r.coins) coins(r.coins + (this.gold && !this.goldLost ? 5 : 0), x, y); this.hero?.face('joy', 2); const s = pick(PRAISE); if (r.streak % 3 === 0 && !this.run.done && hasLine(s)) this.praise = say(s); if (this.run.up) { toast(`Новая ступень: ${this.run.up.name}`); this.run.up = null; } if (this.run.star) { this.run.star = false; toast('Десять верных ответов: звезда! Лови, она горячая!'); } return r; }
   // Ошибка: показать правило, пока ребёнок не нажмёт «Понятно» (auto: карточка уйдёт сама)
   async wrong({ quiet = false, auto = false } = {}) { this.goldLost = true; this.run.answer(false); this.marks(); this.hud?.bump(false); sfx.bad(); this.hero?.face('sad', 2); if (!quiet) await this.hud?.why(this.task.why, this.task.whySay ?? parts(this.task.why), auto); }
   // Награда: камера облетает героя и показывает его лицо (bowAt: сбоку, высота, даль, куда смотрим). Окно с итогом закрывает низ экрана, на широком экране правую половину

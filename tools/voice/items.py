@@ -1,6 +1,6 @@
 # Что и как произносить: ключ записи, текст для голоса, образец для сверки
-import json,re
-L=json.load(open('lines.json')); key=lambda s: re.sub(r'\s+',' ',re.sub(r'[«»"!?.,:;…()—]','',str(s).lower())).strip()
+import json,re,os
+L=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'lines.json'))); key=lambda s: re.sub(r'\s+',' ',re.sub(r'[«»"!?.,:;…()—]','',str(s).lower())).strip()
 U='ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать'.split(); D=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто']; H=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот']
 def num(n):
     if n==1000: return 'тысяча'
@@ -11,8 +11,12 @@ def num(n):
     return ' '.join(o)
 NM=dict(zip('БВГДЖЗКЛМНПРСТФХЦЧШЩЙЬЪ','бэ,вэ,гэ,дэ,жэ,зэ,ка,эль,эм,эн,пэ,эр,эс,тэ,эф,ха,цэ,че,ша,ща,и краткое,мягкий знак,твёрдый знак'.split(',')))
 Q=re.compile(r'^(сколько|какое|какая|какой|какие|какую|каким|кто|что|где|когда|почему|зачем|как|чем|чей|чья|чьи|куда|откуда|с какой|в каком|в какой|у кого|из чего|кем|кому|о чём|столица какой|на какой|на каком)\b',re.I)
+UN=dict(мм='миллиметр',см='сантиметр',дм='дециметр',м='метр',кг='килограмм')
+UR=r'(\d+) (мм|см|дм|м|кг)(?![А-Яа-яёЁ-])'
+def unit(m): # «2 м 4 дм» -> «два метра четыре дециметра»
+    n=int(m[1]); return num(n)+' '+UN[m[2]]+('ов' if n%100 in (11,12,13,14) or n%10 in (0,5,6,7,8,9) else '' if n%10==1 else 'а')
 def speak(x):
-    t=re.sub(r'[«»"()]','',x['t']).strip(); src=' '.join(x['s'])
+    t=re.sub(UR,unit,re.sub(r'[«»"()]','',x['t'])).strip(); src=' '.join(x['s'])
     if ('duel.syl' in src or 'duel.root' in src) and re.search(r'[а-яё]-[а-яё]',t) and ' ' not in t: t=t.replace('-',', ')
     t=re.sub(r'(?<![А-Яа-яЁё])(ЧК|ЧН|НЧ|ЩН|НЩ)(?![А-Яа-яё])',lambda m:'-'.join(NM[c] for c in m[1]),t)
     t=re.sub(r'(?<![А-Яа-яЁё])(ЧА|ЩА|ЖИ|ШИ|ЧУ|ЩУ|КАК|СЛОВНО|БУДТО)(?![А-Яа-яё])',lambda m:m[1].lower(),t)
@@ -39,7 +43,7 @@ def items():
         r.append(o)
     return r
 def norm(s):
-    s=s.lower().replace('ё','е'); s=re.sub(r'\d+',lambda m:' '+num(int(m[0]))+' ' if int(m[0])<=1000 else m[0],s); s=re.sub(r'[^а-яa-z ]',' ',s); return re.sub(r'\s+','',s)
+    s=re.sub(UR,unit,s.lower()).replace('ё','е'); s=re.sub(r'\d+',lambda m:' '+num(int(m[0]))+' ' if int(m[0])<=1000 else m[0],s); s=re.sub(r'[^а-яa-z ]',' ',s); return re.sub(r'\s+','',s)
 LET={k.lower():v for k,v in NM.items()}
 def lev(a,b):
     p=list(range(len(b)+1))

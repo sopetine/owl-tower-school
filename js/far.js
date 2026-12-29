@@ -62,6 +62,6 @@ export function farStep(Y) {
   gulfStep(Y); const f = Y.focus, p = Y.pos, s = Y.sea; s.visible = !Y.title && (f.x > FAR - 45 && f.x < ANTALYA.box[0] + 34 || f.x > 440 || f.x < EDGE + 45); if (s.visible) { s.position.set(f.x, SEA, f.z); s.updateMatrix(); s.matrixWorldNeedsUpdate = true; }
   if (Y.title || Y.race) return; const low = p.x > FAR - 1 && p.x < 262 && deck(p.x, p.z) === null && deep(p.x, p.z) < -1.2; if (!low) { if (!Y.phys.busy(p.x, p.z, .45)) Y.safe = [p.x, p.z]; return; }
   if (Y.ride?.D.h > .9 || Y.wonders.trip || Y.air > .3 || !Y.safe) return; const [x, z] = Y.safe, X = p.x, Z = p.z, dx = gap(x - X), dz = gapZ(z - Z), W = Y.wonders; if (Y.ride) Y.rides.drop();
-  W.fly(1.2 + Math.hypot(dx, dz) / 14, k => [X + dx * k, Z + dz * k, Math.sin(k * Math.PI) * 4 + .02], () => W.trail(['#ffffff', '#ffe0e8'], 1, 2, .1)); Y.onJoy?.('Облачко вернуло тебя на берег!');
+  W.fly(1.2 + Math.hypot(dx, dz) / 14, k => [X + dx * k, Z + dz * k, Math.sin(k * Math.PI) * 4 + .02], () => W.trail(['#ffffff', '#ffe0e8'], 1, 2, .1)); Y.onJoy?.('Облачко вернуло тебя на берег! Просит чаевые!');
 }
 export { lift };

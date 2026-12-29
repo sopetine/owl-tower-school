@@ -72,12 +72,12 @@ export default class Cards extends Board {
     this.lock = true; this.second=v; this.flipped=this.t;
     const a = this.first, ten = this.mode==='ten', ok = ten ? a.r+v.r===10 : a.s===v.s && a.r===v.r;
     if (ten) this.message(a.r+' + '+v.r+' = '+(a.r+v.r));
-    else this.message(ok ? 'Нашлась пара!' : 'Запомни их места');
+    else this.message(ok ? 'Нашлась пара! Обнялись и плачут!' : 'Запомни их места! Они не умеют сидеть тихо!');
     if (ok) sfx.chime(this.count%5);
     await this.wait(ok ? .48 : 1);
     if (ok) { a.gone = v.gone = true; this.count++; }
     this.first = this.second = null;
-    if (this.count*2===this.grid.length) return this.done('Все пары собраны!');
+    if (this.count*2===this.grid.length) return this.done('Все пары собраны! Свадьба!');
     this.message(this.task.q); this.lock = false;
   }
   // Пиковая дама. У каждого достоинства ровно две карты, только дама без пары.
@@ -89,13 +89,13 @@ export default class Cards extends Board {
   async queenTurn() {
     this.first=this.lastCard=null; this.page=this.farPage=0;
     if (pair(this.me)>=0) { this.message('Найди пару по рангу'); this.lock=false; return; }
-    if (!this.me.length || !this.owlHand.length) return this.done(this.me.length ? 'Дама осталась у тебя' : 'Дама у совы!');
+    if (!this.me.length || !this.owlHand.length) return this.done(this.me.length ? 'Дама осталась у тебя! Предложи ей чаю!' : 'Дама у совы! Сова делает вид, что ничего!');
     if (this.drawn) {
-      this.message('Сова тянет карту'); this.lock=true; await this.wait(.85);
+      this.message('Сова тянет карту! Не подмигивай!'); this.lock=true; await this.wait(.85);
       this.owlHand.push(this.me.splice(int(0,this.me.length-1),1)[0]); this.owlPairs(); sfx.flap();
       this.drawn=false; return this.queenTurn();
     }
-    this.owlHand=shuffle(this.owlHand); this.message('Тяни карту у совы'); this.lock=false;
+    this.owlHand=shuffle(this.owlHand); this.message('Тяни карту у совы! Она косится!'); this.lock=false;
   }
   async queen(v,back) {
     if (back) {
@@ -129,13 +129,13 @@ export default class Cards extends Board {
     this.lock=false; this.page=0;
     const can = this.me.some(v => this.legal(v));
     if (this.attack) this.message(!this.table.length ? 'Твой ход' : can ? 'Подкинь или нажми «Бито»' : 'Нажми «Бито»');
-    else this.message(can ? 'Побей или возьми' : 'Возьми карты');
+    else this.message(can ? 'Побей или возьми!' : 'Возьми карты');
   }
   async play(v) {
     if (!this.legal(v)) {
       this.message(this.attack ? 'Нужен ранг со стола' : this.table.at(-1).s===this.trump ? 'Нужен старший козырь' : 'Нужна старшая или козырь'); return;
     }
-    remove(this.me,v); this.table.push(v); this.lock=true; this.message('Ход совы'); sfx.flap();
+    remove(this.me,v); this.table.push(v); this.lock=true; this.message('Ход совы! Она угукает про себя!'); sfx.flap();
     await this.wait(.55); this.reply();
   }
   async reply() {
@@ -153,12 +153,12 @@ export default class Cards extends Board {
   async clear(take) {
     this.lock=true;
     const defender = this.attack ? this.owlHand : this.me;
-    this.message(!take ? 'Бито!' : this.attack ? 'Сова берёт' : 'Ты берёшь');
+    this.message(!take ? 'Бито! Карты спать!' : this.attack ? 'Сова берёт! Крыльев уже не хватает!' : 'Ты берёшь! Зато веер красивый!');
     await this.wait(.67);
     if (take) defender.push(...this.table);
     this.table=[]; this.refill(); sfx.flap();
     if (!this.me.length || !this.owlHand.length)
-      return this.done(!this.me.length ? !this.owlHand.length ? 'Ничья!' : 'У тебя кончились карты!' : 'Сова закончила первой');
+      return this.done(!this.me.length ? !this.owlHand.length ? 'Ничья! Обе стороны молодцы!' : 'У тебя кончились карты! А у совы нет!' : 'Сова закончила первой! Она тренировалась ночью!');
     if (!take) this.attack=!this.attack;
     if (this.attack) this.turn(); else this.reply();
   }

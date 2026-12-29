@@ -1,5 +1,5 @@
 // Звук. Эффекты и музыка рождаются прямо в браузере, речь = готовые записи из voice/, запасной вариант = голос устройства.
-import { S } from './save.js';
+import { S } from './save.js'; import { parts as split } from './speech.js';
 let ctx, dry, wet, mus, talk, speaking = false, nextCall = 0;
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -48,8 +48,8 @@ let tune, loop, next, beat; const hz = m => 440 * 2 ** ((m - 69) / 12);
 function note(f, at, d, v, type) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; env(o, v, at, d, type === 'triangle' ? .5 : .006).connect(mus); o.start(at); o.stop(at + d + .05); }
 export function play(name) { tune = name; if (!ctx) return; clearInterval(loop); const T = TUNES[name] || TUNES.yard, q = 60 / T.bpm / 2; next = ctx.currentTime + .1; beat = 0; loop = setInterval(() => { if (!S.music || ctx.state !== 'running' || document.hidden) { next = Math.max(next, ctx.currentTime + .1); return; } while (next < ctx.currentTime + .5) { const c = T.ch[Math.floor(beat / 16) % 4], s = beat % 16; if (s === 0) { note(hz(c[0]), next, q * 16, .05, 'triangle'); note(hz(c[2]), next, q * 16, .028, 'triangle'); note(hz(c[3]), next, q * 16, .022, 'triangle'); } if (s % 2 === 0 || Math.random() < .3) { const f = hz(c[1 + (s * 3 + (beat >> 4)) % 4] + 12); note(f, next, 1.4, .026, 'sine'); note(f * 3, next, .35, .005, 'sine'); } if (s % 4 === 2 && Math.random() < T.mel) { const f = hz(c[Math.floor(Math.random() * 3) + 2] + 24); note(f, next + .01, 2, .024, 'sine'); note(f * 2.76, next + .01, .4, .005, 'sine'); } next += q; beat++; } }, 120); }
 export const setMusic = on => { S.music = on; if (mus) mus.gain.setTargetAtTime(on ? (speaking ? .35 : 1) : 0, ctx.currentTime, .3); };
-// ——— Голос: voice.json хранит, где лежит каждая фраза: место, длина и файл (1 = more.bin, 2 = world.bin). При первом запуске большой файл ещё качается для игры без интернета, поэтому нужные кусочки берутся по одному
-const FILES = ['voice/voice.bin', 'voice/more.bin', 'voice/world.bin']; let idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
+// ——— Голос: voice.json хранит, где лежит каждая фраза: место, длина и файл из FILES. «голос|фраза» = та же фраза голосом ведущего игры. При первом запуске большой файл ещё качается для игры без интернета, поэтому нужные кусочки берутся по одному
+const FILES = ['voice/heroes.bin', 'voice/lesson.bin', 'voice/english.bin']; let idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys, who = ''; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
 const ready = fetch('voice/voice.json').then(r => r.json()).then(j => { idx = j; }).catch(() => {}), load = () => FILES.forEach((f, i) => fetch(f).then(r => r.ok ? r.blob() : null).then(b => { bins[i] = b; }).catch(() => {}));
 async function piece(k) {
   if (cache.has(k)) return cache.get(k); const [o, n, f = 0] = idx[k]; let b = await bins[f]?.slice(o, o + n).arrayBuffer();
@@ -58,6 +58,11 @@ async function piece(k) {
 }
 const pickSys = () => { const v = window.speechSynthesis?.getVoices().filter(x => /^ru/i.test(x.lang)) ?? []; sys = v.find(x => x.localService && /premium|enhanced|улучшенн|премиум/i.test(x.name)) || v.find(x => x.localService) || v[0]; }; if (window.speechSynthesis) { pickSys(); speechSynthesis.addEventListener?.('voiceschanged', pickSys); }
 export const nums = n => n <= 100 ? [n] : n === 1000 ? ['тысяча'] : [Math.floor(n / 100) * 100, ...(n % 100 ? [n % 100] : [])];
+// Ведущий: в каждой игре задания читает свой герой, вне игр у каждой фразы один голос
+export const host = game => { who = idx['#']?.[game] ?? ''; };
+const own = (p, i, l) => { let k = key(p); // «3 кг»: форма слова по числу перед ним
+  if (/^кг/.test(k)) { const n = parseInt(l[i - 1]) % 100, f = n > 10 && n < 15 ? 0 : n % 10 === 1 ? 1 : n % 10 > 1 && n % 10 < 5 ? 2 : 0; if (f && idx[k + '#' + f]) k += '#' + f; }
+  const w = who + '|' + k; return idx[w] ? w : k; };
 export const hasLine = s => !!idx[key(s)];
 // У фоновых объявлений нет очереди. Пропускаем всё, что устарело за время другой реплики.
 const recent = new Map();
@@ -67,7 +72,7 @@ export function announce(text, voice) {
   for (const [k, until] of recent) if (until <= now) recent.delete(k);
   recent.set(text, now + 30000);
   const line = text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, '');
-  say(hasLine(line) ? line : text, { voice });
+  say(hasLine(line) ? line : split(line), { voice });
 }
 function speakingNow(on) {
   speaking = on;
@@ -84,8 +89,8 @@ export async function say(parts, { force = false, gap = .02, voice } = {}) {
   finally { if (me === turn) speakingNow(false); }
 }
 async function read(parts, me, gap, voice) {
-  const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1) * (voice ? Math.max(.92, Math.min(1.08, 1 + ((voice.pitch ?? 1)-1)*.25)) : 1); await ready; if (me !== turn) return;
-  const L = list.every(p => idx[key(p)]) && await Promise.all(list.map(p => piece(key(p)))).catch(() => null); if (me !== turn) return;
-  if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(talk); q.onended = q.done = done; q.start(t); t += b.duration / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
+  const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1); await ready; if (me !== turn) return;
+  const L = list.every((p, i) => idx[own(p, i, list)]) && await Promise.all(list.map((p, i) => piece(own(p, i, list)))).catch(() => null); if (me !== turn) return;
+  if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(talk); q.onended = q.done = done; q.start(t, .05); t += (b.duration - .05) / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
   if (!window.speechSynthesis || !sys) return; await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
 }
