@@ -1,0 +1,31 @@
+// «Мост из мер»: единицы длины. Все длины хранятся в миллиметрах. kind: build = построй, num = запиши число, cmp = сравни, long = какая длиннее
+import { int, pick, shuffle } from '../core/engine.js';
+const U = { м: 1000, дм: 100, см: 10, мм: 1 };
+export const len = s => [...s.matchAll(/(\d+) (мм|см|дм|м)/g)].reduce((x, [, n, u]) => x + n * U[u], 0);
+const RULE = { 'м дм': 'В метре 10 дециметров', 'дм см': 'В дециметре 10 сантиметров', 'м см': 'В метре 100 сантиметров', 'см мм': 'В сантиметре 10 миллиметров' }, step = (L, s) => { const i = Math.min(s, L.length) - 1; return L[i > 1 && Math.random() < .25 ? int(1, i) : i](); };
+const build = (text, planks, rule) => ({ kind: 'build', q: `До острова ${text}. Построй мост`, text, planks, a: len(text), show: '', why: rule });
+const BUILD = [
+  () => build(`${int(1, 2)} м ${int(1, 6)} дм`, ['1 м', '1 дм'], RULE['м дм']), () => build(`${int(1, 2) * 10 + int(1, 7)} дм`, ['1 м', '1 дм'], 'Десять дециметров — это целый метр'), () => build(`1 м ${int(1, 7)} дм`, ['5 дм', '1 дм'], RULE['м дм']), () => build(`${int(11, 27) * 10} см`, ['1 м', '1 дм'], 'В метре 100 сантиметров, в дециметре 10'),
+  () => build(`${int(2, 6)} дм ${int(2, 7)} см`, ['1 дм', '1 см'], RULE['дм см']), () => build(`${int(2, 6) * 10 + int(1, 7)} см`, ['1 дм', '1 см'], 'Десять сантиметров — это дециметр'), () => build(`2 м ${int(1, 9) * 10} см`, ['1 м', '5 дм', '1 дм'], 'В дециметре 10 сантиметров, в пяти дециметрах 50'), () => build(`1 м ${int(2, 8) * 10 + 5} см`, ['5 дм', '1 дм', '5 см'], 'В метре 10 дециметров, в дециметре 10 сантиметров'), () => build(`${pick([1, 2])}0${int(2, 6)} см`, ['1 м', '1 дм', '1 см'], 'Сто сантиметров — это метр. Дециметров здесь нет'),
+];
+const num = (l, r, u, why) => { const a = len(l) / U[u]; return { kind: 'num', q: `${l} = □ ${u}`, parts: [l], u, a, why: `${why}. ${l} = ${a} ${u}` }; };
+const SAW = [
+  () => num(`${int(2, 9)} м`, 0, 'дм', RULE['м дм']), () => num(`${int(2, 9)} дм`, 0, 'см', RULE['дм см']), () => num(`${int(1, 6)} м ${int(1, 9)} дм`, 0, 'дм', RULE['м дм']), () => num(`${int(1, 9)} дм ${int(1, 9)} см`, 0, 'см', RULE['дм см']), () => num(`${int(2, 9)} м`, 0, 'см', RULE['м см']), () => num(`${int(2, 9)}0 дм`, 0, 'м', RULE['м дм']),
+  () => num(`${int(1, 5)} м ${int(11, 99)} см`, 0, 'см', RULE['м см']), () => num(`${int(1, 5)} м ${int(1, 9)} см`, 0, 'см', RULE['м см'] + ', дециметров здесь нет'), () => num(`${int(2, 9)}00 см`, 0, 'м', RULE['м см']), () => num(`${int(2, 9)} см ${int(1, 9)} мм`, 0, 'мм', RULE['см мм']),
+];
+const cmp = (a, b, why) => { const x = len(a), y = len(b); return { kind: 'cmp', q: `${a} или ${b}<small>какая доска длиннее?</small>`, say: [`Что длиннее: ${a} или ${b}?`], parts: shuffle([a, b]), a: 0, show: '', why }; };
+const CMP = [
+  () => { const n = int(2, 6); return cmp(`${n} м`, `${n * 10 + pick([-4, -2, 3, 5])} дм`, RULE['м дм']); }, () => { const n = int(2, 8); return cmp(`${n} дм`, `${n * 10 + pick([-5, -3, 0, 4, 8])} см`, RULE['дм см']); }, () => { const n = int(1, 5), k = int(1, 8); return cmp(`${n} м ${k} дм`, `${n * 10 + k + pick([-3, 0, 2, 6])} дм`, RULE['м дм']); }, () => { const n = int(2, 5); return cmp(`${n} м`, `${n * 10 + int(1, 9)} см`, RULE['м см']); },
+  () => { const n = int(1, 5), k = int(2, 9); return cmp(`${n} м ${k} см`, `${n * 10 + k} дм`, RULE['м см'] + ', в дециметре 10'); }, () => { const n = int(2, 9), k = int(2, 9); return cmp(`${n} дм ${k} см`, `${n * 10 + k + pick([-9, 0, 9])} см`, RULE['дм см']); }, () => { const n = int(1, 4), k = int(1, 9); return cmp(`${n} м ${k * 10} см`, `${n * 10 + k + pick([-1, 0, 1])} дм`, 'В метре 10 дециметров, в дециметре 10 сантиметров'); }, () => { const n = int(2, 9); return cmp(`${n} см`, `${n * 10 + pick([-6, 0, 7])} мм`, RULE['см мм']); },
+];
+const sum = (l, op, r, u, rule) => { const x = len(l), y = len(r), a = (op === '+' ? x + y : x - y) / U[u]; return { kind: 'num', q: `${l} ${op} ${r} = □ ${u}`, parts: op === '+' ? [l, r] : [l], cut: op === '−' ? r : '', u, a, why: `${rule}. ${x / U[u]} ${op} ${y / U[u]} = ${a} ${u}` }; };
+const SUM = [
+  () => sum(`${int(1, 4)} м`, '+', `${int(2, 9)} дм`, 'дм', RULE['м дм']), () => sum(`${int(2, 6)} дм`, '−', `${int(2, 9)} см`, 'см', RULE['дм см']), () => sum(`1 м ${int(2, 6)} дм`, '+', `${int(5, 9)} дм`, 'дм', RULE['м дм']), () => sum('1 м', '−', `${int(2, 9)} дм`, 'дм', RULE['м дм']), () => sum('1 м', '−', `${int(11, 89)} см`, 'см', RULE['м см']), () => sum(`${int(2, 5)} дм ${int(1, 5)} см`, '−', `${int(6, 9)} см`, 'см', RULE['дм см']), () => sum(`${int(1, 3)} м ${int(1, 4)} дм`, '−', `${int(5, 9)} дм`, 'дм', RULE['м дм']), () => sum(`${int(1, 3)} м`, '+', `${int(12, 90)} см`, 'см', RULE['м см']),
+];
+const W = n => `${n} ${n === 1 ? 'шаг' : n < 5 ? 'шага' : 'шагов'}`;
+const gap = s => { const n = int(2, Math.min(9, 3 + s)); return { kind: 'build', q: `До острова ${W(n)}. Положи доски`, say: ['До острова', n, n < 5 ? 'шага' : 'шагов', 'Положи доски'], text: W(n), steps: 1, planks: ['1 шаг'], a: n * 1000, show: n, why: `Одна доска — один шаг. Нужно ${n}` }; };
+const long = s => { const n = s < 4 ? 2 : 3, L = []; while (L.length < n) { const v = int(3, 12); if (L.every(x => Math.abs(x - v) > (s < 3 ? 3 : s < 7 ? 1 : 0))) L.push(v); } const least = s > 2 && Math.random() < .4, best = L.indexOf(least ? Math.min(...L) : Math.max(...L)); return { kind: 'long', q: `Где доска ${least ? 'короче всех' : 'длиннее всех'}?<small data-n="${L}"></small>`, say: [`Где доска ${least ? 'короче всех' : 'длиннее всех'}?`], list: L, a: best, show: '', why: 'Сравни концы досок. С одной стороны они лежат ровно' }; };
+export const BRIDGE = [
+  { id: 'build', name: 'Построй мост', sub: 'ровно до острова', gen: s => step(BUILD, s) }, { id: 'saw', name: 'Распили доску', sub: 'метры, дециметры, сантиметры', gen: s => step(SAW, s) }, { id: 'cmp', name: 'Какая длиннее', sub: 'сравни меры', gen: s => { const t = step(CMP, s), [x, y] = t.parts.map(len); return { ...t, a: x === y ? 2 : x > y ? 0 : 1, why: `${t.why}. ${x === y ? 'Доски одинаковые' : `Длиннее ${t.parts[x > y ? 0 : 1]}`}` }; } }, { id: 'sum', name: 'Сложи и отпили', sub: 'действия с длинами', gen: s => step(SUM, s) },
+  { id: 'gap', name: 'Мост по шагам', sub: 'сосчитай доски', kid: 1, gen: gap }, { id: 'long', name: 'Длиннее и короче', sub: 'сравни на глаз', kid: 1, gen: long },
+];

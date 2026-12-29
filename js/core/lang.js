@@ -2,13 +2,15 @@
 import { S } from './save.js';
 
 let labels, observer;
-const ru = /[а-яё]/i;
+const ru = /[а-яё]/i, UNIT = { мм: 'mm', см: 'cm', дм: 'dm', м: 'm', мин: 'min', ч: 'h' };
 export function tr(value) {
   if (!labels || typeof value !== 'string' || !ru.test(value)) return value;
   const echo = value.match(/^Эхо: «([^»]+)»! Сколько слогов\?$/);
   if (echo) return tr('Эхо') + ' «' + echo[1] + '»! ' + tr('Сколько слогов') + '?';
   const key = value.trim();
   if (labels.has(key)) return value.replace(key, () => labels.get(key));
+  // Единицы меры после числа. Отдельными словами их держать нельзя: одиночные буквы есть в уроках чтения
+  value = value.replace(/([\d□])( ?)(мм|см|дм|м|мин|ч)(?![а-яё])/g, (_, n, s, u) => n + s + UNIT[u]);
   // У счётчиков, имён и подсказок меняются числа и разделители.
   return value.replace(/[а-яё]+(?:[ -][а-яё]+)*/gi, part => {
     if (labels.has(part)) return labels.get(part);
