@@ -19,6 +19,7 @@ const out = (o, x, z) => { const [a, b] = local(o, x, z); return o.r ? Math.hypo
 const roof = (o, x, z) => o.top - (o.r > 1.2 ? .6 * Math.max(0, Math.hypot(...local(o, x, z)) - .8) : 0);
 export function unperch(Y) { for (const o of raised) o.k.setEnabled(!o.off); raised.clear(); cur = aim = null; PERCH.on = 0; }
 export const ground = Y => PERCH.on ? PERCH.y : soil(Y.pos.x, Y.pos.z);
+export const perched = Y => PERCH.on && PERCH.y - soil(Y.pos.x, Y.pos.z) > 1.5; // на дереве или крыше: злюки с земли не достают
 export const aiming = () => !!aim; // прыгает к верху дерева: общий потолок в 9 метров не мешает
 // Прыжок рядом с деревом или стеной сразу такой, чтобы хватило до верха
 export function reachUp(Y) {

@@ -1,5 +1,6 @@
 // Злюки карты: замечают героя, дразнятся своими приёмами, получают заклинаниями и добреют. Кто они и как выглядят: js/data/foes.js.
 // Проигрыша нет: герой только отскакивает, кружится или прилипает на секунду. Снаряд можно отбить посохом, волну перепрыгнуть, злюку сбить брошенной вещью.
+import { perched } from './perch.js';
 import { T, V3, rnd, pick, clamp, damp, smooth, line } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
@@ -133,13 +134,13 @@ export class Foes {
 
   // ——— Что бывает с героем
   touch(eff, from, r, force = 7) {
-    const Y = this.Y, F = this.fx, p = Y.pos, S = Y.sparks; if (Y.t < (this.safe ?? 0) || Y.title || Y.race) return; this.safe = Y.t + 1.5; if (!Y.ride) { const dx = gap(p.x - from.x), dz = gapZ(p.z - from.z), L = Math.hypot(dx, dz) || 1; this.kick.set(dx / L * force, 0, dz / L * force); Y.hero.face('wow', 1.4); if (!Y.air) { Y.vy = 4; Y.air = .01; } } Y.shake = Math.max(Y.shake ?? 0, .07); sfx.boing(); const c = V3(p.x, 1 + (Y.lift ?? 0), p.z);
+    const Y = this.Y, F = this.fx, p = Y.pos, S = Y.sparks; if (Y.t < (this.safe ?? 0) || Y.title || Y.race || perched(Y)) return; this.safe = Y.t + 1.5; if (!Y.ride) { const dx = gap(p.x - from.x), dz = gapZ(p.z - from.z), L = Math.hypot(dx, dz) || 1; this.kick.set(dx / L * force, 0, dz / L * force); Y.hero.face('wow', 1.4); if (!Y.air) { Y.vy = 4; Y.air = .01; } } Y.shake = Math.max(Y.shake ?? 0, .07); sfx.boing(); const c = V3(p.x, 1 + (Y.lift ?? 0), p.z);
     if (eff === 'cold') { F.cold = 1.8; S.burst(c, 34, { color: ['#ffffff', '#bfe6ff'], solid: .8, speed: 4, kind: FLAKE, size: .4, spin: 3 }); } else if (eff === 'sticky') { F.sticky = 2; sfx.plop(1); S.burst(c, 24, { color: ['#ffb04a', '#ffd8a0'], solid: .9, speed: 3, grav: 8, size: .34 }); } else if (eff === 'ink') { F.ink = 2; Y.deeds.inky = 2; Y.deeds.inkC = new T.Color('#5a3a8a'); sfx.ink(); S.burst(c, 34, { color: ['#2a1640', '#7a4ab0'], solid: .9, speed: 4, grav: 8, size: .4 }); } else if (eff === 'dizzy') { F.dizzy = 2.2; S.burst(c, 24, { color: ['#d8ff8a', '#ffe07a'], solid: .5, kind: SMOKE, speed: 2.4, size: .8, a: .6 }); } else if (eff === 'zap') { F.dizzy = 1; sfx.crack(); S.burst(c, 40, { color: ['#fff6a0', '#8ad8ff'], speed: 6, kind: STAR, spin: 6 }); } else S.burst(c, 18, { color: '#ffffff', speed: 4, kind: STAR, spin: 5 });
     if (r) this.voice(r, 'ha');
   }
   // Двор спрашивает, куда на самом деле пойдёт герой: липкое тормозит, пыльца кружит, ветер и дыра тянут
   sway(w, dt) {
-    const F = this.fx, K = this.kick; for (const k in F) if (F[k] > 0) F[k] -= dt; let x = w.x, z = w.z; const m = F.sticky > 0 ? .4 : F.cold > 0 ? .62 : 1; x *= m; z *= m; if (F.dizzy > 0) { const a = Math.sin(this.Y.t * 5) * .9 * Math.min(1, F.dizzy), s = Math.sin(a), c = Math.cos(a), q = x; x = q * c + z * s; z = z * c - q * s; } if (F.float > 0) { x *= .3; z *= .3; } x += K.x; z += K.z; K.multiplyScalar(Math.exp(-3.4 * dt)); if (K.lengthSq() < .02) K.set(0, 0, 0); return { ...w, x, z, v: w.v };
+    const F = this.fx, K = this.kick; if (perched(this.Y) && !this.Y.air) K.set(0, 0, 0); for (const k in F) if (F[k] > 0) F[k] -= dt; let x = w.x, z = w.z; const m = F.sticky > 0 ? .4 : F.cold > 0 ? .62 : 1; x *= m; z *= m; if (F.dizzy > 0) { const a = Math.sin(this.Y.t * 5) * .9 * Math.min(1, F.dizzy), s = Math.sin(a), c = Math.cos(a), q = x; x = q * c + z * s; z = z * c - q * s; } if (F.float > 0) { x *= .3; z *= .3; } x += K.x; z += K.z; K.multiplyScalar(Math.exp(-3.4 * dt)); if (K.lengthSq() < .02) K.set(0, 0, 0); return { ...w, x, z, v: w.v };
   }
   // ——— Снаряды
   shoot(r, to, { arc = .9, speed = 8.5, eff, s = 1, fx } = {}) { const k = r.K.k, D = k.shot, id = D.geo, a = this.at(r, k.hy + .25), o = this.pool[id]?.pop() ?? new T.Mesh(clay(SHOT[id], LOW), id === 'star' || id === 'cherry' || id === 'ink' ? shinyMat : clayMat); o.castShadow = true; const L = clamp(Math.hypot(to.x - a.x, to.z - a.z) / speed, .55, 1.6), g = 9 * arc; o.position.copy(a); o.scale.setScalar((D.s ?? 1) * s * (r.small > 0 ? .6 : 1)); this.Y.scene.add(o); const q = { o, id, r, D, v: V3((to.x - a.x) / L, (.35 - a.y) / L + g * L / 2, (to.z - a.z) / L), g, t: 0, life: L + .3, bounce: D.bounce ? 2 : 0, eff: eff ?? D.eff }; this.shots.push(q); return q; }
