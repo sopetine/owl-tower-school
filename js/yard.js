@@ -28,12 +28,13 @@ import { gearOff, swimPose, wade } from './antalya-life.js';
 import { Wonders } from './wonders.js';
 import { cottageTap } from './dacha-yard.js';
 import { cubeWalk, showCubes } from './kubo.js';
+import { perchWalk, unperch } from './perch.js';
 import { cubeTap } from './kubo-dig.js';
 import { Foes, place } from './foes.js';
 import { Builds } from './builds.js';
 import { build, lightMat, PLACES, ROADS, SQUARES, LAKES, LIGHTS, RAIL, TOWN, PEAKS } from './world.js';
 import { farShape, cliffs, plantFar, farStep, landAt } from './far.js';
-import { SX, SZ, EDGE, FAR, EZ, deep, deck, HILL, HUE3, wrap, near, gap, dist, gapZ, wrapZ, nearZ, lift } from './core/round.js';
+import { PERCH, SX, SZ, EDGE, FAR, EZ, deep, deck, HILL, HUE3, wrap, near, gap, dist, gapZ, wrapZ, nearZ, lift } from './core/round.js';
 import { shape, race, mood, seat } from './ring.js';
 import { Things, Train, TOYS, toyKinds } from './things.js';
 import { Finds, CHARMS } from './finds.js';
@@ -76,7 +77,7 @@ export class Yard extends Mode {
     2: { name: 'Сверху', tip: 'Классический вид 2D без поворотов', tilt: .84, range: 1, turn: 5.5, top: true },
     4: { name: 'Рывок', tip: 'Ровный ракурс с плавным наклоном в поворотах', tilt: .34, range: .57, turn: 3.8, rush: true }
   };
-  lens = this.lenses[S.lens] ? S.lens : 2;
+  lens = this.lenses[S.lens] ? S.lens : 4;
   bank = 0;
   lean = 0;
   sway = 0;
@@ -261,7 +262,7 @@ export class Yard extends Mode {
     this.moon.shadow.autoUpdate = !this.title; if (this.title) this.moon.shadow.needsUpdate = !this.seen || !this.beat;
     const ice = this.title ? 0 : LAKES.some(([x, z, r]) => Math.hypot(gap(this.pos.x - x), gapZ(this.pos.z - z)) < r), R = this.ride, A = R?.D.h > .9 ? R : null, C = this.charm; const wet = this.wonders ? wade(this.wonders) : 1; this.walker.speed = R ? R.D.v : 5.6 * wet * (C?.id === 'fast' ? 1.75 : C?.id === 'tiny' ? 1.2 : ice ? 1.25 : 1); const w = this.title ? { x: 0, z: 0, v: 0 } : this.race ? this.race.want(dt, this.walker.want(dt)) : this.wonders.move(this.foes.sway(this.walker.want(dt), dt), dt), b = this.body, v = b.linvel(), p = b.translation(), soft = ice ? 1.5 : Math.max(2.2, 14 - (1 - Math.min(1, wet)) * 34), go = R && this.rides.drive(dt, w, p); if (this.slick !== wet < 1) { this.slick = wet < 1; b.collider(0).setFrictionCombineRule(this.slick ? 1 : 0); } // в воде пол физики не тормозит (1 = берём меньшее трение)
     if (A && this.ride) { b.setLinvel({ x: 0, y: 0, z: 0 }, false); this.phys.step(dt); } else { b.setLinvel(R ? { x: R.vx, y: Math.min(v.y, 1), z: R.vz } : { x: damp(v.x, w.x, soft, dt), y: Math.min(v.y, 1), z: damp(v.z, w.z, soft, dt) }, true); this.phys.step(dt); Object.assign(p, b.translation()); if (R) { const q = b.linvel(); R.vx = q.x; R.vz = q.z; } }
-    if (!this.title && cubeWalk(this, p)) b.setTranslation(p, true); const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
+    if (!this.title && cubeWalk(this, p)) b.setTranslation(p, true); if (perchWalk(this, p, dt)) b.setTranslation(p, true); if (PERCH.on) { PERCH.x = wrap(p.x); PERCH.z = wrapZ(p.z); } const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
     const still = this.still || 0;
     this.still = !this.title && sp < .6 && !w.v && !this.wonders.trip ? still + dt : 0;
     if (this.air > 0 || this.vy > 0) { this.vy -= 15 * this.builds.grav * dt; this.air = Math.max(0, this.air + this.vy * dt); if (!this.air) { this.vy = 0; this.puff(this.pos, 12); sfx.step(); this.deeds.landed(); } } const up = this.lift = damp(this.lift ?? 0, this.rides.height(t), this.race?.hopY > .05 ? 18 : this.ride ? 2.4 : 3.4, dt); if (R?.all && this.ride === R) this.onRide?.(R);
@@ -407,7 +408,7 @@ export class Yard extends Mode {
       this.wonders.trip = null; this.air = this.vy = 0; gearOff(this.wonders);
     }
     if (dist(this.pos, { x, z }) > 10) { this.still = 0; document.querySelector('#news .toast')?.remove(); }
-    x = wrap(x); z = wrapZ(z); this.pos.set(x, 0, z); this.focus.set(x, 0, z); this.body.setTranslation({ x, y: 1, z }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.pal.root.position.set(x - 1.4, 0, z + .8); this.owl.root.position.set(x + 1, 3, z); this.trail = []; this.rides.drop(); this.seen = null; this.walker.stop(); this.gy = lift(x, z); }
+    unperch(this); x = wrap(x); z = wrapZ(z); this.pos.set(x, 0, z); this.focus.set(x, 0, z); this.body.setTranslation({ x, y: 1, z }, true); this.body.setLinvel({ x: 0, y: 0, z: 0 }, true); this.pal.root.position.set(x - 1.4, 0, z + .8); this.owl.root.position.set(x + 1, 3, z); this.trail = []; this.rides.drop(); this.seen = null; this.walker.stop(); this.gy = lift(x, z); }
   wandPoint(p) {
     if (!this.sleeve.visible) return this.hero.tip.getWorldPosition(p);
     this.lightTip.getWorldPosition(p); p.y -= lift(p.x, p.z); return p;
@@ -456,7 +457,7 @@ export class Yard extends Mode {
     const fov = normal + (eyeFov - normal) * this.eyeMix;
     if (c.fov !== fov) { c.fov = this.eyeMix > .001 || Math.abs(c.fov - fov) < .2 ? fov : damp(c.fov, fov, 3, dt); c.updateProjectionMatrix(); } const f = this.focus, sail = this.wonders?.gulf?.gear, fast = this.quick = damp(this.quick ?? 5, sail ? 14 : 5, 3, dt), far = !steady && f.z > -27 && Math.abs(f.x) < 25 ? clamp((-f.z - 4) / 5) * clamp((Math.abs(f.x) - 5) / 4) : 0, up = ((this.lift || 0) + (this.race ? 0 : this.high = damp(this.high ?? 0, Math.max(0, this.air - 2.4), fast, dt))) * (this.full = damp(this.full ?? .72, sail ? 1 : .72, 3, dt)), lead = this.ride ? (this.race ? this.race.ahead() : .28) : 0, d = this.dist * this.range * (this.wide2 = damp(this.wide2, this.race ? this.race.zoom : this.foes.boss && !close ? 1.3 : 1, 2, dt)) * (1 - .1 * far) * (steady ? 1 : (1 + .055 * (this.lift || 0)) * (1 + .5 * Math.max(0, (this.tilt ?? .84) - 1.11))), a = this.tilt = damp(this.tilt ?? .84, Math.max(this.race ? .7 : .84 + .27 * far + (L.tilt - .84) * this.framing, steady ? 0 : this.over()), 2.6, dt); // у дальних станций смотрим круче, чтобы крыши не закрывали героя
     const B = this.race || close ? null : this.foes.boss, bk = B ? .42 : 0, bx = B ? clamp(gap(B.x - this.pos.x) * bk, -4, 4) : 0, bz = B ? clamp(gapZ(B.z - this.pos.z) * bk, -5, 4) : 0; f.x = damp(f.x, this.pos.x + bx + (lead && this.ride.vx * lead), fast, dt); const rail = clamp((this.pos.z - 50) / 6) * clamp((66 - this.pos.z) / 4) * clamp((22 - Math.abs(this.pos.x + 47)) / 6); f.z = damp(f.z, this.pos.z + bz + (lead && this.ride.vz * lead) - (this.wide ? .4 : 1) + (close ? 0 : rail * (this.wide ? 4.4 : 2.6)), fast, dt); // на перроне видно поезд
-    this.gy = damp(this.gy, lift(f.x, f.z), fast, dt); env.up.value = this.gy; const ahead = this.wide ? .4 : 1, look = ahead + this.framing * (d * (this.wide ? .09 : this.h < 700 ? .02 : .075) - ahead);
+    this.gy = damp(this.gy, PERCH.on ? PERCH.y : lift(f.x, f.z), fast, dt); env.up.value = this.gy; const ahead = this.wide ? .4 : 1, look = ahead + this.framing * (d * (this.wide ? .09 : this.h < 700 ? .02 : .075) - ahead);
     const x = f.x - sn * look, z = f.z + ahead - cs * look, radius = Math.cos(a) * d;
     const raise = close ? this.framing : 0;
     const to = V3(x + sn * radius, this.gy + up + Math.sin(a) * d + raise, z + cs * radius), at = V3(x, this.gy + up + .8 + .53 * raise, z), ck = this.ck = damp(this.ck ?? 0, this.care ? 1 : 0, 5, dt); const nr = ck > .9 ? (this.wide ? 2.3 : 3.6) : .1; if (this.cam.near !== nr) { this.cam.near = nr; this.cam.updateProjectionMatrix(); } if (ck > .004) { const X = this.pos.x + 1, Z = this.pos.z + 1.1; to.lerp(V3(X + (this.wide ? -1 : 0), this.gy + 1.7, Z + (this.wide ? 3.9 : 5)), ck); at.lerp(V3(X + (this.wide ? -1 : 0), this.gy + (this.wide ? .5 : -.35), Z), ck); }

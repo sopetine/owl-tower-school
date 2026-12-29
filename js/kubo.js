@@ -3,7 +3,7 @@
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { dress } from './core/assets.js';
 import { GLOW, LEAF, FLAKE } from './core/fx.js';
-import { EZ, SZ, near, nearZ, noise, wrap, wrapZ } from './core/round.js';
+import { PERCH, EZ, SZ, near, nearZ, noise, wrap, wrapZ } from './core/round.js';
 export const X0 = 496, W = 112, D = SZ, HM = 36, LOW_Y = -6, CH = 16;
 // Блоки: имя, верх, бок, сколько ударов, светится ли. Номер в списке = номер в сетке, 0 = воздух
 export const BLOCKS = [null,
@@ -38,10 +38,18 @@ function shapeAt(x, z) {
   const p = Math.hypot(x - POOL[0], z - POOL[1]) / POOL[2]; h += (-3 - h) * (1 - soft(.6, 1.15, p)); const t = Math.hypot(x - TEMPLE[0], z - TEMPLE[1]); h += (3 - h) * (1 - soft(9, 14, t));
   const e = Math.min(x - X0, X0 + W - x); return Math.round(clamp(h * soft(-3, 7, e) + (1 - soft(0, 7, e)) * 1, -4, 24));
 }
+// Площадки занятий [x, z]: земля под ними ровная, деревья отступают
+export const PADS = [];
+// n свободных мест вокруг точки: не в воде, не на круче, не ближе gap метров к занятым
+export function spots(cx, cz, R, n, used, free = () => true, gap = 7.2) {
+  const L = []; for (let i = 0; i < 1400 && L.length < n; i++) { const a = i * 2.39996, r = R * Math.sqrt(i / 1400), x = Math.round(cx + Math.sin(a) * r), z = Math.round(cz + Math.cos(a) * r); if (x < X0 + 8 || x > X0 + W - 8 || !free(x, z) || [...used, ...L].some(p => Math.hypot(p[0] - x, p[1] - z) < gap)) continue;
+    const h = [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].map(([a, b]) => shapeAt(x + a + .5, z + b + .5)); if (Math.min(...h) < 0 || Math.max(...h) - Math.min(...h) > 3) continue; L.push([x + .5, z + .5]); } PADS.push(...L); return L;
+}
 export function generate() {
+  const flat = new Map(); for (const [x, z] of PADS) { const h = shapeAt(x, z); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) flat.set(col(x + a, z + b), h); }
   let sd = 4711; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, put = (i, j, y, b) => { if (i >= 0 && i < W && y >= 0 && y < HM) V[(((j % D) + D) % D * W + i) * HM + y] = b; };
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
-    const x = X0 + i + .5, z = EZ + j + .5, h = shapeAt(x, z), t = h - LOW_Y, cold = z < -205 || h > 15, hot = z > 88 && z < 121, wet = h < 0, stony = z > -205 && z < -125 && h > 4;
+    const x = X0 + i + .5, z = EZ + j + .5, h = flat.get(j * W + i) ?? shapeAt(x, z), t = h - LOW_Y, cold = z < -205 || h > 15, hot = z > 88 && z < 121, wet = h < 0, stony = z > -205 && z < -125 && h > 4;
     for (let y = 0; y < t; y++) { const deep = t - 1 - y, n = noise(x + y * 7.3, z - y * 5.1, 3.2); let b = deep > 2 || stony ? ID.rock : hot || wet ? ID.sand : cold ? ID.sugar : deep ? ID.loam : ID.moss; if (b === ID.rock) b = n > .86 && (z < -125 || y < 5) ? ID.star : n > .78 ? ID.copper : n < .16 ? ID.coal : b; put(i, j, y, b); }
     // Вода лежит вровень с берегом, по ней можно шлёпать
     if (wet) for (let y = t; y < -LOW_Y; y++) put(i, j, y, ID.water);
@@ -50,7 +58,7 @@ export function generate() {
   // Деревья: гриб-зонтик, шар и кораллово-рыжая ёлочка
   for (let n = 0; n < 420; n++) {
     const i = 4 + Math.floor(R() * (W - 8)), j = Math.floor(R() * D), x = X0 + i, z = EZ + j, wood = z > -122 && z < -48; if (!wood && R() < .55 || z > 86 || z < -262) continue;
-    if (Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) < 29 || Math.hypot(x - SITE[0], z - SITE[1]) < 12) continue; const g = ground(i, j), b = at(i, j, g - 1); if (b !== ID.moss && b !== ID.sugar || g > HM - 13) continue;
+    if (Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) < 29 || Math.hypot(x - SITE[0], z - SITE[1]) < 12 || PADS.some(p => Math.hypot(x - p[0], z - p[1]) < 4)) continue; const g = ground(i, j), b = at(i, j, g - 1); if (b !== ID.moss && b !== ID.sugar || g > HM - 13) continue;
     const kind = Math.floor(R() * 3), H = 4 + Math.floor(R() * (wood ? 4 : 2)), L = R() < .4 ? ID.coral : ID.leaf; for (let y = 0; y < H; y++) put(i, j, g + y, ID.log);
     for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) for (let y = -1; y < 5; y++) { const d = Math.hypot(a, c), on = kind === 0 ? y < 2 && d < 3.3 - y : kind === 1 ? Math.hypot(d, y - 1) < 2.4 : d < 2.9 - (y + 1) * .55; if (on && i + a > 0 && i + a < W - 1 && !(a === 0 && c === 0 && y < 0) && g + H + y < HM && !at(i + a, (j + c + D) % D, g + H + y)) put(i + a, j + c, g + H + y, L); }
   }
@@ -101,7 +109,7 @@ function mesh(ci, cj) {
 export function plantKubo(Y) { for (let j = 0; j < CZ; j++) for (let i = 0; i < CX; i++) { const o = new T.Mesh(undefined, cubeMat); o.matrixAutoUpdate = false; o.visible = false; o.castShadow = o.receiveShadow = true; Y.scene.add(o); chunks.push({ o, i, j, old: 1 }); } }
 // Модели строятся, когда герой подходит: не больше одной за кадр. После удара киркой свой кусок обновляется сразу
 export function showCubes(Y, on) {
-  const f = Y.focus, far = Y.reach() + 14; let work = 2; HE.value.set(Y.pos.x, 0, Y.pos.z, height(Y.pos.x, Y.pos.z) + Y.air + (Y.lift || 0));
+  const f = Y.focus, far = Y.reach() + 14; let work = 2; HE.value.set(Y.pos.x, 0, Y.pos.z, (PERCH.on ? PERCH.y : height(Y.pos.x, Y.pos.z)) + Y.air + (Y.lift || 0));
   for (const c of chunks) { const x = near(X0 + c.i * CH, f.x), z = nearZ(EZ + c.j * CH, f.z), d = Math.hypot(x + CH / 2 - f.x, z + CH / 2 - f.z), see = on && d < far; if (see && c.old && (c.now || work-- > 0)) { if (c.made) c.o.geometry.dispose(); c.o.geometry = mesh(c.i, c.j); c.made = 1; c.old = c.now = 0; } c.o.visible = see && !!c.made; if (c.o.visible) { c.o.matrix.makeTranslation(x - c.i * CH, LOW_Y, z - c.j * CH); c.o.matrixWorldNeedsUpdate = true; } }
 }
 const stale = (i, j) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = i + a, w = (j + b + D) % D; if (q >= 0 && q < W) { const c = chunks[Math.floor(w / CH) * CX + Math.floor(q / CH)]; if (c) c.old = c.now = 1; } } };
@@ -109,13 +117,20 @@ const stale = (i, j) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1],
 export function setBlock(x, y, z, b) { const c = col(x, z), q = Math.floor(y - LOW_Y); if (!inside(x) || q < 1 || q >= HM) return 0; const was = V[c * HM + q]; V[c * HM + q] = b; recount(c); stale(c % W, Math.floor(c / W)); return was; }
 
 // Стены и ступеньки. Блок в метр герой перепрыгивает сам, выше нужен прыжок или кирка. Шаг вниз превращается в падение
+const full = (x, z, q) => q < 0 || q < HM && V[col(x, z) * HM + q] > 0, level = y => Math.floor(y - LOW_Y + .15);
+// На чём стоят ноги на высоте y: ближайший верх снизу. Кто оказался внутри листвы, выныривает наверх
+export function floorAt(x, z, y) { let q = level(y); if (full(x, z, q)) { while (full(x, z, q)) q++; return LOW_Y + q; } while (q > 0 && !full(x, z, q - 1)) q--; return LOW_Y + q; }
+// Верх столбика впереди, если до него от y больше блока и не больше m метров
+export function ledge(x, z, y, m) { for (let q = Math.min(HM - 1, level(y) + m - 1); q > level(y); q--) if (full(x, z, q)) return LOW_Y + q + 1; return 0; }
 export function cubeWalk(Y, p) {
-  const x0 = Y.pos.x, z0 = Y.pos.z, in0 = inside(x0), in1 = inside(p.x); if (!in0 && !in1 || Y.wonders?.trip) return false; if (!in0 || Math.hypot(p.x - x0, p.z - z0) > 6) return false;
-  const h0 = height(x0, z0), feet = h0 + Y.air + (Y.ride?.D.h > .9 ? Y.lift : 0) + .15, r = .32; let moved = false;
-  const wall = (x, z) => !inside(x) ? 99 : Math.max(height(x - r, z - r), height(x + r, z - r), height(x - r, z + r), height(x + r, z + r)), can = (x, z) => { const h = wall(x, z); if (h <= feet || h <= wall(x0, z0) && height(x, z) <= feet) return true; if (h - h0 < 1.1 && !Y.air && !Y.ride) Y.leap(1.25); return h - h0 < 1.1 && !!Y.ride; };
+  const x0 = Y.pos.x, z0 = Y.pos.z, in0 = inside(x0), in1 = inside(p.x); if (!in0 && !in1) return false; if (!in0 || Y.wonders?.trip || Math.hypot(p.x - x0, p.z - z0) > 6) { PERCH.on = 0; return false; }
+  const h0 = PERCH.on ? PERCH.y : height(x0, z0), feet = h0 + Y.air + (Y.ride?.D.h > .9 ? Y.lift : 0), r = .32; let moved = false;
+  const top = (x, z) => full(x, z, level(feet)) ? floorAt(x, z, feet) : -99, wall = (x, z) => !inside(x) ? 99 : Math.max(top(x - r, z - r), top(x + r, z - r), top(x - r, z + r), top(x + r, z + r)), can = (x, z) => { const h = wall(x, z); if (h <= feet + .15 || h <= wall(x0, z0) && top(x, z) <= feet + .15) return true; if (h - h0 < 1.1 && !Y.air && !Y.ride) Y.leap(1.25); return h - h0 < 1.1 && !!Y.ride; };
   if (!can(p.x, z0)) { p.x = x0; moved = true; } if (!can(p.x, p.z)) { p.z = z0; moved = true; }
-  const h1 = height(p.x, p.z); if (h1 !== h0 && !Y.ride) { Y.air = Math.max(0, Y.air + h0 - h1); if (h1 < h0 && !Y.vy) Y.vy = -.01; if (Y.air > 0 && !Y.vy) Y.vy = -.01; } return moved;
+  if (Y.ride) { PERCH.on = 0; return moved; } stand(Y, p, h0); return moved;
 }
+// Пересчитать опору: шаг вниз и выкопанный блок превращаются в падение, блок под ногами поднимает
+export function stand(Y, p, h0) { const h1 = floorAt(p.x, p.z, h0 + Y.air); if (h1 !== h0) { Y.air = Math.max(Y.air && Y.vy < 0 ? .001 : 0, Y.air + h0 - h1); if (Y.air > 0 && !Y.vy) Y.vy = -.01; } PERCH.on = 0; if (h1 !== height(p.x, p.z)) Object.assign(PERCH, { on: 1, x: wrap(p.x), z: wrapZ(p.z), y: h1 }); }
 
 export const KUBO = {
   id: 'kubo', name: 'Кубогорье', box: [X0, -300, X0 + W, 150], h: () => LOW_Y, hue(x, z, c) { c.set('#847ea2'); },

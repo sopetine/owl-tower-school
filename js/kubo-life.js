@@ -1,7 +1,7 @@
 // Жизнь Кубогорья: кирка, блоки в руке, мастерская, занятия и ночь.
 import { T, V3, rnd, pick, clamp } from './core/engine.js';
 import { STAR, SMOKE, GLOW, HEART, LEAF, FLAKE } from './core/fx.js';
-import { gap, gapZ } from './core/round.js';
+import { gap, gapZ, lift } from './core/round.js';
 import { sfx } from './core/sound.js';
 // Приветствия жителей
 export const NOD = {
@@ -15,6 +15,7 @@ import { damp } from './core/engine.js';
 import { GEAR, trip, win, track, tread } from './antalya-life.js';
 import { KUBO, BLOCKS, ID, SITE, POOL, TEMPLE, VILLAGE, block, height, inside, setBlock } from './kubo.js';
 import { bag, cubeTap, dig, give, hands, take } from './kubo-dig.js';
+import { cubeFair } from './kubo-fun.js';
 export { cubeTap };
 const Q = Math.PI / 2, LR = [-1, 1], RAIN = ['#ff7a8a', '#ffb04a', '#ffe06a', '#6ad8a8', '#5ab8f0', '#a88af0', '#ff9ad0'], WOOD = ['#8a5a48', '#d8a478'], METAL = ['#6a6488', '#c8c0e0'], round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * Math.PI * 2)).flat(), D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), kid = () => P.grade === 0;
 const mat = (r, a, b) => [['slab', a, 0, .06, 0, [r * 2, .12, r * 2]], ['slab', b, 0, .1, 0, [r * 1.5, .12, r * 1.5]]], hill = (a, b, y = 0) => { const n = 26, h = Math.max(...Array.from({ length: n }, (_, i) => height(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n))) + y; return h; };
@@ -47,6 +48,7 @@ export const CUBE_FUN = [
     go(q, W, Y) { const B = bag(), o = B.order ??= order(); if (take(o.id, o.a * o.b)) { B.order = null; B.orders++; sfx.wood(3); raise(o, W); win(q, W, `${o.a} × ${o.b} = ${o.a * o.b}. Верно! Стена готова`); Y.onCoin?.(10, V3(q.x, 1.6, q.z)); } else Y.onNote?.(kid() ? `Принеси столько: ${BLOCKS[ID[o.id]].name}, ${o.a * o.b}` : `Нужна стена: рядов ${o.a}, в каждом ${o.b}. Сколько это блоков? ${BLOCKS[ID[o.id]].name}`, 3); save(); } },
   { id: 'k_hram', name: 'Загадка храма', tip: 'Наступай на светящиеся плиты по порядку, и храм откроет клад', at: [[TEMPLE[0], TEMPLE[1] - 13, 0]], r: 0, p: [], sub: [0, 1, 2, 3, 4].map(i => [[['box', [RAIN[i], '#ffffff'], 0, .12, 0, [1.4, .24, 1.4]]], [(i - 2) * 2, 0, 0]]), live(q, W, dt, t, d) { W.steps(q, dt, t, d, { len: 7, c: '#ffe08a', done: () => { win(q, W, 'Храм открыл клад: звёздный камень!', undefined, 12); give('star', 3); save(); } }); } }
 ];
+CUBE_FUN.push(...cubeFair(CUBE_FUN));
 // Заказ = стена: ряды умножить на длину. Малышам до пяти блоков
 function order() { const a = kid() ? 1 : 2 + Math.floor(rnd(3)), b = kid() ? 2 + Math.floor(rnd(4)) : 2 + Math.floor(rnd(5)); return { id: pick(['plank', 'brick', 'rock', 'loam']), a, b }; }
 function raise(o, W) { const n = bag().orders % 6, z = SITE[1] - 5 + n * 2, y = height(SITE[0], z); for (let i = 0; i < o.b; i++) for (let j = 0; j < o.a; j++) W.Y.after((i + j * o.b) * .08, () => { const x = SITE[0] - 2.5 + i; setBlock(x, y + j + .5, z, ID[o.id]); sfx.wood(j); W.puff({ x, z }, j + .5, [BLOCKS[ID[o.id]].top, '#ffffff'], STAR, 6); }); }
@@ -55,5 +57,5 @@ function raise(o, W) { const n = bag().orders % 6, z = SITE[1] - 5 + n * 2, y = 
 export function kuboStep(W, dt, t, on) {
   const Y = W.Y; on &&= !Y.title && !Y.race && !Y.care; hands(Y, on); if (!on) { if (!Y.title) KUBO.now = null; return; }
   if (KUBO.now && Math.random() < dt * 5) { const a = rnd(6.28), r = rnd(3, 11); Y.sparks.add(Y.pos.x + Math.sin(a) * r, rnd(.4, 2.4), Y.pos.z + Math.cos(a) * r, { color: pick(['#8affea', '#ffe08a', '#ffb0d0']), kind: GLOW, size: rnd(.3, .6), life: 2.6, vy: .3 }); }
-  if (block(Y.pos.x, height(Y.pos.x, Y.pos.z) - .5, Y.pos.z) === ID.water && !Y.air && Y.body.linvel().x ** 2 + Y.body.linvel().z ** 2 > 4 && Math.random() < dt * 24) Y.sparks.add(Y.pos.x + rnd(-.4, .4), .1, Y.pos.z + rnd(-.4, .4), { color: pick(['#ffffff', '#a8e8f8']), kind: GLOW, solid: .6, size: .3, life: .6, vy: rnd(1.5, 3), grav: 9 });
+  if (block(Y.pos.x, lift(Y.pos.x, Y.pos.z) - .5, Y.pos.z) === ID.water && !Y.air && Y.body.linvel().x ** 2 + Y.body.linvel().z ** 2 > 4 && Math.random() < dt * 24) Y.sparks.add(Y.pos.x + rnd(-.4, .4), .1, Y.pos.z + rnd(-.4, .4), { color: pick(['#ffffff', '#a8e8f8']), kind: GLOW, solid: .6, size: .3, life: .6, vy: rnd(1.5, 3), grav: 9 });
 }
