@@ -221,8 +221,8 @@ export class Yard extends Mode {
     const f = this.focus, [a, b, c] = this.span, k = (1 + .125 * (this.lift || 0)) * this.wide2; const x = Math.sin(this.yaw), z = Math.cos(this.yaw), front = b * k + 13 * this.framing;
     const along = v => Math.max(v * front, -v * c), w = Math.abs(z) * a * k + m, h = Math.abs(x) * a * k + m;
     return [f.x - w - along(x) - 4, f.z - h - along(z), f.x + w + along(-x) + 1, f.z + h + along(-z)]; }
-  // Два пальца на экране = щипок: камера ближе или дальше. Один палец ведёт героя
-  down(x, y, e) { if (this.title) return; if (this.care) { this.deeds.tama.care('stroke'); return; } const F = this.fingers; if (e.pointerType === 'touch') { F.set(e.pointerId, [x, y]); if (F.size === 2) { this.walker.stop(); this.pinch = { d: this.spread(), z: this.lens < 2 ? 100 / S.cameraZoom[this.lens] : S.zoom }; return; } } if (!this.pinch) this.walker.down(x, y, e); }
+  // Два пальца на экране = щипок: камера ближе или дальше. Один палец ведёт героя; кто уже бежит, того второй палец не останавливает
+  down(x, y, e) { if (this.title) return; if (this.care) { this.deeds.tama.care('stroke'); return; } const F = this.fingers; if (e.pointerType === 'touch') { F.set(e.pointerId, [x, y]); if (F.size === 2 && !this.walker.ptr?.moved) { this.walker.stop(); this.pinch = { d: this.spread(), z: this.lens < 2 ? 100 / S.cameraZoom[this.lens] : S.zoom }; return; } } if (!this.pinch) this.walker.down(x, y, e); }
   move(x, y, e) { const F = this.fingers; if (F.has(e.pointerId)) F.set(e.pointerId, [x, y]); if (this.pinch) { if (F.size > 1) this.changeZoom(this.pinch.d / this.spread(), this.pinch.z); return; } this.walker.move(x, y, e); }
   up(x, y, e) { if (this.title || this.care) return this.fingers?.clear(); this.fingers.delete(e.pointerId); if (this.pinch) { if (!this.fingers.size) { this.pinch = null; save(); } return; } this.walker.up(x, y, e); }
   spread() { const [a, b] = [...this.fingers.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); }

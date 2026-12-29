@@ -1,5 +1,6 @@
-// Управление ходьбой: джойстик ждёт справа внизу, но встаёт под палец в любом месте экрана и тянется за ним; коснись места, и герой дойдёт сам; или стрелки.
+// Управление ходьбой: на прогулке джойстик живёт на своей половине экрана (S.joy, обычно слева): встаёт под палец в любом её месте и тянется за ним, в углу виден круг-подсказка; коснись места, и герой дойдёт сам; или стрелки.
 import { V3, clamp } from './engine.js';
+import { S } from './save.js';
 const joy = document.createElement('div'); joy.id = 'joy'; joy.innerHTML = '<i></i>';
 const KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 export class Walker {
@@ -9,9 +10,11 @@ export class Walker {
   idle() { joy.classList.remove('on'); joy.classList.toggle('rest', !!this.mode.stick); joy.firstChild.style.transform = ''; }
   detach() { removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); joy.remove(); this.stop(); }
   stop() { this.ptr = null; this.path = []; this.keys.clear(); this.idle(); }
-  down(x, y, e) { if (!this.on || this.ptr) return; this.ptr = { id: e.pointerId, x, y, x0: x, y0: y, t: performance.now(), moved: false, mouse: e.pointerType === 'mouse' }; }
-  move(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; p.x = x; p.y = y; if (!p.moved && Math.hypot(x - p.x0, y - p.y0) > 12) { p.moved = true; this.path = []; if (!p.mouse) { joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; joy.classList.remove('rest'); joy.classList.add('on'); } } if (p.moved && !p.mouse) { const L = Math.hypot(x - p.x0, y - p.y0), m = 64; if (L > m) { p.x0 += (x - p.x0) * (1 - m / L); p.y0 += (y - p.y0) * (1 - m / L); joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; } } }
-  up(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; if (!p.moved && performance.now() - p.t < 420) { const g = this.mode.ground(p.x, p.y); if (g && !this.onTap?.(p.x, p.y, g)) this.go(g.x, g.z); } this.ptr = null; this.idle(); }
+  // Чужая половина отдана прыжку и стрельбе: там палец не начинает бег, но короткое касание работает
+  away(x, e) { const m = this.mode; return !!m.stick && !m.race && e.pointerType === 'touch' && x > m.w / 2 === (S.joy !== 'right'); }
+  down(x, y, e) { const off = this.away(x, e); if (!this.on || this.ptr && (off || !this.ptr.off)) return; this.ptr = { off, id: e.pointerId, x, y, x0: x, y0: y, t: performance.now(), moved: false, mouse: e.pointerType === 'mouse' }; }
+  move(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; p.x = x; p.y = y; if (p.off) { if (Math.hypot(x - p.x0, y - p.y0) > 12) p.far = true; return; } if (!p.moved && Math.hypot(x - p.x0, y - p.y0) > 12) { p.moved = true; this.path = []; if (!p.mouse) { joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; joy.classList.remove('rest'); joy.classList.add('on'); } } if (p.moved && !p.mouse) { const L = Math.hypot(x - p.x0, y - p.y0), m = 64; if (L > m) { p.x0 += (x - p.x0) * (1 - m / L); p.y0 += (y - p.y0) * (1 - m / L); joy.style.transform = `translate(${p.x0}px,${p.y0}px)`; } } }
+  up(x, y, e) { const p = this.ptr; if (!p || p.id !== e.pointerId) return; if (!p.moved && !p.far && performance.now() - p.t < 420) { const g = this.mode.ground(p.x, p.y); if (g && !this.onTap?.(p.x, p.y, g)) this.go(g.x, g.z); } this.ptr = null; this.idle(); }
   // Поиск пути по клеткам (A*), затем спрямление
   go(tx, tz) {
     const B = this.bounds, o = this.mode.pos, [x0, z0, x1, z1] = B.length ? B : [o.x - B, o.z - B, o.x + B, o.z + B], C = .7, W = Math.ceil((x1 - x0) / C), H = Math.ceil((z1 - z0) / C), me = this.mode.pos, cell = (x, z) => [clamp(Math.floor((x - x0) / C), 0, W - 1), clamp(Math.floor((z - z0) / C), 0, H - 1)], at = (i, j) => [x0 + (i + .5) * C, z0 + (j + .5) * C], memo = new Map(), ok = (i, j) => { const k = j * W + i; if (!memo.has(k)) memo.set(k, this.free(...at(i, j))); return memo.get(k); };
