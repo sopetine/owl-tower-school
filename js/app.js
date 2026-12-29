@@ -7,8 +7,9 @@ import { loadPack } from './core/assets.js';
 import { loadHero, LOOK } from './core/hero.js';
 import { physics } from './core/phys.js';
 import { S, P, save, setKid, owlStage } from './core/save.js';
+import { dist } from './core/round.js';
 import { screen, btn, round, purse, icon, h, esc, toast, coins, refresh } from './core/ui.js';
-import { sfx, unlock, play, say, announce, hush, host, setMusic } from './core/sound.js';
+import { sfx, unlock, play, say, announce, hasLine, quiet, hush, host, setMusic } from './core/sound.js';
 import { GAMES, gameOf } from './data/games.js';
 import { HATS } from './data/shop.js';
 import { open, onWalk, shop, tower, leaveShop, face, hatPic, ridePic } from './shop.js';
@@ -85,22 +86,20 @@ function near(g) {
   e.innerHTML = g ? `<button class="cardlow" data-go="enter" data-v="${g.id}" aria-label="Открыть: ${g.name}" style="--sign:${g.color}">${icon(g.id)}<b>${g.name}</b>${icon('play')}</button>` : '';
 }
 // Фоновые реплики не накапливаем. Награда за встречу не зависит от того, есть ли место для её портрета.
-function note(text, priority = 1, voice = true) {
-  if (!text || !yard.mini?.isConnected || (!priority && (yard.near || yard.still < .8))) return;
+function note(text, priority = 1, voice = true, at) {
+  if (!text || !yard.mini?.isConnected || (!priority && (yard.near || yard.still < .8 || !quiet(text)))) return;
   const e = toast(text, text.includes('?') ? 8500 : Math.min(6000, 1800 + text.length * 65), priority);
   if (e && voice) {
-    e.voice = voice;
-    if (yard.still >= .8) readNearby();
+    readNote(e, { voice: voice === true ? undefined : voice, priority, far: at && (() => dist(at, yard.pos)) });
   }
   return e;
 }
 const enter = id => { yard.walker.detach(); id === 'tower' ? (go(() => leaveShop(walk)), tower(walk)) : id === 'shop' ? (go(() => leaveShop(walk)), shop(walk)) : card(gameOf(id), walk); };
-// После остановки читаем только то, что всё ещё видно. Пробежали мимо — тишина.
+// Реплику читаем сразу, и на бегу тоже. Занято другой репликой: ждём, пока эта ещё видна
+function readNote(e, o) { if (e.isConnected && yard.mini?.isConnected && !announce(e.textContent, o)) setTimeout(readNote, 250, e, o); }
+// После остановки называем то, что рядом
 function readNearby() {
-  const news = document.getElementById('news'); if (!news) return;
-  const e = news.querySelector('.toast');
-  if (e?.voice) announce(e.textContent, e.voice === true ? undefined : e.voice);
-  else if (!e && yard.near) announce(yard.near.g.name);
+  const news = document.getElementById('news'); if (news && !news.querySelector('.toast') && yard.near) announce(yard.near.g.name);
 }
 function hookYard() {
   yard.onStop = readNearby;
@@ -114,8 +113,8 @@ function hookYard() {
     if (e) { const img = new Image(); img.alt = ''; img.src = face(k); e.prepend(img); }
   };
   yard.onRide = R => { const b = document.querySelector('.ride0'); if (!b) return; b.style.setProperty('--k', R?.all ? Math.max(0, R.t / R.all) : 0); if (b.closest('.screen').classList.contains('riding') !== !!R) rideButtons(b.closest('.screen'), R); if (R && !R.said) { R.said = 1; note(R.D.name); } };
-  const M = yard.deeds.tama; M.onTrick = t => note(t, 1, false); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => note(`Глава «${c[0]}» закончена! Закладку не жуём!`, 2, false);
-  yard.onTalk = w => { const T = { pal: ['Я с тобой! Я вообще всегда сзади!', 'Как здесь красиво! Аж лапы подкосились!', 'Смотри, сколько находок! Чур, половина моя! И вторая!', yard.wonders.gulf.here ? 'Побежали к морю! Кто последний, тот медуза!' : 'Давай покатаем снежок! До размера слона!'], snowman: ['Хи-хи, щекотно! Морковка сейчас отвалится!', 'Какой чудесный мороз! Не то что ваша батарея!'] }[w], t = T[Math.floor(Math.random() * T.length)]; if (w === 'pal') note(t, 0); else { note(t, 2, false); say(t); } };
+  const M = yard.deeds.tama; M.onTrick = t => note(t, 1, hasLine(t)); M.onWant = w => document.querySelector('.act.pet')?.classList.toggle('want', w); M.onStory = c => note(`Глава «${c[0]}» закончена! Закладку не жуём!`, 2);
+  yard.onTalk = w => { const T = { pal: ['Я с тобой! Я вообще всегда сзади!', 'Как здесь красиво! Аж лапы подкосились!', 'Смотри, сколько находок! Чур, половина моя! И вторая!', yard.wonders.gulf.here ? 'Побежали к морю! Кто последний, тот медуза!' : 'Давай покатаем снежок! До размера слона!'], snowman: ['Хи-хи, щекотно! Морковка сейчас отвалится!', 'Какой чудесный мороз! Не то что ваша батарея!'] }[w], t = T[Math.floor(Math.random() * T.length)]; if (w === 'pal') note(t, 0); else note(t, 2); };
 }
 // Карта мира: коснись места, и совёнок отнесёт туда
 function map() { go(walk); const e = screen(page('Карта', `<div class="list wide"><div class="chart"><div class="sheet"></div>${PLACES.map(p => { const [x, y] = spot(p.x, p.z); return `<button class="pin" data-go="fly" data-v="${p.id}" style="left:${x}%;top:${y}%"><i style="background:${p.c}"></i><b>${p.name.replace(' Совиной Башни', '')}</b></button>`; }).join('')}<span class="you" style="left:${spot(yard.pos.x, 0)[0]}%;top:${spot(0, yard.pos.z)[1]}%"></span></div><p class="note">Коснись места, и ${owlStage() ? 'Уголёк' : 'ветер'} отнесёт туда.</p></div>`), { back: walk, fly: v => { const p = PLACES.find(q => q.id === v); sfx.whoosh(); eng.go(() => { yard.carry(...p.at); walk(); yard.onPlace(p); }); } }, 'page'); e.querySelector('.sheet').append(chart(yard)); e.querySelector('.you').scrollIntoView({ block: 'center', inline: 'center' }); }

@@ -43,7 +43,7 @@ import { Rides, RIDES } from './rides.js';
 import { Deeds } from './deeds.js';
 import { show } from './core/wonder.js';
 import { SPELLS } from './core/spells.js';
-import { mutter, sfx } from './core/sound.js';
+import { hasLine, mutter, sfx } from './core/sound.js';
 
 const LAMPS = [[-2.7, 17], [2.7, 17], [-2.7, 11.4], [2.7, 11.4], [-6.4, 4], [7.6, 3.4], [-7, -4.4], [7, -4.4], [-2.8, -9.6], [2.8, -9.6], [-7.6, 11.6], [7.6, 11.8], [-7.4, -11.6], [7.4, -11.6], [-17.4, 2.4], [18.6, 3], [-17, -11.4], [17, -11.4], [-18.4, 14.4], [18.4, 14.6]];
 // Домики: [модель, x, z, поворот, масштаб, радиус преграды]
@@ -201,7 +201,7 @@ export class Yard extends Mode {
   calm() { this.rides.drop(); if (this.charm) this.hero.root.scale.setScalar(this.hero.L.scale); this.charm = null; this.lift = this.air = this.vy = 0; }
   leave() { super.leave(); env.mist.value.w = 0; this.calm(); this.care = false; this.foes.clear(); this.builds.clear(); this.wonders.clear(); this.deeds.leave(); this.walker.detach(); this.still = 0; this.land.share(false); env.see.value.w = 0; for (const L of this.flares) this.land.light({ ...L, k: -L.now }); this.flares.forEach(L => { L.on?.(0); L.end?.(); }); this.flares = []; this.burn = 0; this.lamps.forEach(l => { l.busy = false; }); }
   // Облачко с репликой над персонажем
-  bubble(text) { this.onNote?.(text, 1, false); }
+  bubble(text, at) { this.onNote?.(text, 1, hasLine(text), at); }
   localizeSigns() {
     for (const { g, t } of this.stations) {
       const sign = words(tr(g.name), { size: .54, edge: '#1a1040' });
@@ -372,7 +372,7 @@ export class Yard extends Mode {
   // Житель заметил героя: звук, искры и своя повадка
   greet(k, r, touched = false) {
     const p = V3(r.x, r.y + (k.s ?? 1) * 1.25, r.z), S = this.sparks, audible = this.t - (this.heard ?? -9) > (touched ? .35 : this.still >= .8 ? .8 : 2); if (audible) { this.heard = this.t; sfx[CRY[k.id] ?? CRY[k.do]]?.(Math.floor(rnd(4))); } const D = k.do;
-    if (k.act && !this.title) this.wonders.greet(r); if (k.talk && audible && !this.title && this.still > .7 && this.onNote?.(pick(k.say), 0, false)) mutter(k.talk, 'bye');
+    if (k.act && !this.title) this.wonders.greet(r); if (k.talk && audible && !this.title && this.still > .7) { const t = pick(k.say); if (this.onNote?.(t, 0, hasLine(t), r) && !hasLine(t)) mutter(k.talk, 'bye'); }
     if (D === 'breath') this.deeds.breathe(r); else if (D === 'fire' && k.tint) this.deeds.breathe(r); else if (D === 'tease') this.deeds.tease(r); else if (D === 'cast') { S.burst(p, 26, { color: [pick(['#8fd8ff', '#ffb0e0', '#c8ff9a']), '#fff'], speed: 3, kind: STAR, spin: 4 }); this.flare({ x: r.x, y: 2, z: r.z, r: 6, c: '#8fc8ff', k: 1.2, hold: .4, fade: .8 }); } else if (D === 'thud') { this.shake = .12; S.ring(V3(r.x, .2, r.z), 24, { color: '#dfe4ee', solid: .8, kind: SMOKE, speed: 5, size: .7, a: .5 }); }
     else if (D === 'roar') {
       this.shake = .065;

@@ -6,7 +6,7 @@ import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, RING, paint, film } from './core/fx.js';
 import { dist, gap, near, gapZ, nearZ, wrap, wrapZ } from './core/round.js';
-import { sfx, mutter } from './core/sound.js';
+import { hasLine, sfx, mutter } from './core/sound.js';
 import { SPELLS } from './core/spells.js';
 import { P, save } from './core/save.js';
 import { FOES, RAINBOW_BOSSES } from './data/foes.js';
@@ -77,7 +77,7 @@ export class Foes {
     const k = r.K.k, L = k.say[what], Y = this.Y; if (!L || !loud && Y.t < this.said) return;
     this.said = Y.t + (k.boss ? 3.4 : 2.6);
     const voice = loud || k.boss ? { pitch: k.talk.pitch, rate: k.talk.pace } : false;
-    if (Y.onNote?.(pick(L), voice ? 1 : 0, voice) && !voice) mutter(k.talk, what);
+    const t = pick(L), own = voice || hasLine(t); if (Y.onNote?.(t, voice ? 1 : 0, own, r) && !own) mutter(k.talk, what);
   }
 
   // ——— Один шаг жизни. d = расстояние до героя

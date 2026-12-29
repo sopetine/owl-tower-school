@@ -64,33 +64,42 @@ const own = (p, i, l) => { let k = key(p); // «3 кг»: форма слова 
   if (/^кг/.test(k)) { const n = parseInt(l[i - 1]) % 100, f = n > 10 && n < 15 ? 0 : n % 10 === 1 ? 1 : n % 10 > 1 && n % 10 < 5 ? 2 : 0; if (f && idx[k + '#' + f]) k += '#' + f; }
   const w = who + '|' + k; return idx[w] ? w : k; };
 export const hasLine = s => !!idx[key(s)];
-// У фоновых объявлений нет очереди. Пропускаем всё, что устарело за время другой реплики.
-const recent = new Map();
-export function announce(text, voice) {
-  const now = performance.now();
-  if (S.lang !== 'ru' || !S.voice || speaking || document.hidden || now < nextCall || now < (recent.get(text) ?? 0)) return;
-  for (const [k, until] of recent) if (until <= now) recent.delete(k);
-  recent.set(text, now + 30000);
+// Речь на прогулке. Важность: 0 болтовня, 1 имена, места и реплики, 2 подсказки, 3 праздник. say() по нажатию и в заданиях важнее всего.
+// Перебивает только подсказка или праздник, и только менее важное. Остальные ждут, пока надпись видна. После реплики пауза, чем болтливее, тем длиннее; одно и то же не повторяем
+const recent = new Map(), GAP = [4000, 1200, 400, 0], AGAIN = [120000, 45000, 20000, 0]; let level = 9;
+const mute = () => S.lang !== 'ru' || !S.voice;
+export function quiet(text, p = 0) { const now = performance.now(), old = recent.get(text); return mute() || !document.hidden && !(old && now < old + AGAIN[p]) && (speaking ? p > 1 && p > level : now >= nextCall + GAP[p]); }
+// Вернёт false, если сейчас занято и можно спросить ещё раз. far() = метры до того, кто говорит
+export function announce(text, { voice, priority = 1, far } = {}) {
+  const now = performance.now(), old = recent.get(text); if (mute() || old && now < old + AGAIN[priority]) return true;
+  if (!quiet(text, priority)) return false;
+  for (const [k, t] of recent) if (now > t + AGAIN[0]) recent.delete(k);
+  recent.set(text, now);
   const line = text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, '');
-  say(hasLine(line) ? line : split(line), { voice });
+  say(hasLine(line) ? line : split(line), { voice, far, level: priority }); return true;
 }
 function speakingNow(on) {
   speaking = on;
-  if (!on) nextCall = performance.now() + 4000;
+  if (!on) nextCall = performance.now();
   if (mus && S.music) mus.gain.setTargetAtTime(on ? .35 : 1, ctx.currentTime, on ? .08 : .35);
 }
-export function hush() { turn++; if (speaking) speakingNow(false); srcs.forEach(q => { q.onended = null; q.stop(); q.done(); }); srcs = []; window.speechSynthesis?.cancel(); }
+// Прерванная речь не обрывается щелчком, а быстро стихает
+let out; const fade = (v, s) => out.gain.setTargetAtTime(v, ctx.currentTime, s);
+export function hush() { turn++; if (speaking) speakingNow(false); if (srcs.length) fade(0, .04); srcs.forEach(q => { q.onended = null; q.stop(ctx.currentTime + .2); q.done(); }); srcs = []; window.speechSynthesis?.cancel(); }
+// Голос персонажа: до 8 м в полную силу, дальше тише, за 26 м замолкает
+const loud = m => Math.max(0, Math.min(1, (26 - m) / 18)) ** 1.5;
 // parts: строка или список строк и чисел. Возвращает обещание, которое выполняется, когда фраза дослушана.
-export async function say(parts, { force = false, gap = .02, voice } = {}) {
+export async function say(parts, { force = false, gap = .02, voice, far, level: l = 9 } = {}) {
   if (S.lang !== 'ru' || (!S.voice && !force)) return;
   unlock(); hush(); const me = turn;
-  speakingNow(true);
+  level = l; speakingNow(true); out = ctx.createGain(); out.connect(talk); if (far) out.gain.value = loud(far());
+  const step = far && setInterval(() => { if (me !== turn) return; const k = loud(far()); if (k) fade(k, .12); else hush(); }, 120);
   try { await read(parts, me, gap, voice); }
-  finally { if (me === turn) speakingNow(false); }
+  finally { clearInterval(step); if (me === turn) speakingNow(false); }
 }
 async function read(parts, me, gap, voice) {
   const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1); await ready; if (me !== turn) return;
   const L = list.every((p, i) => idx[own(p, i, list)]) && await Promise.all(list.map((p, i) => piece(own(p, i, list)))).catch(() => null); if (me !== turn) return;
-  if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(talk); q.onended = q.done = done; q.start(t, .05); t += (b.duration - .05) / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
+  if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(out); q.onended = q.done = done; q.start(t, .05); t += (b.duration - .05) / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
   if (!window.speechSynthesis || !sys) return; await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
 }
