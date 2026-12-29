@@ -13,7 +13,7 @@ export class Phys {
   wall(x, z, hx, hz, ry, h, y) { const k = this.w.createCollider(D.cuboid(hx, h, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) })); return this.mark({ x, z, hx, hz, c: Math.cos(ry), s: Math.sin(ry), k }, Math.hypot(hx, hz)); }
   // Убрать преграду с пути или вернуть её
   open(o, on = true) { o.off = on; o.k.setEnabled(!on); }
-  post(x, z, r, h = 2) { for (const [a, b] of this.twins(x, z, 18 + r)) { this.w.createCollider(D.cylinder(h, r).setTranslation(a, h, b)); this.mark({ x: a, z: b, r }, r); } }
+  post(x, z, r, h = 2) { for (const [a, b] of this.twins(x, z, 18 + r)) { const k = this.w.createCollider(D.cylinder(h, r).setTranslation(a, h, b)); this.mark({ x: a, z: b, r, k }, r); } }
   // Форма: r = шар, cyl = [высота, радиус], half = брусок. tumble = радиус круглого дна у неваляшки, она всегда встаёт, slip = скользит как лёд
   body(mesh, { r, half, cyl, tumble, slip, d = .35, rest = .35, fric = .7, lin = .3, ang = .6 } = {}) {
     const p = mesh.position, q = mesh.quaternion, b = this.w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(q).setLinearDamping(lin).setAngularDamping(ang)), set = s => { s.setDensity(d).setRestitution(rest).setFriction(slip ? .02 : fric); if (slip) s.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); return s; };

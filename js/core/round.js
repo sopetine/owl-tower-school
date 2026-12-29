@@ -12,7 +12,10 @@ const cell = (i, j) => HILL[(j + SZ) % SZ * SX + (i + SX) % SX];
 // Мосты над рекой и пропастью: [x1, z1, x2, z2, ширина, подъём середины]. На мосту высоту даёт настил, а не земля под ним. FLOOR = ниже никто не стоит: это вода
 // CUBE = земля из кубиков (js/kubo.js): между a и b высоту даёт сетка блоков, без сглаживания
 export const CUBE = { a: 496, b: 608, h: null }, DECKS = [], FLOOR = -1.6, WET = { y: -1.15 }; // WET.y = на какой глубине держит море Анталии (в маске герой идёт по дну)
-export function lift(x, z) {
+// PERCH = опора героя выше земли (js/perch.js): дерево, крыша, листва. Действует только прямо под ним
+export const PERCH = { on: 0, x: 0, z: 0, y: 0 };
+export function lift(x, z) { return PERCH.on && Math.abs(gap(x - PERCH.x)) < .5 && Math.abs(gapZ(z - PERCH.z)) < .5 ? PERCH.y : soil(x, z); }
+export function soil(x, z) {
   x = wrap(x); z = wrapZ(z); if (z > EDGE && x < FAR - 2 && x > EDGE + 3) return 0; if (CUBE.h && x >= CUBE.a && x < CUBE.b) return CUBE.h(x, z); const d = deck(x, z); return d !== null && (x < 262 || WET.y > -2) ? d : Math.max(x > 262 ? WET.y : FLOOR, deep(x, z));
 }
 export function deck(x, z, m = 0) { if (x < FAR - 2) return null; for (const [a, b, c, d, w, h] of DECKS) { const X = c - a, Z = d - b, L = Math.hypot(X, Z), t = ((x - a) * X + (z - b) * Z) / L / L; if (t >= 0 && t <= 1 && Math.abs((x - a) * Z - (z - b) * X) / L < w / 2 + m) return Math.sin(t * Math.PI) * h; } return null; }

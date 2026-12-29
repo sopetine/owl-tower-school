@@ -92,11 +92,14 @@ export const clayMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { r
 export const wallMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55, see: true }); // дома в тесных улицах: крыша перед героем просвечивает
 export const shinyMat = dress(new T.MeshStandardMaterial({ roughness: .22, metalness: .1 }), { rim: .8 });
 
+// Верх каждой поставленной вещи: [x, z, высота, полуширина], по клеткам в 6 метров. По ним герой запрыгивает (js/perch.js)
+export const TOPS = new Map();
+function crown(what, g, x, y, z, s, sy, rx, rz) { if (rx || rz) return; g.boundingBox || g.computeBoundingBox(); const h = g.boundingBox.max.y * (sy ?? s); if (h < .35) return; const k = Math.floor(x / 6) * 4096 + Math.floor(z / 6); TOPS.has(k) || TOPS.set(k, []); const { min: a, max: b } = g.boundingBox; TOPS.get(k).push([x, z, y + h * (/tree/.test(what) ? .84 : 1), Math.max(b.x, b.z, -a.x, -a.z) * s]); }
 // Поле одинаковых вещей (ели, грибы, заборы): рисуются только те, что попадают в прямоугольник вокруг героя
 export class Field {
   constructor(scene, mat = woodMat) { Object.assign(this, { scene, mat, kinds: new Map() }); }
   add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint = '#fff' } = {}) {
-    const g = typeof what === 'string' ? geo(what) : what; if (!this.kinds.has(g)) this.kinds.set(g, { list: [] });
+    const g = typeof what === 'string' ? geo(what) : what; crown(what, g, x, y, z, s, sy, rx, rz); if (!this.kinds.has(g)) this.kinds.set(g, { list: [] });
     const it = { x, z, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, sy ?? s, s)), c: new T.Color(tint) }; this.kinds.get(g).list.push(it); return it;
   }
   // round = мир без края: берётся ближайшая копия каждой вещи
@@ -114,7 +117,7 @@ const M = new T.Matrix4(), P = new T.Vector3(), N = new T.Matrix3(), A = new T.V
 export class Batch {
   constructor(mat = propMat, cell = 16) { this.mat = mat; this.cell = cell; this.list = new Map(); this.meshes = []; }
   add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint } = {}) {
-    const g = typeof what === 'string' ? geo(what) : what, k = Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell);
+    const g = typeof what === 'string' ? geo(what) : what, k = Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell); crown(what, g, x, y, z, s, sy, rx, rz);
     if (!this.list.has(k)) this.list.set(k, []); this.list.get(k).push({ g, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, sy ?? s, s)), tint: tint && new T.Color(tint).convertLinearToSRGB() }); return this;
   }
   build(scene, { cast = true, receive = true } = {}) {
