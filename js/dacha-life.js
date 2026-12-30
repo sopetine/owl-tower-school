@@ -4,7 +4,7 @@ import { clay, LOW } from './core/clay.js';
 import { shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, HEART, NOTE, LEAF } from './core/fx.js';
 import { gap, gapZ, lift, deep } from './core/round.js';
-import { play, sfx } from './core/sound.js';
+import { sfx } from './core/sound.js';
 import { P, save } from './core/save.js';
 import { DACHA, STRIP, SAND, HOME } from './dacha.js';
 import { dayMake, dayStep } from './dacha-day.js';
@@ -88,5 +88,5 @@ export const FUN = []; FUN.push(
 );
 export function dachaMake(W) { W.woods = { here: false }; dayMake(W); }
 export function dachaStep(W, dt, t, here) {
-  const D = W.woods, Y = W.Y; if (here !== D.here) { if (here) play('woods'); else if (D.here && !Y.title) play('yard'); D.here = here; } dayStep(W, dt, t, here);
+  const D = W.woods, Y = W.Y; D.here = here; dayStep(W, dt, t, here);
 }

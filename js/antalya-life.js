@@ -5,7 +5,7 @@ import { clay, LOW } from './core/clay.js';
 import { shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, HEART, NOTE, RING } from './core/fx.js';
 import { gap, gapZ, near, lift, deep, deck, WET } from './core/round.js';
-import { sfx, play } from './core/sound.js';
+import { sfx } from './core/sound.js';
 import { P } from './core/save.js';
 import { confetti } from './circus-life.js';
 import { ANTALYA, coast, CABIN, PEAK_A, SEA_Y, SERP, WRECK } from './antalya.js';
@@ -172,7 +172,7 @@ export function antalyaMake(W) {
   G.fish = new T.InstancedMesh(clay([['ball', '#ffffff', 0, 0, 0, [.12, .22, .36]], ['pyr', '#ffffff', 0, 0, -.42, [.05, .3, .3], [Q, 0, 0]], ...LR.map(e => ['ball', '#1a1a24', e * .1, .05, .2, .045])], LOW), shinyMat, 90); G.fish.frustumCulled = false; G.fish.visible = false; for (let i = 0; i < 90; i++) G.fish.setColorAt(i, new T.Color(RAIN[Math.floor(i / 9) % 7])); s.add(G.fish);
 }
 export function antalyaStep(W, dt, t, here) {
-  const G = W.gulf, Y = W.Y, p = Y.pos; if (here !== G.here) { if (here) play('sea'); else if (G.here && !Y.title) play('yard'); G.here = here; } if (G.gear && !W.trip && !W.aura?.K.gear && !(G.hold > t)) gearOff(W); if (WET.y < -2 && (!here || Y.title || Y.ride || p.x < 262 || !W.trip && deep(p.x, p.z) > -1.3)) rise(W, !here || Y.title);
+  const G = W.gulf, Y = W.Y, p = Y.pos; G.here = here; if (G.gear && !W.trip && !W.aura?.K.gear && !(G.hold > t)) gearOff(W); if (WET.y < -2 && (!here || Y.title || Y.ride || p.x < 262 || !W.trip && deep(p.x, p.z) > -1.3)) rise(W, !here || Y.title);
   const w = G.wave; G.crest.visible = !!(w && W.trip); if (!W.trip) G.wave = null; if (G.crest.visible) { G.crest.position.set(near(w.x, p.x), SEA_Y - .3 - lift(w.x, w.z), w.z); G.crest.scale.set(w.h * 1.1, w.h, 1); }
   G.fish.visible = here && WET.y < -2; if (!G.fish.visible) return; const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), one = V3(1, 1, 1), v = V3();
   for (let i = 0; i < 90; i++) { const f = Math.floor(i / 9), j = i % 9, a = t * (.22 + f % 3 * .06) * (f % 2 ? 1 : -1) + f * 1.7 + j * .11, r = 4 + f % 5 * 2.2 + j % 3 * .5, x = Math.round(p.x / 26) * 26 + Math.sin(a) * r, z = Math.round(p.z / 26) * 26 + Math.cos(a) * r, y = Math.max(deep(x, z) + .6, -6.6 + f % 4 * 1.2 + Math.sin(t + i) * .2 + j % 2 * .4); m.compose(v.set(x, Math.min(y, SEA_Y - .6), z), q.setFromEuler(e.set(0, a + (f % 2 ? Q : -Q), Math.sin(t * 8 + i) * .1)), one); G.fish.setMatrixAt(i, m); } G.fish.instanceMatrix.needsUpdate = true;

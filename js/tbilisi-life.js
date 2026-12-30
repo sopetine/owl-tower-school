@@ -5,7 +5,7 @@ import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, HEART, NOTE, LEAF, RING } from './core/fx.js';
 import { gap, gapZ, near, lift, deep } from './core/round.js';
-import { sfx, play } from './core/sound.js';
+import { sfx } from './core/sound.js';
 import { river, WATER, CABLE, FUNI, MAST, SPOTS, netMat, TBILISI } from './tbilisi.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], ROCK = ['#7a6a5a', '#c0ac90'], SAND = ['#b89a6a', '#f0dcb0'], IRON = ['#3a3a46', '#80808e'], DOUGH = ['#d8b080', '#fff4dc'], RED = ['#a8283a', '#f07a6a'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)).flat(), D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), base = (r, c = ROCK) => ['disc', c, 0, .06, 0, [r, .14, r]], abs = (o, x, y, z) => o.position.set(x, y - lift(x, z), z);
@@ -123,7 +123,7 @@ export function cityMake(W) {
   C.seat = i => { const a = C.wa + i * PI / 5; return [wx + Math.sin(a) * R, C.wy - Math.cos(a) * R - .9, wz]; }; C.wx = wx; C.wz = wz; { const y = lift(wx, wz); for (let i = 0; i < 6; i++) Y.lampAt({ x: wx + rnd(-4, 4), y: 2, z: wz + rnd(1, 5), r: 6, c: pick(RAIN), k: .8 }); C.y0 = y; }
 }
 export function cityStep(W, dt, t, here) {
-  const Y = W.Y, C = W.city, p = Y.pos; for (const o of C.all) o.visible = here && Math.abs(gap(o.position.x - p.x)) < 60 && Math.abs(gapZ(o.position.z - p.z)) < 60; if (here !== C.on) { C.on = here; play(here ? 'tbilisi' : 'yard'); } if (!here) return;
+  const Y = W.Y, C = W.city, p = Y.pos; for (const o of C.all) o.visible = here && Math.abs(gap(o.position.x - p.x)) < 60 && Math.abs(gapZ(o.position.z - p.z)) < 60; C.on = here; if (!here) return;
   for (const id in LINES) { const L = LINES[id], l = C[id]; if (l.run === null) { if ((l.rest -= dt) < 0 && !W.trip) l.run = 0; } else if ((l.run += dt / L.T) >= 1) { l.run = null; l.at = 1 - l.at; l.rest = 16; } l.cars.forEach((o, i) => { const e = i ? -1 : 1, k = l.k(e), [x, y, z, a] = L.where(k, e); abs(o, x, y, z); o.rotation.y = a; if (id === 'cable') o.rotation.z = Math.sin(t * 1.3 + i) * .05; else { const s = .03, q = L.where(clamp(k + s), e), r = L.where(clamp(k - s), e); o.rotation.x = -Math.atan2(q[1] - r[1], Math.hypot(q[0] - r[0], q[2] - r[2]) || 1); } }); }
   C.fast = Math.max(0, (C.fast ?? 0) - dt); C.wa += dt * (C.fast > 0 ? PI * 2 / 16 : .12); abs(C.wh, C.wx, C.wy, C.wz); C.wh.rotation.z = C.wa; abs(C.leg, C.wx, C.wy, C.wz); C.cabs.forEach((o, i) => { const [x, y, z] = C.seat(i); abs(o, x, y + .9, z); o.rotation.z = Math.sin(t * 1.8 + i) * .08; });
   // Мост Мира отвечает на шаги: волна света и ноты

@@ -5,7 +5,7 @@ import { clay, LOW } from './core/clay.js';
 import { clayMat, shinyMat, env } from './core/assets.js';
 import { STAR, SMOKE, GLOW, HEART, NOTE, LEAF, RING } from './core/fx.js';
 import { gap, gapZ, near, nearZ, lift } from './core/round.js';
-import { sfx, play } from './core/sound.js';
+import { sfx } from './core/sound.js';
 import { P } from './core/save.js';
 import { ride, tune } from './tbilisi-life.js';
 import { AR, ROW, PIT, SPOT, CSPOTS, CIRCUS, beamMat } from './circus.js';
@@ -237,7 +237,7 @@ function zal(W, dt, t) {
 }
 const TC = new T.Color(), UP = new T.Vector3(0, -1, 0), V0 = new T.Vector3();
 export function circusStep(W, dt, t, here) {
-  const Y = W.Y, C = W.circ, p = Y.pos; if (here !== C.on) { C.on = here; if (here) play('circus'); else if (C.on0) play('yard'); C.on0 = here; for (const o of [...C.all, ...C.men, ...C.beam]) o.visible = here; for (const k of C.kids) k.o.visible = here; C.bal.visible = false; C.bt = 0; C.cubes.visible = here; C.pol.visible = false; if (!here) { SPOT.a.forEach(a => { a.w = 0; }); Y.land.u.ar.value.set(0, 0, 0, 0); C.zal = null; C.neon = 0; CIRCUS.now = null; C.jet.visible = false; C.show = null; C.star = null; Y.hero.root.visible = true; } } if (!here) return;
+  const Y = W.Y, C = W.circ, p = Y.pos; if (here !== C.on) { C.on = here; for (const o of [...C.all, ...C.men, ...C.beam]) o.visible = here; for (const k of C.kids) k.o.visible = here; C.bal.visible = false; C.bt = 0; C.cubes.visible = here; C.pol.visible = false; if (!here) { SPOT.a.forEach(a => { a.w = 0; }); Y.land.u.ar.value.set(0, 0, 0, 0); C.zal = null; C.neon = 0; CIRCUS.now = null; C.jet.visible = false; C.show = null; C.star = null; Y.hero.root.visible = true; } } if (!here) return;
   const X = near(AX, p.x), Z = nearZ(AZ, p.z), seen = Math.abs(p.z - Z) < 62; C.ch = Math.max(0, C.ch - dt * .28); C.boost = Math.max(0, (C.boost ?? 0) - dt);
   zal(W, dt, t);
   // Зрители: в тишине качаются, во время номера прыгают и пускают волну
