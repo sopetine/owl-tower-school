@@ -101,5 +101,6 @@ async function read(parts, me, gap, voice) {
   const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1); await ready; if (me !== turn) return;
   const L = list.every((p, i) => idx[own(p, i, list)]) && await Promise.all(list.map((p, i) => piece(own(p, i, list)))).catch(() => null); if (me !== turn) return;
   if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(out); q.onended = q.done = done; q.start(t, .05); t += (b.duration - .05) / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
-  if (!window.speechSynthesis || !sys) return; await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
+  if (level < 9 || !window.speechSynthesis || !sys) return; // на прогулке голос телефона не включаем: он режет слух, а надпись видна
+  await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
 }

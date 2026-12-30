@@ -6,7 +6,7 @@ BR = int(sys.argv[1]) if len(sys.argv) > 1 else 16; HZ = 16000 if BR < 24 else 2
 cost = lambda r: (1 - r['m']) * 8 + len(r['bad']) * .8 + r['odd'] * 2
 for l in open(M + 'done.jsonl'):
     r = json.loads(l)
-    if r['k'] not in best or cost(r) < cost(best[r['k']]): best[r['k']] = r
+    if r['e'] == 'dr' and (r['k'] not in best or cost(r) < cost(best[r['k']])): best[r['k']] = r
 def mp3(r):  # одна громкость у всех, мягкие края
     a, sr = sf.read(r['f'], dtype='float32'); q = sr // 100; e = np.array([np.sqrt((a[k:k + q] ** 2).mean()) for k in range(0, max(q, len(a) - q), q)]); a = a * min(.14 / np.sqrt((e[e > np.percentile(e, 95) * .25] ** 2).mean()), .95 / np.abs(a).max())
     n = min(sr // 200, len(a) // 4); a[:n] *= np.linspace(0, 1, n); n = min(sr // 66, len(a) // 4); a[-n:] *= np.linspace(1, 0, n)

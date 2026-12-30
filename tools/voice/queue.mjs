@@ -1,6 +1,8 @@
 // Очередь записи: кто что говорит. lines.json (фразы заданий) + script.json (реплики героев) -> master/queue.json
 // Запись «голос|ключ» нужна, когда один кусочек задания звучит в играх с разными ведущими
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'; import { parts } from '../../js/core/speech.js';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'; import { parts } from '../../js/core/speech.js'; import { walk } from './walk.mjs';
+const up = t => t[0].toUpperCase() + t.slice(1), of = { 1: 'одного', 3: 'трёх', 4: 'четырёх', 5: 'пяти', 6: 'шести', 7: 'семи', 8: 'восьми', 10: 'десяти', 16: 'шестнадцати' }; // «три из шести»
+const num = n => n < 21 ? 'ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать тринадцать четырнадцать пятнадцать шестнадцать семнадцать восемнадцать девятнадцать двадцать'.split(' ')[n] : ({ 30: 'тридцать', 40: 'сорок', 50: 'пятьдесят' })[n];
 const at = f => new URL(f, import.meta.url), { L, X, NG } = JSON.parse(readFileSync(at('lines.json'))), { hosts, lines } = JSON.parse(readFileSync(at('script.json')));
 const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), en = k => /[a-z]/.test(k), Q = {}, tag = {}, task = new Map(L.map(x => [x.k, x]));
 const put = (k, v, o) => { Q[k] ??= { k, v, ...o }; };
@@ -18,6 +20,8 @@ for (const x of L) {
 // Отдельные объявления, которые ещё есть в коде
 const src = readdirSync(at('../../js/'), { recursive: true }).filter(f => f.endsWith('.js') && !f.includes('languages')).map(f => readFileSync(at('../../js/' + f), 'utf8')).join('\n');
 for (const [v, list] of [['fairy', X.narr], ['fairy', X.mid ?? []], ['owl', X.owl]]) for (const t of list) if (!Q[key(t)] && src.includes(t.replace(/[.!?]$/, ''))) put(key(t), v, { t, tag: '', line: 1 });
+// Прогулка: счёт с числами и строки, которых не было в списках выше
+for (const t of walk(k => !!Q[k])) put(key(t), 'fairy', { t: up(t.replace(/(из|до|больше|От) (\d+)/g, (_, w, n) => w + ' ' + of[n]).replace(/\d+/g, n => num(+n)).replaceAll(' + ', ' плюс ').replaceAll(' = ', ' равно ')) + (/[.!?…]$/.test(t) ? '' : '.'), tag: '', line: 1 });
 // «3 кг»: после числа нужна своя форма слова, игра выбирает её в own() из sound.js
 for (const q of Object.values(Q).filter(q => /^кг/.test(q.k))) { const t = q.t; q.t = t.replace('кг', 'килограммов'); [[1, 'килограмм'], [2, 'килограмма']].forEach(([n, w]) => put(q.k + '#' + n, q.v, { t: t.replace('кг', w), tag: q.tag, line: 1, n: 1 })); }
 // Числа: каждому ведущему свои, рассказчице все

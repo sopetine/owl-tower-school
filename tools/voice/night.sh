@@ -8,8 +8,8 @@ RUN='caffeinate -i taskpolicy -c utility'; [ "$1" = fast ] && export FAST=1 && R
 free() { memory_pressure -Q | grep -o '[0-9]*%' | tr -d %; }
 go() { while :; do
   while [ "$(free)" -lt 65 ]; do sleep 60; done   # Drama 3 просит 24 ГБ
-  $RUN $PY "$@" >> master/night.log 2>&1 & echo $! > master/work.pid; wait $!; [ $? = 75 ] || break; sleep 300; done; }
-NEED=$($PY -c "import json,os;print(','.join(v for v,c in json.load(open('script.json'))['cast'].items() if not os.path.exists(f'master/ref/{v}.wav') and not os.path.exists(f'cast/{v}.mp3')))")
+  $RUN "$PY" "$@" >> master/night.log 2>&1 & echo $! > master/work.pid; wait $!; [ $? = 75 ] || break; sleep 300; done; }
+NEED=$("$PY" -c "import json,os;print(','.join(v for v,c in json.load(open('script.json'))['cast'].items() if not os.path.exists(f'master/ref/{v}.wav') and not os.path.exists(f'cast/{v}.mp3')))")
 [ -n "$NEED" ] && go design.py "$NEED" 5
-go record.py all 3
+go record.py all 2
 echo конец >> master/night.log
