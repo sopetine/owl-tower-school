@@ -1,5 +1,7 @@
 // Модели и материалы. Всё неподвижное склеивается в несколько кусков, свет фонарей и снег добавляет материал.
 import { T } from './engine.js';
+import { clay, LOW } from './clay.js';
+import { profile } from './forms.js';
 import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
 import { near, nearZ } from './round.js';
 // Модели лежат сжатыми (.gz), распаковывает их сам браузер
@@ -34,7 +36,27 @@ export async function loadPack(url) {
     parts[k] = { p, n: Float32Array.from(take(Int8Array, h.v * 3), x => x / 127), c: take(Uint8Array, h.v * 4), i: take(Uint16Array, h.i), at: h.at };
   }
 }
-export function geo(name) { const s = parts[name]; if (!s) throw new Error('Нет модели ' + name); if (s.g) return s.g; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.p, 3)); g.setAttribute('normal', new T.BufferAttribute(s.n, 3)); g.setAttribute('tint', new T.BufferAttribute(s.c, 4, true)); g.setIndex(new T.BufferAttribute(s.i, 1)); return s.g = g; }
+// Поникающие лапы, короткие верхние ветви и тёмная сердцевина.
+// Оставляем прежний габарит дерева для прыжков и просвета камеры.
+function pine(g, layers) {
+  g.computeBoundingBox();
+  const box = g.boundingBox, h = box.max.y, r = Math.max(box.max.x, -box.min.x);
+  const tips = layers === 3 ? 14 : 12, trunk = h * .4;
+  const list = [['tube', ['#4a2c26', '#9a6040'], 0, (trunk + box.min.y) / 2, 0, [r * .105, trunk - box.min.y, r * .105]]];
+  for (let j = 0; j < layers; j++) {
+    const f = j / (layers - 1), w = r * (1 - .59 * f), y = h * (.15 + f * .52);
+    const bough = profile([[.09, 0], [0, 1], [.36, .65], [1, 0]], tips, (q, i, k, a) => {
+      if (k !== 1 && k !== 2) return;
+      const l = (i % 2 ? .69 : 1) * (.94 + .06 * Math.sin(3 * a + j));
+      q[0] *= l; q[2] *= l; q[1] += (i % 2 ? .18 : .025 * Math.cos(2 * a + j)) * (k === 1 ? 1 : .42);
+    });
+    list.push([bough, [j ? '#0d433e' : '#0c3436', j === layers - 1 ? '#81b979' : '#499770'], 0, y, 0, [w, h * (.39 - .06 * f), w], [0, j * 2.4, 0]]);
+  }
+  const tree = clay(list, LOW); tree.boundingBox = box.clone(); return tree;
+}
+export function geo(name) { const s = parts[name]; if (!s) throw new Error('Нет модели ' + name); if (s.g) return s.g; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.p, 3)); g.setAttribute('normal', new T.BufferAttribute(s.n, 3)); g.setAttribute('tint', new T.BufferAttribute(s.c, 4, true)); g.setIndex(new T.BufferAttribute(s.i, 1)); if (name.startsWith('tree_pine_orange_')) return s.g = pine(g, name.endsWith('small') ? 3 : name.endsWith('medium') ? 4 : 5);
+  return s.g = g;
+}
 
 // tint = цвет и тень вершины; lit = запечённый свет фонарей; снег ложится на всё, что смотрит вверх; grain = сила фактуры.
 // limb = суставы: ноги, руки, крылья, хвост и голову качает сам шейдер (см. crowd.js)

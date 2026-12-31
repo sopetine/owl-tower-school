@@ -3,7 +3,8 @@ import { tr } from './core/lang.js';
 import { discover, petAnimal } from './hunt.js';
 import { Mode, T, V3, rnd, damp, clamp, pick, smooth } from './core/engine.js';
 import { env, Batch, Field, geo, propMat, inMat, leafMat, clayMat, shinyMat } from './core/assets.js';
-import { clay } from './core/clay.js';
+import { clay, LOW } from './core/clay.js';
+import { profile, bead } from './core/forms.js';
 import { Land, sky, hillMap } from './core/land.js';
 import { glow, Sparks, Snow, Prints, Glows, rune, words, STAR, SMOKE, FLAKE, RING } from './core/fx.js';
 import { Phys } from './core/phys.js';
@@ -56,7 +57,18 @@ const layer = (n, r0, r1, h) => { const g = new T.CylinderGeometry(r1, r0, h, n 
 const FIR = Array.from({ length: 7 }, (_, i) => { const r = 2.7 - i * .36; return [layer(9, r, r * .28, 1.75), ['#0b3a36', i > 4 ? '#3fae7c' : '#24805f'], 0, 1.9 + i * .98, 0, 1, [0, i * .7, 0]]; });
 // Чем отзывается житель: по повадке или своим голосом
 const CRY = { wave: 'giggle', cast: 'spell', nod: 'tap', hop: 'boing', thud: 'thud', rear: 'neigh', flap: 'flap', fire: 'fire', loop: 'flap', croak: 'croak', rage: 'crack', glow: 'chime', boo: 'boo', splash: 'splash', scream: 'scream', post: 'hoot', cat: 'meow', gnome: 'giggle', key: 'coin', pixie: 'chime', armor: 'stone', pawn: 'stone', horse: 'stone', spider: 'plop' };
-const SNOWMAN = [['ball', ['#b9caf5', '#fff'], 0, .62, 0, .68], ['ball', ['#b9caf5', '#fff'], 0, 1.52, 0, .5], ['ball', ['#cdd9fa', '#fff'], 0, 2.2, 0, .37], ['cone', ['#ff7a1e', '#ffb35a'], 0, 2.2, .48, [.07, .4, .07], [1.57, 0, 0]], ...[-1, 1].flatMap(s => [['ball', '#1b1230', s * .13, 2.32, .32, .05], ['tube', '#5a3320', s * .72, 1.68, 0, [.035, .75, .035], [0, 0, -s * 1.05]]]), ...[1.36, 1.56, 1.76].map(y => ['ball', '#1b1230', 0, y, .49 - Math.abs(y - 1.52) * .3, .05]), ['ring', ['#ff5d6c', '#ff9aa4'], 0, 1.9, 0, [.33, .33, .5], [1.57, 0, 0]], ['tube', '#33285e', 0, 2.52, 0, [.4, .05, .4]], ['tube', '#33285e', 0, 2.75, 0, [.26, .42, .26]], ['tube', '#ffb63a', 0, 2.6, 0, [.268, .1, .268]]];
+const snowball = profile([[-1, 0], [-.89, .51], [-.63, .82], [-.25, .97], [.13, 1], [.48, .87], [.83, .56], [1, 0]], 16);
+const SNOWMAN = [
+  [snowball, ['#a3bef1', '#fff'], 0, .62, 0, .68], [snowball, ['#b9caf5', '#fff'], 0, 1.52, 0, .5], [snowball, ['#cdd9fa', '#fff'], 0, 2.2, 0, .37],
+  ['cone', ['#ff621e', '#ffc45a'], 0, 2.2, .49, [.075, .4, .07], [1.48, .09, 0]],
+  ...[-1, 1].flatMap(s => [[bead, '#1b1230', s * .13, 2.32, .32, .05], [bead, '#ff9b9a', s * .216, 2.173, .28, [.065, .044, .034]],
+    ['tube', '#5a3320', s * .72, 1.68, 0, [.035, .75, .035], [0, 0, -s * 1.05]], ['tube', '#734129', s * .917, 1.882, 0, [.024, .228, .024], [0, 0, -s * .21]]]),
+  ...[-2, -1, 0, 1, 2].map(i => [bead, '#321f34', i * .066, 2.066 + .014 * i * i, .333 - .004 * i * i, .022]),
+  ...[1.36, 1.56, 1.76].map(y => [bead, '#1b1230', 0, y, .49 - Math.abs(y - 1.52) * .3, .05]),
+  ['ring', ['#c42351', '#ff7983'], 0, 1.914, 0, [.328, .328, .48], [1.57, 0, 0]],
+  ['pill', '#e53154', .19, 1.728, .397, [.163, .254, .094], [-.38, 0, .23]], ['slab', '#ffce69', .227, 1.589, .493, [.148, .047, .032], [-.38, 0, .23]],
+  ['disc', '#33285e', 0, 2.52, 0, [.4, .05, .4]], ['cup', ['#221c44', '#514084'], .026, 2.744, 0, [.302, .44, .302], [0, 0, -.12]],
+  ['disc', '#ffb63a', .011, 2.617, 0, [.252, .091, .252], [0, 0, -.12]]];
 
 // Сама Башня похожа на сову: каменная кладка, глаза-окна, клюв-балкон, уши-крыши.
 const STAGE = (x, z) => { const a = x - 5.2, c = z - 6.9, f = -a * .1875 - c * .982; return f > -7 && f < 2 && Math.abs(a * .982 - c * .1875) < 2.3; }; // место заставки: здесь никто не загораживает героев
@@ -173,7 +185,7 @@ export class Yard extends Mode {
     // Вещи, которые можно катать, жители, находки, поезд, мельница
     this.toys = new Toys(s, F, toyKinds()); for (const [k, x, z, q] of TOYS) this.toys.add(k, x, z, q); for (let i = 0; i < 11; i++) { const a = i * .75 + 1, r = rnd(2.5, 3.4); this.toys.add('gift' + i % 3, Math.sin(a) * r, -1 + Math.cos(a) * r, rnd(.75, 1.15)); }
     this.wonders = new Wonders(this); place(this); for (const k of NORTH) k.at = seat(k.zone, k.n, 3.4); this.crowd = new Crowd(s, [...FOLK, ...NORTH, ...CITIZENS, ...ARTISTS, ...SEASIDE, ...COUNTRY, ...CUBERS, ...FOES], { free: this.free, sparks: this.sparks, on: (k, r) => this.greet(k, r) }); this.tracked = this.crowd.all.filter(r => ['cat','unicorn','hippo'].includes(r.K.k.id)); this.finds = new Finds(this); this.train = new Train(this); this.rides = new Rides(this); this.deeds = new Deeds(this); this.foes = new Foes(this); this.builds = new Builds(this); { const [x, z, r, k] = this.fan, n = 'building_windmill_yellow/building_windmill_top_fan_yellow', o = this.vane = new T.Mesh(geo(n), propMat), a = V3(0, .96, .33).multiplyScalar(k).applyAxisAngle(V3(0, 1, 0), r); o.position.set(x + a.x, a.y, z + a.z); o.rotation.set(0, r, 0, 'YXZ'); o.scale.setScalar(k); o.castShadow = true; s.add(o); }
-    this.man = new T.Mesh(clay(SNOWMAN), clayMat); this.man.position.set(-3.9, 0, 9.2); this.man.rotation.y = .5; this.man.castShadow = true; s.add(this.man); F.post(-3.9, 9.2, .7);
+    this.man = new T.Mesh(clay(SNOWMAN, LOW), clayMat); this.man.position.set(-3.9, 0, 9.2); this.man.rotation.y = .5; this.man.castShadow = true; s.add(this.man); F.post(-3.9, 9.2, .7);
     this.ladle = new T.Mesh(clay([['tube', ['#7a4a28', '#c98a4e'], 0, .75, 0, [.05, 1.7, .05]], ['ball', '#e2b04a', 0, 1.62, 0, .09]]), clayMat); this.ladle.castShadow = true; s.add(this.ladle); // черпак сам мешает зелье
     // Рука в пространстве камеры. Палочка берёт модель и цвет из наряда героя.
     const glove = ['#472336', '#b96235'], trim = ['#bc621e', '#ffe290'];

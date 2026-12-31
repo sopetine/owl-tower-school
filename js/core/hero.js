@@ -1,6 +1,7 @@
 // Герои: Майя (lada) и Даня (tim). Фигура, лицо, волосы и одежда лежат в assets/models/{id}.glb, движения общие в moves.glb.
 import { T, V3, rnd, damp, clamp } from './engine.js';
 import { loadGLB, clayMat, env } from './assets.js';
+import { bead, petal } from './forms.js';
 import { clay } from './clay.js';
 import { glow } from './fx.js';
 import { clone } from '../../lib/utils/SkeletonUtils.js';
@@ -17,7 +18,15 @@ const HATS = {
   cat: [['thin', '#3a3440', 0, .56, .04, [.54, .54, .6]], ...[-1, 1].flatMap(s => [['pyr', ['#3a3440', '#6a6274'], s * .3, 1.08, .04, [.17, .34, .1], [0, 0, -s * .28]], ['pyr', '#ff9ab8', s * .29, 1.05, .1, [.1, .22, .06], [0, 0, -s * .28]]])],
   bunny: [['thin', '#f4f0f6', 0, .56, .04, [.54, .54, .6]], ...[-1, 1].flatMap(s => [['pill', ['#e6dcea', '#fff'], s * .2, 1.42, .02, [.2, .44, .12], [-.1, 0, -s * .16]], ['pill', '#ffb0c8', s * .2, 1.42, .07, [.11, .34, .08], [-.1, 0, -s * .16]]])],
   antlers: [['thin', '#6a3a20', 0, .56, .04, [.54, .54, .6]], ...[-1, 1].flatMap(s => [['tube', ['#6a4426', '#c08a52'], s * .38, 1.24, 0, [.045, .62, .045], [0, 0, -s * .42]], ['tube', '#b07a46', s * .36, 1.36, 0, [.035, .3, .035], [0, 0, s * .5]], ['tube', '#c08a52', s * .62, 1.5, 0, [.035, .3, .035], [0, 0, -s * 1]], ['ball', '#e8364a', s * .5, .82, .2, .07]])],
-  flower: [['thin', '#3f8a4a', 0, .86, -.03, [.47, .47, .8], [1.42, 0, 0]], ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283, x = Math.sin(a) * .47, z = Math.cos(a) * .47 - .03, c = ['#ff7ab0', '#ffd24a', '#8fb8ff'][i % 3]; return [...[0, 1, 2, 3, 4].map(j => ['ball', c, x + Math.cos(j * 1.257) * .075 * Math.cos(a), .9 + Math.sin(j * 1.257) * .075, z - Math.cos(j * 1.257) * .075 * Math.sin(a), [.06, .06, .045]]), ['ball', '#fff6c8', x * 1.06, .9, z * 1.06, .042]]; }).flat()],
+  flower: [[new T.TorusGeometry(1, .055, 5, 24), '#32734a', 0, .88, -.03, [.47, .47, 1], [1.57, 0, 0]],
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = i * 2 * Math.PI / 9, x = Math.sin(a), z = Math.cos(a), c = ['#ff78a4', '#ffcb35', '#9690ff'][i % 3];
+      return [[petal, ['#186238', '#9cda68'], x * .45, .87, z * .45 - .03, [.052, .148, .06], [0, a + .31, -1.1, 'YXZ']],
+        ...Array.from({ length: 5 }, (_, j) => {
+          const t = j * 2 * Math.PI / 5 + i, k = .074 * Math.sin(t);
+          return [petal, [c, '#fff1d8'], x * .48 + z * k, .91 + .074 * Math.cos(t), z * .48 - x * k - .03, [.056, .084, .075], [0, a, -t, 'YXZ']];
+        }), [bead, ['#e98722', '#fff9a5'], x * .51, .91, z * .51 - .03, .041]];
+    }).flat()],
   pumpkin: [...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283; return ['ball', ['#c8541a', '#ff9a3a'], Math.sin(a) * .3, .98, Math.cos(a) * .3 - .04, [.24, .34, .24]]; }), ['tube', ['#3f6a2a', '#7aa84a'], .03, 1.4, -.04, [.06, .26, .06], [.2, 0, -.2]], ['ball', '#5a8a3a', .2, 1.3, .06, [.18, .03, .1], [0, .6, -.2]]],
   top: [['disc', '#1c1a26', 0, .8, -.03, [.76, .04, .76], [-.08, 0, 0]], ['tube', ['#1c1a26', '#3a3448'], 0, 1.2, -.05, [.47, .82, .47], [-.05, 0, 0]], ['tube', '#c8324a', 0, .92, -.04, [.485, .14, .485], [-.05, 0, 0]], ['ball', '#fff', 0, 1.66, -.05, [.2, .2, .18]], ...[-1, 1].flatMap(s => [['pill', ['#f0e6ee', '#fff'], s * .09, 1.98, -.08, [.09, .3, .06], [-.1, 0, -s * .14]], ['ball', '#1b1230', s * .08, 1.71, .11, .03]]), ['ball', '#ff8aa8', 0, 1.64, .13, .03]],
   ice: [['thin', '#c8f0ff', 0, .84, -.02, [.47, .47, .6], [1.42, 0, 0]], ...Array.from({ length: 7 }, (_, i) => { const a = (i - 3) * .36, h = .3 - Math.abs(i - 3) * .05; return ['gem', ['#5ab8f0', '#f0fcff'], Math.sin(a) * .47, .96 + h * .5, Math.cos(a) * .47 - .03, [.07, h, .06]]; })],

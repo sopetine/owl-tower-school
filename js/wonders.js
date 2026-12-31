@@ -3,6 +3,7 @@
 // Новая сила героя = запись в AURA. Как отвечает растение = строка в TOUCH.
 import { T, V3, rnd, pick, clamp, damp, smooth } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
+import { profile, bead, petal } from './core/forms.js';
 import { clayMat, shinyMat, env } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, HEART, NOTE, LEAF, RING, film } from './core/fx.js';
 import { WET, EDGE, FAR, gap, near, gapZ, nearZ, wrap, wrapZ, lift } from './core/round.js';
@@ -29,6 +30,13 @@ import { NEST, HALF, LEN, road, spotOn, zoneAt, zoneNow } from './ring.js';
 const Q = Math.PI / 2, PI = Math.PI, LR = [-1, 1], GOLD = ['#b8741e', '#ffe07a'], WOOD = ['#5a3420', '#b8804c'], RAIN = ['#ff5a5a', '#ffa03a', '#ffe25a', '#6ae07a', '#5ac8ff', '#6a7aff', '#c87aff'];
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)).flat(), D2 = (a, b) => Math.hypot(gap(a.x - b.x), gapZ(a.z - b.z)), arc = (k, h) => 4 * h * k * (1 - k);
 const eyes = (x, y, z, r) => LR.flatMap(s => [['ball', '#ffffff', s * x, y, z, [r, r * 1.15, r * .6]], ['ball', '#1a1030', s * x, y, z + r * .42, [r * .55, r * .68, r * .3]]]);
+// Две рифлёные створки сходятся на общем крае. Шарнир у задней кромки.
+const shell = profile([[.014, 0], [0, .96, .78], [0, 1.1, .9], [.17, 1.035, .86], [.38, .81, .68], [.55, .41, .36], [.59, 0]], 36,
+  (p, i, j) => {
+    const k = i % 2 ? .94 : 1;
+    p[0] *= k * (1 + .18 * p[2]); p[2] *= k; if (j > 2) p[1] *= k;
+  });
+const calf = profile([[-1.87, 0, 0, -.19], [-1.59, .25, .22, -.138], [-1.12, .684, .494], [-.5, 1.097, .81], [.06, 1.28, .912], [.73, 1.208, .804], [1.29, .873, .595], [1.655, .43, .298], [1.736, 0]], 16).rotateX(Q);
 const HINT = { x: 0, z: 0, v: 0 };
 
 export const MARVELS = [
@@ -49,9 +57,21 @@ export const MARVELS = [
   ],
   [ // ——— Подводный мир
     { id: 'm_stream', name: 'Быстрое течение', tip: 'Течение несёт! Вёсла отдыхают!', p: [['ring', ['#1a8a9a', '#8affee'], 0, 1.4, 0, [1.3, 1.3, 1.6]], ...round(6, (i, a) => [['ball', ['#d87a9a', '#ffd0e0'], Math.sin(a) * 1.35, 1.4 + Math.cos(a) * 1.35, 0, .24]]), ...LR.map(s => ['low', ['#1a4a5a', '#5a9aa0'], s * .8, .1, 0, [.5, .3, .5]])], r: 1.4, cool: 5, go(q, W, Y) { if (Y.ride) return; const a = Y.pos.clone(), s0 = spotOn(a.x, a.z).s, off = rnd(-1.5, 1.5); sfx.whoosh(); sfx.bubble(); W.fly(4.6, k => { const g = road(s0 + k * 38, off + Math.sin(k * 14) * 1.2), e = smooth(clamp(k * 6)); return [a.x + gap(g.x - a.x) * e, a.z + gapZ(g.z - a.z) * e, Math.sin(k * PI) ** .4 * (1.5 + Math.sin(k * 20) * .4)]; }, () => { const p = Y.pos; for (let i = 0; i < 3; i++) Y.sparks.add(p.x + rnd(-1.2, 1.2), Y.air + rnd(0, 1.8), p.z + rnd(-1.2, 1.2), { color: pick(['#c0fff8', '#8ae8ff']), kind: RING, size: rnd(.2, .7), life: 1.2, vy: 1 }); }); }, live(q, W, dt, t) { W.spray(q, dt * 12, { r: .8, y0: .8, y1: 2, c: ['#c0fff8', '#ffffff'], kind: RING, vy: .4 }); } },
-    { id: 'm_clam', name: 'Пугливая ракушка', tip: 'Замри, и ракушка откроется. Не дыши носом!', solid: .8, p: [['half', ['#7a4aa8', '#d8a8ff'], 0, .5, 0, [1.1, .5, .9], [PI, 0, 0]], ['disc', '#ffd8ec', 0, .46, 0, [.96, .08, .78]], ['ball', '#ffffff', 0, .66, .1, .26]], sub: [[['half', ['#7a4aa8', '#e8c0ff'], 0, 0, .8, [1.1, .6, .9]], ...round(5, i => [['pill', '#f8e0ff', (i - 2) * .36, .4, .8, [.05, .5, .07], [Q, 0, 0]]]), ...eyes(.3, .5, 1.3, .16)], [0, .52, -.8]], r: 0, live(q, W, dt, t, d) { const Y = W.Y, still = d < 3.2 && Y.walker.speed && Math.hypot(Y.body.linvel().x, Y.body.linvel().z) < .5 && !Y.ride; q.calm = still ? (q.calm ?? 0) + dt : 0; const open = q.calm > 1 && q.cool < 6, o = q.s[0]; if (open && !q.was) { sfx.merge(); W.prize(q, 1); q.cool = 9; W.met(q.K); W.puff(q, .8, ['#ffffff', '#ffd0ec'], STAR); } if (d < 3.2 && !still && !q.shy) { q.shy = 1; sfx.plop(1); W.met(q.K, true); } if (d > 4) q.shy = 0; q.was = open; o.rotation.x = damp(o.rotation.x, open ? -1.25 : d > 5 ? -.5 + Math.sin(t * 1.4 + q.x) * .12 : 0, 7, dt); } },
+    { id: 'm_clam', name: 'Пугливая ракушка', tip: 'Замри, и ракушка откроется. Не дыши носом!', solid: .8, p: [
+      [shell, ['#ffbce0', '#9055bb'], 0, .52, 0, [1, .859, 1], [0, 0, PI]], ['disc', '#ffd8ec', 0, .493, 0, [.96, .08, .78]],
+      ['ball', ['#8fdce8', '#fffcee'], 0, .692, .1, .26], [bead, '#ffffff', -.1, .832, .287, .061]],
+      sub: [[[shell, ['#b562c4', '#ffe3f2'], 0, 0, .8],
+        ...round(5, i => { const a = (i - 2) * .35; return [[petal, ['#fbd3ff', '#fff0bd'], Math.sin(a) * .61, .455, .8 + Math.cos(a) * .46, [.063, .456, .104], [2.131, a, 0, 'YXZ']]]; }),
+        ...eyes(.3, .5, 1.3, .16)], [0, .52, -.8]], r: 0, live(q, W, dt, t, d) { const Y = W.Y, still = d < 3.2 && Y.walker.speed && Math.hypot(Y.body.linvel().x, Y.body.linvel().z) < .5 && !Y.ride; q.calm = still ? (q.calm ?? 0) + dt : 0; const open = q.calm > 1 && q.cool < 6, o = q.s[0]; if (open && !q.was) { sfx.merge(); W.prize(q, 1); q.cool = 9; W.met(q.K); W.puff(q, .8, ['#ffffff', '#ffd0ec'], STAR); } if (d < 3.2 && !still && !q.shy) { q.shy = 1; sfx.plop(1); W.met(q.K, true); } if (d > 4) q.shy = 0; q.was = open; o.rotation.x = damp(o.rotation.x, open ? -1.25 : d > 5 ? -.5 + Math.sin(t * 1.4 + q.x) * .12 : 0, 7, dt); } },
     { id: 'm_bubble', name: 'Пузыродуй', tip: 'Ты в пузыре! Пальцем не тыкать!', solid: .5, p: [['low', ['#1a5a6a', '#6ac0c0'], 0, .2, 0, [.8, .4, .8]], ['cup', ['#d8602a', '#ffc08a'], 0, .8, 0, [.5, 1, .5]], ['ring', ['#d8602a', '#ffd8a8'], 0, 1.3, 0, [.46, .46, .9], [Q, 0, 0]], ...eyes(.2, .9, .42, .13)], r: 1.8, cool: 6, go: (q, W) => W.wear('bubble'), live(q, W, dt) { W.spray(q, dt * 5, { r: .3, y0: 1.3, y1: 1.5, c: ['#c0fff8', '#ffffff'], kind: RING, vy: 1.6, size: .6 }); } },
-    { id: 'm_whale', name: 'Китёнок Фонтан', tip: 'Кит пускает фонтан! Он просто чихнул!', solid: 1.25, p: [['ball', ['#2a5a9a', '#7ac0ff'], 0, .5, 0, [1.3, .9, 1.7]], ['ball', '#e0f4ff', 0, .25, .3, [1.1, .6, 1.5]], ...eyes(.66, .75, 1.2, .17), ...LR.map(s => ['ball', '#ff9ab0', s * .9, .5, 1.15, [.14, .1, .08]]), ['tube', '#1a3a6a', 0, 1.38, -.1, [.16, .1, .16]]], sub: [[['ball', ['#2a5a9a', '#7ac0ff'], 0, .3, -.3, [.2, .2, .5], [-.7, 0, 0]], ...LR.map(s => ['ball', ['#2a5a9a', '#7ac0ff'], s * .42, .75, -.62, [.5, .09, .28], [0, -s * .5, s * .3]])], [0, .6, -1.5]], r: 2.5, cool: 9, T: 3, go(q, W, Y) { sfx.splash?.(); sfx.horn(); for (let i = 0; i < 4; i++) Y.after(.3 + i * .25, () => { const a = rnd(6.28); W.toss(q.x, 2, q.z, Math.sin(a) * 3, 9, Math.cos(a) * 3, 2); }); if (!Y.ride) Y.after(.35, () => Y.leap(3.4)); W.blow(q, 5, 3, 8); }, live(q, W, dt, t) { q.o.scale.y = 1 + Math.sin(t * 1.5 + q.x) * .04 - (q.k > .8 ? .18 : 0); q.s[0].rotation.x = Math.sin(t * 2 + q.x) * .3; if (q.k > 0) for (let i = 0; i < 4; i++) W.Y.sparks.add(q.x + rnd(-.1, .1), 1.5, q.z + rnd(-.1, .1), { color: pick(['#bfe6ff', '#ffffff']), size: .4, life: 1.3, vy: rnd(8, 12), vx: rnd(-2, 2), vz: rnd(-2, 2), grav: 14 }); } },
+    { id: 'm_whale', name: 'Китёнок Фонтан', tip: 'Кит пускает фонтан! Он просто чихнул!', solid: 1.25, p: [
+      [calf, ['#244385', '#75ccff'], 0, .5, 0], [calf, ['#b6dafa', '#f4ffff'], 0, .18, .266, [.863, .662, .884]],
+      ...eyes(.66, .75, 1.331, .17), ...LR.flatMap(s => [
+        [bead, '#ff9ab0', s * .917, .504, 1.239, [.151, .094, .075]],
+        [petal, ['#3363a9', '#67c4ff'], 1.31 * s, .383, .145, [.358, .57, .359], [1.895, s * 2.07, 0, 'YXZ']]]),
+      ['tube', '#1a3a6a', 0, 1.38, -.1, [.16, .1, .16]]],
+      sub: [[['drop', ['#264988', '#68c1ff'], 0, .304, -.33, [.336, .548, .317], [-.764, 0, 0]],
+        ...LR.map(s => [petal, ['#2a5a9a', '#7ac0ff'], s * .388, .719, -.625, [.333, .583, .33], [1.255, s * 1.969, 0, 'YXZ']])], [0, .6, -1.5]], r: 2.5, cool: 9, T: 3, go(q, W, Y) { sfx.splash?.(); sfx.horn(); for (let i = 0; i < 4; i++) Y.after(.3 + i * .25, () => { const a = rnd(6.28); W.toss(q.x, 2, q.z, Math.sin(a) * 3, 9, Math.cos(a) * 3, 2); }); if (!Y.ride) Y.after(.35, () => Y.leap(3.4)); W.blow(q, 5, 3, 8); }, live(q, W, dt, t) { q.o.scale.y = 1 + Math.sin(t * 1.5 + q.x) * .04 - (q.k > .8 ? .18 : 0); q.s[0].rotation.x = Math.sin(t * 2 + q.x) * .3; if (q.k > 0) for (let i = 0; i < 4; i++) W.Y.sparks.add(q.x + rnd(-.1, .1), 1.5, q.z + rnd(-.1, .1), { color: pick(['#bfe6ff', '#ffffff']), size: .4, life: 1.3, vy: rnd(8, 12), vx: rnd(-2, 2), vz: rnd(-2, 2), grav: 14 }); } },
     { id: 'm_horn', name: 'Рожок для рыбок', tip: 'Рыбки плывут за тобой! Ты теперь главная рыба!', solid: .5, p: [['low', ['#1a5a6a', '#6ac0c0'], 0, .2, 0, [.7, .4, .7]], ...round(6, i => [['ball', i % 2 ? ['#ff8a5a', '#ffd8b0'] : ['#ffb08a', '#fff0d8'], .08 * i - .2, .6 + i * .2, 0, .42 - i * .055]]), ['cone', '#fff0d8', .32, 1.8, 0, [.1, .4, .1], [0, 0, -.4]]], r: 1.8, cool: 6, go(q, W) { sfx.horn(); W.wear('school'); } },
   ],
   [ // ——— Звёздная долина

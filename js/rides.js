@@ -1,6 +1,7 @@
 // На чём можно кататься: метла, звери, драконы, машина, корабль. Новый транспорт = запись в RIDES.
 import { T, V3, rnd, pick, clamp, damp } from './core/engine.js';
-import { clay } from './core/clay.js';
+import { clay, LOW, SHAPE } from './core/clay.js';
+import { profile, bead, petal } from './core/forms.js';
 import { clayMat, shinyMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW, FLAKE, LEAF, RING, film, paint } from './core/fx.js';
 import { Being } from './core/crowd.js';
@@ -10,16 +11,50 @@ import { gap, dist, gapZ, lift } from './core/round.js';
 import { sfx } from './core/sound.js';
 import { P, S as settings, save } from './core/save.js';
 const Q = Math.PI / 2, LR = [-1, 1], GOLD = ['#b8801e', '#ffe08a'], WOOD = ['#5a3420', '#b8804c'];
-const wheel = (s, z) => [['half', ['#127a86', '#3fd0d4'], s * .72, .44, z, [.3, .46, .58]], ['tube', ['#1c1a24', '#3a3644'], s * .78, .34, z, [.34, .22, .34], [0, 0, Q]], ['tube', ['#c8c8d4', '#ffffff'], s * .9, .34, z, [.19, .04, .19], [0, 0, Q]]];
+const enamel = { ...LOW, box: SHAPE.box, tube: new T.CylinderGeometry(1, 1, 1, 16), half: new T.SphereGeometry(1, 16, 7, 0, 2 * Math.PI, 0, 1.62) };
+const wheel = (s, z) => [
+  ['half', ['#127a86', '#3fd0d4'], s * .72, .44, z, [.3, .46, .58]],
+  ['tube', ['#1c1a24', '#3a3644'], s * .78, .34, z, [.34, .22, .34], [0, 0, Q]],
+  ['tube', '#fff3cc', s * .9, .34, z, [.227, .04, .227], [0, 0, Q]],
+  ['half', GOLD, s * .92, .34, z, [.153, .066, .153], [0, 0, -s * Q]]];
+// Сечения вдоль кузова. Оставляем выемку под сиденья.
+const coach = profile([[-1.71, 0], [-1.65, .663, .25], [-1.28, .766, .32], [-.72, .79, .31], [-.53, .78, .217, .05], [.5, .78, .217, .05], [.7, .8, .32], [1.32, .78, .32], [1.65, .695, .245], [1.71, 0]], 20,
+  (p, i, j, a) => { const k = (Math.sin(a) ** 4 + Math.cos(a) ** 4) ** -.25; p[0] *= k; p[2] *= k; }).rotateX(Q);
+const handle = profile([[-.84, 0], [-.8, .045], [.38, .039], [.68, .042, .042, -.05], [.93, .05, .05, -.12], [1.04, .076, .076, -.11], [1.1, 0, 0, -.07]], 9).rotateX(Q);
+const straw = profile([[-.36, 0, 0, -.1], [-.28, .094, .064, -.046], [.02, .063, .052], [.31, .026, .028], [.33, 0]], 6);
+const puff = profile([[-.21, 0], [-.145, .72, .88], [.04, 1.06, 1.27], [.31, 1.15, 1.34], [.55, 1.03, 1.2], [.666, .81, .98], [.72, .52, .64], [.82, 0]], 48,
+  (p, i, j, a) => {
+    const k = Math.cos(7 * a) + .34 * Math.sin(4 * a), b = Math.sin(j * Math.PI / 7);
+    p[0] *= 1 + k * .092 * b; p[2] *= 1 + k * .085 * b;
+    p[1] += b * (.11 * k + .056 * Math.cos(3 * a));
+  });
+const sail = new T.BoxGeometry(2, 2, .022, 8, 8, 1), cloth = sail.attributes.position;
+for (let i = 0; i < cloth.count; i++) {
+  const x = cloth.getX(i), y = cloth.getY(i), billow = 1 - y * y;
+  cloth.setXYZ(i, x * (1 - .12 * billow), y, cloth.getZ(i) + .28 + billow * (.72 - .17 * x * x));
+}
+sail.computeVertexNormals();
 const PARTS = {
-  broom: [['tube', ['#5a3a20', '#a8713e'], 0, .42, .1, [.035, 1.9, .035], [Q, 0, 0]], ['cone', ['#8a6a34', '#d8b060'], 0, .42, -1, [.19, .64, .19], [Q, 0, 0]], ['ring', '#c23a3a', 0, .42, -.72, [.09, .09, .5]]],
+  broom: [[handle, WOOD, 0, .42, 0], ...Array.from({ length: 7 }, (_, i) => {
+    const a = i * 2 * Math.PI / 7;
+    return [straw, i % 2 ? ['#bd7035', '#ffe39a'] : ['#95502a', '#efac48'], .072 * Math.sin(a), .421 + .07 * Math.cos(a), -1.01, 1, [Q + .195 * Math.cos(a), 0, .2 * Math.sin(a)]];
+  }), ['tube', '#b62246', 0, .42, -.747, [.095, .14, .095], [Q, 0, 0]],
+    ...[-.82, -.69].map(z => ['tube', GOLD, 0, .42, z, [.099, .024, .099], [Q, 0, 0]]), [bead, GOLD, 0, .54, 1.044, .062]],
   skates: LR.flatMap(s => [['ball', ['#b8283c', '#ff6a72'], s * .2, .2, .07, [.12, .1, .27]], ['tube', ['#c8324a', '#ff7a7a'], s * .2, .36, -.1, [.11, .34, .12]], ['ring', '#ffffff', s * .2, .53, -.1, [.12, .13, .5], [Q, 0, 0]], ...[.14, .2, .26].map(z => ['slab', '#ffffff', s * .2, .3, z - .12, [.13, .02, .03]]), ['slab', ['#7a94b8', '#f0faff'], s * .2, .05, .03, [.025, .08, .62]], ['ball', '#e6f4ff', s * .2, .1, .36, [.02, .07, .06]]]),
-  car: [['box', ['#127a86', '#3fd0d4'], 0, .62, 0, [1.56, .5, 3.3]], ['box', ['#3fd0d4', '#8af4ee'], 0, .84, 1.1, [1.3, .32, 1.15]], ['box', ['#3fd0d4', '#8af4ee'], 0, .82, -1.2, [1.34, .3, .86]], ...LR.flatMap(s => [...wheel(s, 1.05), ...wheel(s, -1.05)]), ['slab', '#5a2f1e', 0, .84, 0, [1.18, .1, 1.2]], ['box', ['#8a4a2e', '#c87a4a'], 0, 1.08, -.62, [1.22, .62, .24]], ['slab', '#2a5a62', 0, .98, .56, [1.24, .16, .14]], ['thin', '#e8ecf4', 0, 1.16, .62, [.6, .3, .6], [-.4, 0, 0]], ['thin', '#2a2028', -.31, 1.16, .34, [.16, .16, .9], [-.7, 0, 0]],
+  car: [[coach, ['#076379', '#66f3df'], 0, .683, 0], ...LR.map(s => ['pill', GOLD, s * .787, .683, 0, [.044, .86, .047], [Q, 0, 0]]),
+    ...LR.flatMap(s => [...wheel(s, 1.05), ...wheel(s, -1.05)]), ['slab', '#5a2f1e', 0, .84, 0, [1.18, .1, 1.2]], ['box', ['#8a4a2e', '#c87a4a'], 0, 1.08, -.62, [1.22, .62, .24]], ['slab', '#2a5a62', 0, .98, .56, [1.24, .16, .14]], ['thin', '#e8ecf4', 0, 1.16, .62, [.6, .3, .6], [-.4, 0, 0]], ['thin', '#2a2028', -.31, 1.16, .34, [.16, .16, .9], [-.7, 0, 0]],
     ...LR.flatMap(s => [['ball', ['#fff0b0', '#ffffff'], s * .5, .76, 1.68, [.17, .17, .09]], ['ring', '#e8ecf4', s * .5, .76, 1.7, [.17, .17, .3]], ['ball', '#e8364a', s * .56, .7, -1.68, [.1, .08, .05]], ['ball', ['#cfe8ff', '#ffffff'], s * 1.06, .86, -.45, [.46, .05, .3], [0, s * .45, s * .35]], ['ball', '#ffffff', s * .98, .8, -.75, [.34, .05, .2], [0, s * .8, s * .25]]]), ['slab', '#e8ecf4', 0, .62, 1.68, [.52, .24, .06]], ...[-.15, 0, .15].map(x => ['slab', '#5a6472', x, .62, 1.71, [.05, .2, .03]]), ['pill', '#e8ecf4', 0, .4, 1.74, [.13, .72, .13], [0, 0, Q]], ['pill', '#e8ecf4', 0, .4, -1.72, [.13, .72, .13], [0, 0, Q]], ['star', GOLD, 0, 1.08, 1.5, .1]],
   sled: [...LR.flatMap(s => [['tube', GOLD, s * .5, .08, -.15, [.045, 2.3, .045], [Q, 0, 0]], [new T.TorusGeometry(1, .13, 8, 18, 2.6).rotateY(Q).rotateX(2.2), GOLD, s * .5, .4, 1, [1, .34, .34]], ['tube', GOLD, s * .5, .28, .5, [.03, .42, .03]], ['tube', GOLD, s * .5, .28, -.8, [.03, .42, .03]]]), ['box', ['#8a1c2a', '#d83a4a'], 0, .64, -.1, [1.24, .42, 1.95]], ['box', ['#a8283a', '#f06a74'], 0, 1.02, -1.02, [1.28, .84, .22]], ['box', ['#a8283a', '#f06a74'], 0, .86, .8, [1.2, .4, .2], [-.35, 0, 0]], ['slab', GOLD, 0, .86, -.1, [1.27, .05, 1.97]], ['box', ['#e6d2b0', '#fff6e4'], 0, .88, -.55, [1.06, .16, .7]], ['ball', '#ffd24a', 0, 1.5, -1.02, .1], ['low', ['#2f6a44', '#5ab078'], 0, 1, -1.42, [.5, .56, .4]], ['ring', '#ffd24a', 0, 1.46, -1.42, [.18, .18, .3], [Q, 0, 0]], ...LR.map(s => ['tube', '#5a2f1e', s * .13, 1.02, 1.55, [.014, 1.7, .014], [Q, s * .06, 0]])],
-  ship: [['half', ['#b8703e', '#5a2f1a'], 0, 1.1, 0, [1.12, .98, 2.6], [Math.PI, 0, 0]], ['disc', ['#b88a54', '#e6c694'], 0, 1.1, 0, [1.06, .06, 2.5]], ['ring', GOLD, 0, 1.44, 0, [1.12, 2.6, .24], [Q, 0, 0]], ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return ['tube', WOOD, Math.sin(a) * 1.1, 1.26, Math.cos(a) * 2.56, [.035, .36, .035]]; }), ['tube', ['#6a4426', '#b08050'], 0, 2.7, -.1, [.065, 3.3, .065]], ['tube', '#8a5a34', 0, 3.8, .02, [.045, 2, .045], [0, 0, Q]], ['tube', '#8a5a34', 0, 1.86, .02, [.045, 1.9, .045], [0, 0, Q]], [new T.SphereGeometry(1, 24, 12, 0, 6.2832, 0, 1.2).rotateX(Q), ['#f4e2c0', '#ffffff'], 0, 2.84, -.24, [1.02, 1.02, .9]], ['star', ['#d8283a', '#ff7a6a'], 0, 2.84, .66, .32], ['pyr', '#e8364a', 0, 4.3, -.42, [.17, .66, .03], [-Q, 0, 0]], ['pill', GOLD, 0, 1.75, 2.52, [.22, .5, .26], [.5, 0, 0]], ['ball', GOLD, 0, 2.24, 2.78, [.2, .18, .3]], ['cone', ['#e86a2a', '#ffb04a'], 0, 2.2, 3.12, [.08, .22, .06], [Q, 0, 0]], ...LR.flatMap(s => [['ball', '#1b1230', s * .15, 2.3, 2.9, .035], ...[-1, 0, 1].map(i => ['ball', ['#cfe0ff', '#ffffff'], s * 1.62, 1.02, i * .8, [.62, .035, .2], [0, s * .3, s * .22]])]), ['box', ['#8a4a2a', '#c88a54'], 0, 1.46, -2, [1.3, .6, .66]], ['ball', '#ffe6a0', 0, 2, -2.2, .15]],
+  ship: [[profile([[.12, 0], [.18, .24, 1.26], [.488, .743, 2.07], [.8, .994, 2.386], [1.085, 1.12, 2.6], [1.1, 0]], 24), ['#411f27', '#cd7543']],
+    ['ring', GOLD, 0, 1.075, 0, [1.104, 2.559, .205], [Q, 0, 0]],
+    ...LR.flatMap(s => [-1.24, -.43, .43, 1.24].flatMap(z => {
+      const x = s * .971 * Math.sqrt(1 - (z / 2.37) ** 2), rot = [0, s * Q - z * .2, 0];
+      return [['ring', GOLD, x, .793, z, [.139, .139, .25], rot], [bead, ['#123969', '#8ffbff'], x, .794, z, [.08, .143, .138]]];
+    })),
+    ['disc', ['#b88a54', '#e6c694'], 0, 1.1, 0, [1.06, .06, 2.5]], ['ring', GOLD, 0, 1.44, 0, [1.12, 2.6, .24], [Q, 0, 0]], ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return ['tube', WOOD, Math.sin(a) * 1.1, 1.26, Math.cos(a) * 2.56, [.035, .36, .035]]; }), ['tube', ['#6a4426', '#b08050'], 0, 2.7, -.1, [.065, 3.3, .065]], ['tube', '#8a5a34', 0, 3.8, .02, [.045, 2, .045], [0, 0, Q]], ['tube', '#8a5a34', 0, 1.86, .02, [.045, 1.9, .045], [0, 0, Q]], [sail, ['#f4e2c0', '#ffffff'], 0, 2.84, -.24, [1.02, 1.02, .9]], ['star', ['#d8283a', '#ff7a6a'], 0, 2.84, .66, .32], ['pyr', '#e8364a', 0, 4.3, -.42, [.17, .66, .03], [-Q, 0, 0]], ['pill', GOLD, 0, 1.75, 2.52, [.22, .5, .26], [.5, 0, 0]], ['ball', GOLD, 0, 2.24, 2.78, [.2, .18, .3]], ['cone', ['#e86a2a', '#ffb04a'], 0, 2.2, 3.12, [.08, .22, .06], [Q, 0, 0]], ...LR.flatMap(s => [['ball', '#1b1230', s * .15, 2.3, 2.9, .035], ...[-1, 0, 1].map(i => [petal, ['#94c7ff', '#ffffff'], s * 1.61, 1.02, i * .8, [.27, .711, .126], [Q, s * 1.27, 0, 'YXZ']])]), ['box', ['#8a4a2a', '#c88a54'], 0, 1.46, -2, [1.3, .6, .66]], ['ball', '#ffe6a0', 0, 2, -2.2, .15]],
   pot: [[new T.LatheGeometry([[.3, 0], [.42, .08], [.4, .3], [.52, .72], [.6, .96], [.52, .98], [.44, .7], [.34, .3]].map(p => new T.Vector2(...p)), 22), WOOD, 0, 0, 0, 1.08], ['ring', GOLD, 0, .24, 0, [.44, .44, .3], [Q, 0, 0]], ['ring', GOLD, 0, .84, 0, [.61, .61, .3], [Q, 0, 0]], ['tube', ['#3a2418', '#9a6a40'], .62, .8, .1, [.03, 1.7, .03], [.3, 0, -.25]], ['cone', ['#8a6a34', '#e0b868'], .42, .02, -.16, [.16, .5, .16], [.3, 0, -.25]], ...[0, 1, 2].flatMap(i => { const a = 2 + i * 1.5; return [['tube', '#f0e2c8', Math.sin(a) * .52, .5 + i * .06, Math.cos(a) * .52, [.03, .12, .03]], ['half', ['#c8283a', '#ff6a5a'], Math.sin(a) * .54, .55 + i * .06, Math.cos(a) * .54, [.09, .07, .09]]]; })],
-  cloud: [[0, .3, 0, .82, .5, 1.05], [.7, .3, .2, .55, .42, .62], [-.7, .32, .15, .55, .44, .62], [.45, .32, -.7, .58, .44, .52], [-.45, .3, -.75, .58, .42, .52], [.35, .28, .85, .5, .36, .46], [-.4, .3, .8, .5, .36, .46], [0, .32, -1.12, .5, .38, .4]].map(([x, y, z, ...s]) => ['ball', ['#b8c6ec', '#ffffff'], x, y, z, s]),
+  cloud: [[puff, ['#96a9ed', '#fffefd']], ...LR.flatMap(s => [[LOW.ball, ['#bbd6ff', '#ffffff'], .89 * s, .51, -.12, [.356, .322, .44]],
+    [LOW.ball, ['#cadaff', '#ffffff'], s * .55, .48, -.926, [.36, .28, .405]], [bead, '#ffe39b', s * .942, .49, .775, .088]])],
 };
 const beam = (c, k = 1.8) => new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) });
 let knot; const ornament = () => knot ??= paint(256, 384, (g, w, h) => { g.fillStyle = '#7a1c34'; g.fillRect(0, 0, w, h); const B = (m, c, l) => { g.strokeStyle = c; g.lineWidth = l; g.strokeRect(m, m, w - m * 2, h - m * 2); }; B(8, '#ffd24a', 8); B(24, '#1c5a6a', 14); B(38, '#ffd24a', 4); g.fillStyle = '#ffe6a0'; for (let i = 0; i < 12; i++) for (const s of [0, 1]) { g.beginPath(); g.arc(s ? w - 24 : 24, 30 + i * 29.5, 4, 0, 7); g.fill(); } g.translate(w / 2, h / 2); for (const [r, c] of [[88, '#ffd24a'], [76, '#c83a4a'], [58, '#1c6a7a'], [40, '#ffe6a0'], [24, '#c83a4a']]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, q = i % 2 ? r * .72 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q * 1.35); } g.fill(); } g.fillStyle = '#ffd24a'; for (const [x, y] of [[-70, -130], [70, -130], [-70, 130], [70, 130]]) { g.save(); g.translate(x, y); g.rotate(.785); g.fillRect(-13, -13, 26, 26); g.restore(); } });
@@ -56,8 +91,8 @@ export class Mount {
     const D = this.D = RIDES[id], o = this.o = new T.Group(); this.id = id; this.n = n; this.t = rnd(9); o.rotation.order = 'YXZ'; const mesh = (g, m = clayMat) => { const q = new T.Mesh(g, m); q.castShadow = true; o.add(q); return q; };
     if (D.being) { const [k, c, s] = D.being; this.b = new Being(k, n && k === 'unicorn' ? '#fff' : c ?? undefined); this.b.o.scale.setScalar(s); o.add(this.b.o); } else if (id === 'carpet') { const m = this.rug = mesh(new T.PlaneGeometry(2.1, 3.1, 8, 14).rotateX(-Q), new T.MeshLambertMaterial({ map: ornament(), side: T.DoubleSide })); m.position.y = .1; for (const s of LR) for (const z of LR) this['c' + s + z] = mesh(clay([['ball', '#ffd24a', 0, 0, 0, .08], ['cone', GOLD, 0, -.14, 0, [.07, .24, .07]]])); }
     else if (id === 'cape') { this.w = LR.map(s => { const g = new T.Group(); g.add(new T.Mesh(clay([0, 1, 2, 3, 4].map(i => ['ball', ['#7ac8ff', '#ffffff'], s * (.26 + i * .2), .16 - i * .07, -.05 * i, [.34 - i * .02, .09, .03], [0, 0, s * (.8 - i * .42)]])), shinyMat)); o.add(g); return g; }); } else if (id === 'ball') { this.sp = mesh(new T.SphereGeometry(1.12, 30, 20), film); this.sp.castShadow = false; this.sp.position.y = 1.12; this.sp.renderOrder = 7; this.r3 = mesh(clay([['thin', '#ff8ad0', 0, 0, 0, [1.12, 1.12, .3]], ['thin', '#8af0ff', 0, 0, 0, [1.12, 1.12, .3], [0, Q, 0]], ['thin', '#ffe07a', 0, 0, 0, [1.12, 1.12, .3], [Q, 0, 0]]]), shinyMat); this.r3.position.y = 1.12; }
-    else if (id === 'owl') { this.w3 = new Owl(3, { fly: true }); this.w3.root.scale.setScalar(1.55); o.add(this.w3.root); } else if (D.feet) { this.f = LR.map(() => mesh(clay([['box', ['#c8324a', '#ff7a7a'], 0, .02, -.01, [.13, .1, .3]], ['slab', ['#7a94b8', '#f0faff'], 0, -.07, .02, [.025, .08, .4]]]), shinyMat)); } else mesh(clay(D.parts));
-    if (id === 'sled') { this.b = new Being('rein'); this.b.o.position.set(0, .1, 2.35); o.add(this.b.o); } if (id === 'car') { this.lamp = mesh(clay(LR.map(s => ['ball', '#fff', s * .5, .76, 1.72, [.13, .13, .08]])), beam('#fff0b0', 2)); this.lamp.castShadow = false; }
+    else if (id === 'owl') { this.w3 = new Owl(3, { fly: true }); this.w3.root.scale.setScalar(1.55); o.add(this.w3.root); } else if (D.feet) { this.f = LR.map(() => mesh(clay([['box', ['#c8324a', '#ff7a7a'], 0, .02, -.01, [.13, .1, .3]], ['slab', ['#7a94b8', '#f0faff'], 0, -.07, .02, [.025, .08, .4]]]), shinyMat)); } else mesh(clay(D.parts, id === 'ship' || id === 'car' || id === 'broom' ? enamel : SHAPE));
+    if (id === 'sled') { this.b = new Being('rein'); this.b.o.position.set(0, .1, 2.35); o.add(this.b.o); } if (id === 'car') { this.lamp = mesh(clay(LR.map(s => ['ball', '#fff', s * .5, .76, 1.72, [.13, .13, .08]]), LOW), beam('#fff0b0', 2)); this.lamp.castShadow = false; }
   }
   // v = скорость, turn = поворот от -1 до 1
   update(dt, v, turn, h) {

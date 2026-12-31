@@ -1,5 +1,6 @@
 // Дача: секретная земля в сосновом лесу, попасть можно только самолётом. Сценарий: tools/guide/plan-dacha.md.
 // Районы по z: аэродром 100, дача 84..-20, озеро -84, зоопарк -156, снежная гора Игора севернее. Железная дорога вдоль x = RAIL_X.
+import { profile } from './core/forms.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { Batch, wallMat } from './core/assets.js';
 import { clay, LOW } from './core/clay.js';
@@ -157,8 +158,8 @@ export function plantDacha(Y, FUN) {
   put(g('banya', [...lodge(['#8a4a2a', '#d89a60']), ['tube', IRON, 1.6, 6, -.6, [.2, 2, .2]], ...line(3, i => [['tube', WOODY, -2.4 + i * .5, .9, 2.7, [.05, 1.2, .05], [.2, 0, .1]], ['low', ['#3a7a34', '#8ac85a'], -2.4 + i * .5, 1.6, 2.6, [.24, .5, .2]]])]), ...BANYA, Q); box(...BANYA, 2.4, 2.9);
   put(g('mayak', [['tube', WHITE, 0, 1.6, 0, [.8, 3.2, .8]], ['tube', ['#c83a3a', '#ff7a6a'], 0, 1.7, 0, [.82, .7, .82]], ['disc', IRON, 0, 3.3, 0, [1, .16, 1]], ['ball', WARM, 0, 3.8, 0, .5], ['cone', ['#c83a3a', '#ff7a6a'], 0, 4.6, 0, [.8, .8, .8]]]), ISLE[0] - 1.4, ISLE[1] - 1.6); post(ISLE[0] - 1.4, ISLE[1] - 1.6, .9);
   // Живые края тропинок. Два вида травы и кисти иван-чая собираются в группы.
-  const blade = new T.ConeGeometry(1,1,3);
-  const sedge = clay(round(8,(i,a)=>[[blade,i%2?['#435e32','#b6d966']:['#337338','#99bf49'],.15*Math.sin(a),.16+.04*(i%3),.15*Math.cos(a),[.064,.41+.1*(i%3),.038],[.32*Math.cos(a),a,-.35*Math.sin(a)]]]),LOW);
+  const blade = profile([[-.5, .54, .3], [-.12, 1, .32, .45], [.5, 0, 0, 3.2]], 3);
+  const sedge = clay(round(8,(i,a)=>[[blade,i%2?['#435e32','#b6d966']:['#337338','#99bf49'],.15*Math.sin(a),.16+.04*(i%3),.15*Math.cos(a),[.064,.41+.1*(i%3),.038],[.18,a,-.24*Math.sin(a),'YXZ']]]),LOW);
   const spray = clay(round(3,(i,a)=>[['tube','#527831',.22*Math.sin(a),.41+.1*i,.22*Math.cos(a),[.02,.94+.2*i,.02]],
     ...line(6,(j,k)=>[['ico',j<3?'#de548f':'#ffa4c8',.22*Math.sin(a)+.05*(j%2),.64+i*.2+.47*k,.22*Math.cos(a),.105-k*.057]])]),LOW);
   const bank = clay([...round(7,(i,a)=>[['low',i%2?GRAY:['#635949','#c3bda0'],Math.sin(a)*.68,.08,Math.cos(a)*.43,[.21,.14+i%3*.06,.32],[0,a,0]]]),['low',['#4c703a','#a1b459'],0,.15,0,[.65,.39,.48]]],LOW);
