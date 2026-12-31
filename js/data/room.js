@@ -1,5 +1,6 @@
 // Комната-загадка: английский язык. Новое слово = строка в WORD (фигурка с тем же именем лежит в figs.js),
 // новое место = строка в PLACE (точка в доме задана в play/room.js), новое занятие = строка в ACT.
+import { native } from './english.js';
 import { int, pick, shuffle } from '../core/engine.js';
 import { deal } from '../core/learn.js';
 import { plural } from '../core/speech.js';
@@ -238,7 +239,7 @@ const shade = (n, o = {}) => { const id = one(['globus', 'auto', 'sock', 'topper
 const colsL = ladder([() => shade(2, { pic: 1, ru: 1 }), () => shade(3, { pic: 1, ru: 1 }), () => shade(2, { ru: 1 }), () => shade(3, { ru: 1 }), () => shade(3, { pic: 1 }), () => shade(2), () => shade(3), () => shade(3, { ru: 1, more: 1 }), () => shade(4), () => shade(4, { more: 1 })]);
 const tidy = (n, m, o = {}) => { const P = [...EASY, 'boxNe', 'sofaBe', 'boxBe', 'boxFr'].slice(0, m), p = one(P, `уборка ${m}`), L = shuffle(TOYS), A = { id: L[0] }, items = shuffle([A, ...L.slice(1, n).map(id => ({ id }))]); return T('put', `${sit(A)} <b>${whom(A)}</b> ${PLACE[p][1]}`, { items, to: [[items.indexOf(A), p]], open: o.open ? shuffle([p, ...shuffle(P.filter(q => q !== p)).slice(0, o.open - 1)]) : undefined, show: '', say: [`${sit(A)} ${whom(A)}`, PLACE[p][1] + '.'], tell: [cap(ru(A)), `${PLACE[p][2]}!`], why: `Нужно так: ${ru(A)} <b>${PLACE[p][2]}</b>`, whySay: ['нужно так,', ru(A), PLACE[p][2] + '.'] }); };
 const tidyL = ladder([() => tidy(1, 3, { open: 2 }), () => tidy(1, 5, { open: 3 }), () => tidy(2, 5, { open: 3 }), () => tidy(2, 7, { open: 4 }), () => tidy(2, 7), () => tidy(3, 7), () => tidy(3, 9), () => tidy(3, 9), () => tidy(4, 11), () => tidy(4, 11)]);
-export const ROOM = [
+export const ROOM = native([
   { id: 'find', name: 'Найди в комнате', sub: 'слова, цвета, загадки', gen: findL }, { id: 'put', name: 'Где что лежит', sub: 'on, in, under, behind', gen: putL }, { id: 'many', name: 'Сколько в коробке', sub: 'числа и there are', gen: manyL }, { id: 'who', name: 'Кто что делает', sub: 'is jumping, is sleeping', gen: whoL }, { id: 'give', name: 'Дай ей, дай ему', sub: 'her, his, my, these', gen: giveL }, { id: 'word', name: 'Слова из кубиков', sub: 'ck, ch, sh, oo', gen: wordL }, { id: 'time', name: 'Который час', sub: "o'clock и half past", gen: timeL },
   { id: 'pets', name: 'Первые слова', sub: 'cat, dog, ball', kid: 1, gen: petsL }, { id: 'cols', name: 'Цвета', sub: 'red, blue, green', kid: 1, gen: colsL }, { id: 'tidy', name: 'Уберись в комнате', sub: 'на, под, в, за', kid: 1, gen: tidyL },
-];
+]);

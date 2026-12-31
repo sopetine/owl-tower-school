@@ -1,4 +1,5 @@
 // Что герой умеет на прогулке: заклинания, взмах посохом, прыжок с сальто. Кляксята с буквами, питомец и следы за героем.
+import { RU, HUNT_EN, LETTERS_EN } from './data/english.js';
 import { deepJump } from './antalya-life.js';
 import { T, V3, rnd, pick, clamp, damp, smooth, line } from './core/engine.js';
 import { Magic, SPELLS } from './core/spells.js';
@@ -109,10 +110,10 @@ export class Deeds {
     if (r.gone > 0) return; const Y = this.Y, p = this.at({ r }), S = Y.sparks, ink = '#' + r.c.getHexString(), w = this.word(), mine = r.l && r.l === w?.[P.word.n]; r.gone = rnd(30, 55); r.seen = false; sfx.plop(1); sfx.giggle(); S.burst(p, 40, { color: [ink, ink, '#ffffff'], solid: .9, speed: 4.6, size: .4, life: 1, grav: 9, up: .7 }); S.burst(p, 20, { color: c ?? [ink, '#fff'], speed: 5, kind: STAR, spin: 5, life: 1 }); S.ring(V3(p.x, .1, p.z), 20, { color: ink, solid: .9, speed: 3.6, size: .5, life: .7 }); const g = this.tags.get(r); if (g) { this.tags.delete(r); Y.tween(.7, k => { g.position.y += .03; g.material.opacity = 1 - k; g.scale.multiplyScalar(mine ? 1.02 : .97); }).then(() => Y.scene.remove(g)); }
     Y.onCoin?.(mine ? 2 : 1, p); if (mine) { P.word.n++; sfx.chime(P.word.n + 1); if (P.word.n >= w.length) { const said = P.word.w; P.words = (P.words ?? 0) + 1; this.newWord(); Y.onWord?.(said, said.length, true); Y.onCoin?.(12, p); Y.joy('', V3(Y.pos.x, 0, Y.pos.z)); Y.after(3, () => Y.onWord?.(P.word.w, 0)); } else Y.onWord?.(P.word.w, P.word.n); save(); } r.l = null;
   }
-  newWord() { const L = WORDS[P.grade ? 1 : 0]; P.word = { w: L[bag('quest', L.length)], n: 0 }; }
-  word() { if (!P.word?.w) this.newWord(); return P.word.w.toUpperCase(); }
+  newWord() { const L = (RU() ? WORDS : HUNT_EN)[P.grade ? 1 : 0]; P.word = { w: L[bag('quest', L.length)], n: 0 }; }
+  word() { if (!P.word?.w || /[а-яё]/i.test(P.word.w) !== RU()) this.newWord(); return P.word.w.toUpperCase(); }
   letters(dt, t) {
-    const Y = this.Y, w = this.word(), need = w[P.word.n], f = Y.focus, L = this.blots.filter(r => r.seen && !(r.gone > 0)); for (const r of L) if (!r.l) r.l = !L.some(q => q.l === need) || Math.random() < .35 ? need : pick(Math.random() < .5 ? [...w] : ABC); if (L.length && !L.some(q => q.l === need)) { const r = L.at(-1); r.l = need; }
+    const Y = this.Y, w = this.word(), need = w[P.word.n], f = Y.focus, L = this.blots.filter(r => r.seen && !(r.gone > 0)); for (const r of L) if (!r.l) r.l = !L.some(q => q.l === need) || Math.random() < .35 ? need : pick(Math.random() < .5 ? [...w] : RU() ? ABC : LETTERS_EN); if (L.length && !L.some(q => q.l === need)) { const r = L.at(-1); r.l = need; }
     for (const r of L) { let g = this.tags.get(r); if (g && g.l !== r.l) { Y.scene.remove(g); g = null; } if (!g) { g = words(r.l, { size: .72, color: '#ffffff', edge: '#2a1650' }); g.material.alphaTest = .04; g.material.depthWrite = true; g.l = r.l; Y.scene.add(g); this.tags.set(r, g); } g.position.set(near(r.x, f.x), r.y + (r.dy ?? 0) + 1.42 + Math.sin(t * 3 + r.q) * .05, nearZ(r.z, f.z)); const on = r.l === need; g.material.color.setRGB(...(on ? [1.15, 1, .5] : [.82, .86, 1])); } for (const [r, g] of this.tags) if (!L.includes(r)) { Y.scene.remove(g); this.tags.delete(r); }
   }
   // Кляксёнок дразнится и брызгает чернилами

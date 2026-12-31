@@ -1,8 +1,9 @@
+import { S } from '../core/save.js';
 import { Board } from '../core/board.js';
 import { shuffle, int, clamp } from '../core/engine.js';
 import { sfx } from '../core/sound.js';
 
-const ranks = '0123456789'.split('').concat(['10','В','Д','К','Т']);
+const ranks = { get r() { return '0123456789'.split('').concat(S.lang === 'ru' ? ['10','В','Д','К','Т'] : ['10','J','Q','K','A']); } };
 const ink = ['#203456','#d1334d','#197264','#d6512c'];
 const suit = ['M0 -11C-4 -6 -15 1 -8 6Q-4 9 -1 4L-4 10H4L1 4Q4 9 8 6C15 1 4 -6 0 -11',
   'M0 10C-20 -4 -6 -16 0 -6C6 -16 20 -4 0 10',
@@ -107,7 +108,7 @@ export default class Cards extends Board {
     if (pair(this.me)<0) return;
     if (v===this.first) { this.first=null; return; }
     if (!this.first || v.r!==this.first.r) {
-      this.first=v; this.message('Ищи пару для '+ranks[v.r]); return;
+      this.first=v; this.message('Ищи пару для '+ranks.r[v.r]); return;
     }
     remove(this.me,v); remove(this.me,this.first); sfx.chime(); this.queenTurn();
   }
@@ -199,7 +200,7 @@ export default class Cards extends Board {
       this.pip(3,0,8,4,'#f69c3c');
     } else {
       for(let i=0;i<2;i++) {
-        this.label(ranks[v.r],-21,-32,24,ink[v.s],25,'Title'); this.pip(v.s,19,-32,10);
+        this.label(ranks.r[v.r],-21,-32,24,ink[v.s],25,'Title'); this.pip(v.s,19,-32,10);
         c.rotate(Math.PI);
       }
       if(v.r>=11 && v.r<=13) this.portrait(v);
@@ -248,7 +249,7 @@ export default class Cards extends Board {
           this.oval(w/2,cy-14,46,46,'#f7c55b'); this.oval(w/2,cy-14,43,43,'#fff4bf');
           c.save(); c.translate(w/2,cy-14); c.scale(1.8,1.8); this.portrait({s:0,r:12}); c.restore();
         }
-        this.label(this.first ? 'Выбрана карта '+ranks[this.first.r] : 'Сова   ·   '+this.owlHand.length+'     /     Ты   ·   '+this.me.length,w/2,cy+(H>390 ? 55 : 0),18,'#fff3bd');
+        this.label(this.first ? 'Выбрана карта '+ranks.r[this.first.r] : 'Сова   ·   '+this.owlHand.length+'     /     Ты   ·   '+this.me.length,w/2,cy+(H>390 ? 55 : 0),18,'#fff3bd');
       } else {
         this.label('Козырь',w/2-97,top+14,17); this.pip(this.trump,w/2-50,top+14,11,'#ffd78a');
         this.label('Колода '+this.deck.length+'    Сова '+this.owlHand.length,w/2+48,top+14,17);

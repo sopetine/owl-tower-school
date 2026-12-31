@@ -55,3 +55,7 @@ def lev(a,b):
 def match(t,h):
     # буквы распознаватель пишет знаком: «Пишем Б» = «пишем бэ»
     h2=re.sub(r'(?<![а-яё])([бвгджзклмнпрстфхцчшщйьъ])(?![а-яё])',lambda m:LET[m[1]],h.lower()); a=norm(t); dv=lambda w: re.sub(r'[бвгджз]$',lambda m:dict(zip('бвгджз','пфктшс'))[m[0]],w); return 1. if any(dv(a)==dv(norm(x)) for x in (h,h2)) else max((1-lev(a,norm(x))/max(len(a),len(norm(x)),1)) for x in (h,h2))
+U_EN='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(); D_EN=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety']
+def num_en(n): return U_EN[n] if n<20 else D_EN[n//10]+(U_EN[n%10] if n%10 else '') if n<100 else U_EN[n//100]+'hundred'+(num_en(n%100) if n%100 else '') if n<1000 else 'onethousand' if n==1000 else str(n)
+def match_en(t,h):  # «120» и «one hundred and twenty» одно и то же
+    f=lambda s: re.sub(r'[^a-z0-9]','',re.sub(r'\d+',lambda m:num_en(int(m[0])),s.lower().replace('hundred and ','hundred ').replace('$',''))); a,b=f(t),f(h); return 1-lev(a,b)/max(len(a),len(b),1)

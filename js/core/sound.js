@@ -1,5 +1,5 @@
 // Звук. Эффекты и музыка рождаются прямо в браузере, речь = готовые записи из voice/, запасной вариант = голос устройства.
-import { S } from './save.js'; import { parts as split } from './speech.js'; import { Tune } from './music.js'; import { MUSIC } from '../data/music.js';
+import { S } from './save.js'; import { tr } from './lang.js'; import { parts as split } from './speech.js'; import { Tune } from './music.js'; import { MUSIC } from '../data/music.js';
 let ctx, dry, wet, mus, talk, speaking = false, nextCall = 0;
 export function unlock() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -65,15 +65,23 @@ function beat() {
 }
 export const setMusic = on => { S.music = on; if (mus) mus.gain.setTargetAtTime(on ? (speaking ? .35 : 1) : 0, ctx.currentTime, .3); };
 // ——— Голос: voice.json хранит, где лежит каждая фраза: место, длина и файл из FILES. «голос|фраза» = та же фраза голосом ведущего игры. При первом запуске большой файл ещё качается для игры без интернета, поэтому нужные кусочки берутся по одному
-const FILES = ['voice/heroes.bin', 'voice/lesson.bin', 'voice/english.bin']; let idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys, who = ''; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
-const ready = fetch('voice/voice.json').then(r => r.json()).then(j => { idx = j; }).catch(() => {}), load = () => FILES.forEach((f, i) => fetch(f).then(r => r.ok ? r.blob() : null).then(b => { bins[i] = b; }).catch(() => {}));
+let FILES = [], idx = {}, bins = [], srcs = [], cache = new Map(), turn = 0, sys, who = ''; const key = s => String(s).toLowerCase().replace(/[«»"!?.,:;…()—]/g, '').replace(/\s+/g, ' ').trim(), low = p => typeof p === 'number' ? nums(p) : /^\d+\.$/.test(p) ? [...nums(parseInt(p)).slice(0, -1), nums(parseInt(p)).at(-1) + 'f'] : [p]; // «f» = число с опущенным тоном, в конце фразы
+// Свои записи у каждого языка. Нет записей на этом языке = игра молчит
+const SETS = { ru: ['voice.json', 'heroes.bin', 'lesson.bin', 'english.bin'], en: ['en.json', 'en-heroes.bin', 'en-lesson.bin'] }; let ready, has = false;
+export function voices() {
+  const lang = S.lang, [list, ...files] = (SETS[lang] ?? []).map(f => 'voice/' + f); idx = {}; bins = []; cache.clear(); FILES = files; has = lang === 'ru'; pickSys();
+  ready = list ? fetch(list).then(r => r.ok ? r.json() : {}).then(j => { if (lang === S.lang) { idx = j; has ||= !!j['#']; } }).catch(() => {}) : Promise.resolve(); if (full) load(); return ready;
+}
+export const talks = () => S.voice && has, voiced = () => has;
+let full = false; const load = () => { const L = FILES; full = true; L.forEach((f, i) => fetch(f).then(r => r.ok ? r.blob() : null).then(b => { if (L === FILES) bins[i] = b; }).catch(() => {})); };
 async function piece(k) {
   if (cache.has(k)) return cache.get(k); const [o, n, f = 0] = idx[k]; let b = await bins[f]?.slice(o, o + n).arrayBuffer();
   if (!b) { const r = await fetch(FILES[f], { cache: 'no-store', headers: { Range: `bytes=${o}-${o + n - 1}` } }); if (!r.ok) throw r.status; b = await r.arrayBuffer(); if (r.status !== 206) b = b.slice(o, o + n); }
   const a = await ctx.decodeAudioData(b); cache.set(k, a); if (cache.size > 90) cache.delete(cache.keys().next().value); return a;
 }
-const pickSys = () => { const v = window.speechSynthesis?.getVoices().filter(x => /^ru/i.test(x.lang)) ?? []; sys = v.find(x => x.localService && /premium|enhanced|улучшенн|премиум/i.test(x.name)) || v.find(x => x.localService) || v[0]; }; if (window.speechSynthesis) { pickSys(); speechSynthesis.addEventListener?.('voiceschanged', pickSys); }
-export const nums = n => n <= 100 ? [n] : n === 1000 ? ['тысяча'] : [Math.floor(n / 100) * 100, ...(n % 100 ? [n % 100] : [])];
+const pickSys = () => { const v = window.speechSynthesis?.getVoices().filter(x => x.lang.toLowerCase().startsWith(S.lang)) ?? []; sys = v.find(x => x.localService && /premium|enhanced|улучшенн|премиум/i.test(x.name)) || v.find(x => x.localService) || v[0]; }; if (window.speechSynthesis) { pickSys(); speechSynthesis.addEventListener?.('voiceschanged', pickSys); }
+voices();
+export const nums = n => n <= 100 ? [n] : n === 1000 ? [tr('тысяча')] : [Math.floor(n / 100) * 100, ...(n % 100 ? [n % 100] : [])];
 // Ведущий: в каждой игре задания читает свой герой, вне игр у каждой фразы один голос
 export const host = game => { who = idx['#']?.[game] ?? ''; };
 const own = (p, i, l) => { let k = key(p); // «3 кг»: форма слова по числу перед ним
@@ -83,7 +91,7 @@ export const hasLine = s => !!idx[key(s)];
 // Речь на прогулке. Важность: 0 болтовня, 1 имена, места и реплики, 2 подсказки, 3 праздник. say() по нажатию и в заданиях важнее всего.
 // Перебивает только подсказка или праздник, и только менее важное. Остальные ждут, пока надпись видна. После реплики пауза, чем болтливее, тем длиннее; одно и то же не повторяем
 const recent = new Map(), GAP = [4000, 1200, 400, 0], AGAIN = [120000, 45000, 20000, 0]; let level = 9;
-const mute = () => S.lang !== 'ru' || !S.voice;
+const mute = () => !talks();
 export function quiet(text, p = 0) { const now = performance.now(), old = recent.get(text); return mute() || !document.hidden && !(old && now < old + AGAIN[p]) && (speaking ? p > 1 && p > level : now >= nextCall + GAP[p]); }
 // Вернёт false, если сейчас занято и можно спросить ещё раз. far() = метры до того, кто говорит
 export function announce(text, { voice, priority = 1, far } = {}) {
@@ -91,7 +99,7 @@ export function announce(text, { voice, priority = 1, far } = {}) {
   if (!quiet(text, priority)) return false;
   for (const [k, t] of recent) if (now > t + AGAIN[0]) recent.delete(k);
   recent.set(text, now);
-  const line = text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, '');
+  const line = tr(text.replace(/^(?:Тролль|Хитрый вопрос|Верно)[:!] /, ''));
   say(hasLine(line) ? line : split(line), { voice, far, level: priority }); return true;
 }
 function speakingNow(on) {
@@ -106,7 +114,7 @@ export function hush() { turn++; if (speaking) speakingNow(false); if (srcs.leng
 const loud = m => Math.max(0, Math.min(1, (26 - m) / 18)) ** 1.5;
 // parts: строка или список строк и чисел. Возвращает обещание, которое выполняется, когда фраза дослушана.
 export async function say(parts, { force = false, gap = .02, voice, far, level: l = 9 } = {}) {
-  if (S.lang !== 'ru' || (!S.voice && !force)) return;
+  if (!has && S.lang !== 'ru' && (await ready, !has) || !S.voice && !force) return;
   unlock(); hush(); const me = turn;
   level = l; speakingNow(true); out = ctx.createGain(); out.connect(talk); if (far) out.gain.value = loud(far());
   const step = far && setInterval(() => { if (me !== turn) return; const k = loud(far()); if (k) fade(k, .12); else hush(); }, 120);
@@ -114,9 +122,12 @@ export async function say(parts, { force = false, gap = .02, voice, far, level: 
   finally { clearInterval(step); if (me === turn) speakingNow(false); }
 }
 async function read(parts, me, gap, voice) {
-  const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1); await ready; if (me !== turn) return;
+  await ready; if (me !== turn) return;
+  // Другой язык: сначала перевод, а фраза с числом, которой нет целиком, делится на части
+  if (S.lang !== 'ru') parts = [parts].flat().flatMap(p => { if (typeof p !== 'string' || /^\d+\.$/.test(p)) return [p]; const t = tr(p); return /\d/.test(t) && !hasLine(t) ? split(t) : [t]; });
+  const list = [parts].flat().flatMap((p, i, a) => low(typeof p === 'number' && i === a.length - 1 ? p + '.' : p)).filter(p => p !== ''), rate = (S.slow ? .84 : 1);
   const L = list.every((p, i) => idx[own(p, i, list)]) && await Promise.all(list.map((p, i) => piece(own(p, i, list)))).catch(() => null); if (me !== turn) return;
   if (L) { let t = ctx.currentTime + .03; await Promise.all(L.map(b => new Promise(done => { const q = ctx.createBufferSource(); q.buffer = b; q.playbackRate.value = rate; q.connect(out); q.onended = q.done = done; q.start(t, .05); t += (b.duration - .05) / rate + gap; srcs.push(q); }))); if (me === turn) srcs = []; return; }
   if (level < 9 || !window.speechSynthesis || !sys) return; // на прогулке голос телефона не включаем: он режет слух, а надпись видна
-  await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = 'ru-RU'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
+  await new Promise(done => { const u = new SpeechSynthesisUtterance(list.join(' ').replace(/(\d)f/g, '$1.')); u.lang = S.lang === 'ru' ? 'ru-RU' : 'en-US'; u.voice = sys; u.rate = (S.slow ? .78 : 1) * (voice?.rate ?? .95); u.pitch = voice?.pitch ?? 1; u.onend = u.onerror = done; speechSynthesis.speak(u); setTimeout(done, 9000); });
 }

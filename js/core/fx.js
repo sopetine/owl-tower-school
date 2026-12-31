@@ -1,4 +1,5 @@
 // Эффекты: частицы, снег, следы, рунные круги, надписи.
+import { sign } from './lang.js';
 import { T, MAX_ANISOTROPY, rnd, pick } from './engine.js';
 import { env } from './assets.js';
 import { near, nearZ, lift } from './round.js';
@@ -79,7 +80,7 @@ export function rune(color, r = 2, k = 1.4) { const m = new T.Mesh(new T.PlaneGe
 // Надпись в мире: чёткий текст на холсте. Последние картинки хранятся, старые освобождают память видеокарты.
 const MAPS = new Map();
 export function words(str, { size = 1, color = '#fff', edge = '#241046', px = 120, k = 1, flat = false, depth = true, font = '900 {}px Text, system-ui, sans-serif' } = {}) {
-  const f = font.replace('{}', px), c = document.createElement('canvas').getContext('2d'); c.font = f; const L = String(str).split('\n'), w = Math.ceil(Math.max(...L.map(s => c.measureText(s).width)) + px * .5), h = Math.ceil(px * (.26 + L.length * 1.1)); size *= h / px / 1.36;
+  str = sign(str); const f = font.replace('{}', px), c = document.createElement('canvas').getContext('2d'); c.font = f; const L = String(str).split('\n'), w = Math.ceil(Math.max(...L.map(s => c.measureText(s).width)) + px * .5), h = Math.ceil(px * (.26 + L.length * 1.1)); size *= h / px / 1.36;
   const key = [str, color, edge, px, font].join('|'), map = MAPS.get(key) ?? paint(w, h, g => { g.font = f; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; L.forEach((s, i) => { const y = px * (1.02 + i * 1.1); if (edge) { g.lineWidth = px * .2; g.strokeStyle = edge; g.strokeText(s, w / 2, y); } g.fillStyle = color; g.fillText(s, w / 2, y); }); }); MAPS.delete(key); MAPS.set(key, map); if (MAPS.size > 90) { const [a, b] = MAPS.entries().next().value; MAPS.delete(a); b.dispose(); }
   const o = { map, transparent: true, depthTest: depth, depthWrite: false, color: new T.Color(k, k, k), fog: false };
   const m = flat ? new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial(o)) : new T.Sprite(new T.SpriteMaterial(o)); m.scale.set(size * w / h, size, 1); m.renderOrder = 6; return m;

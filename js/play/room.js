@@ -1,6 +1,5 @@
 // Комната-загадка: кукольный дом в разрезе. Фигурки перетаскивают по английской подсказке, а дом умеет крутиться, летать и ходить на курьих ножках.
 // Новое представление = функция в SHOW. Точки мест = SPOT, занятия фигурок = DO.
-import { S } from '../core/save.js';
 import { T, V3, rnd, int, pick, damp, clamp, lerp, back, line, smooth, shuffle } from '../core/engine.js';
 import { Game } from '../core/game.js';
 import { Batch, dress, inMat, clayMat, shinyMat } from '../core/assets.js';
@@ -11,7 +10,7 @@ import { words, glow, paint, STAR, SMOKE, NOTE, HEART } from '../core/fx.js';
 import { sky } from '../core/land.js';
 import { RAPIER } from '../core/phys.js';
 import { photo } from '../core/photo.js';
-import { sfx, say } from '../core/sound.js';
+import { sfx, say, voiced } from '../core/sound.js';
 import { bag } from '../core/learn.js';
 import { h, icon, toast, coins } from '../core/ui.js';
 import { PLACE, NUM, spot, en, rel } from '../data/room.js';
@@ -166,7 +165,7 @@ export default class Room extends Game {
   tag(text, p, { size = .34, color = '#fff6d0', dy = 0 } = {}) { const w = words(text, { size, color, edge: '#1a1240', depth: false }); w.renderOrder = 9; w.position.copy(p); w.position.y += dy; w.position.z += .3; const s = w.scale.clone(); this.scene.add(w); this.tags.push(w); this.tween(.4, k => w.scale.copy(s).multiplyScalar(Math.max(.001, back(k))), line); return w; }
   // ——— Новое задание
   show(t) {
-    this.wipe(); this.phase = 'wait'; this.lock = false; this.i = 0; const q = S.lang !== 'ru' && t.mode === 'word' && t.q.includes('data-w=') ? `Собери слово <b>${t.show}</b>` : t.q;
+    this.wipe(); this.phase = 'wait'; this.lock = false; this.i = 0; const q = !voiced() && t.mode === 'word' && t.q.includes('data-w=') ? `Собери слово <b>${t.show}</b>` : t.q;
     this.hud.task(q, 'text'); this.pics(); this.stand(); for (const q of this.team()) { q.face('calm'); q.look = this.cam.position; } const M = t.mode, busy = new Set(t.items?.map(x => DO[x.act]?.at)); this.mode = M; this.did = new Set();
     if (M === 'time') return this.clockUp(t); if (M === 'word') return this.cubes(t); const free = shuffle(SEEN).concat(shuffle(HID)), row = M === 'put', n = t.items.length; this.mat.visible = row; if (M === 'many') { this.crate.visible = true; free.push('yl', 'yr'); }
     t.items.forEach((x, i) => { const o = x.n ? new T.Group() : fig(x.id, x.c), s = S0 * (x.k ?? 1) * (M === 'many' ? .82 : 1), q = { o, x, i, s, k: 0, f: x.n ? [] : [o.f] }; if (x.n) for (const e of [-1, 1]) { const m = fig(x.id, x.c); m.position.set(e * .3, 0, e * .08); m.scale.setScalar(.82); o.add(m); q.f.push(m.f); } const at = x.act ? null : row ? null : x.at ?? free[i]; q.spot = at;

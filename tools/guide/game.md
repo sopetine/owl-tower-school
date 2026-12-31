@@ -90,5 +90,5 @@ node tools/check/new.mjs bubbles
 
 1. Картинка для меню: `cd tools/check && node pics.mjs bubbles add bubbles`. Скрипт сложит снимок в папку `shots`, её путь печатает `new.mjs`. Скопировать в `assets/pics/bubbles.jpg`.
 2. Падения: `node tools/check/monkey.mjs 30 0 bubbles` и то же с `1` вместо `0` (дошкольник). Нужно «ошибок 0».
-3. Дописать строку в таблицу игр в `README.md`.
+3. Дописать строку в таблицу игр в `README.ru.md`.
 4. Голос не обязателен: новые фразы прочитает голос устройства.

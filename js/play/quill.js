@@ -4,9 +4,8 @@ import { Lesson } from '../core/lesson.js';
 import { clay } from '../core/clay.js';
 import { clayMat, shinyMat } from '../core/assets.js';
 import { glow, words, STAR } from '../core/fx.js';
-import { sfx } from '../core/sound.js';
+import { sfx, talks } from '../core/sound.js';
 import { toast, icon } from '../core/ui.js';
-import { S } from '../core/save.js';
 const Y = 1.95, Z = .12, COLOR = ['#3a2208', '#c22a2a', '#1a7a3a'], same = (a, b) => a.replaceAll('ё', 'е') === b.replaceAll('ё', 'е');
 
 export default class Quill extends Lesson {
@@ -25,7 +24,7 @@ export default class Quill extends Lesson {
   show(t) {
     this.token = {}; this.busy = false; this.wipe(); this.text = ''; this.bad = []; this.sel = -1; this.hud.task(t.q, 'text'); this.tip.set(1.5, .75, .9);
     this.kit(`<div class="opts"><button class="btn" data-a="peek">${icon('book')}<span>Показать</span></button></div><div class="abc ${t.keys.length > 14 ? 'all' : ''}" translate="no">${t.keys.map(c => `<button data-a="key" data-v="${c}">${c}</button>`).join('')}<button data-a="del" aria-label="Стереть">${icon('back')}</button><button data-a="ok" class="go" aria-label="Готово">${icon('check')}</button></div>`, { key: c => this.key(c), del: () => this.del(), ok: () => this.check(), peek: () => this.peek() });
-    if (!S.voice || S.lang !== 'ru') this.after(.6, () => this.peek()); // голоса нет: слово показываем на две секунды
+    if (!talks()) this.after(.6, () => this.peek()); // голоса нет: слово показываем на две секунды
   }
   // Зрительный диктант: слово вспыхивает и гаснет
   async peek() { if (this.busy || this.flash) return; const T0 = this.token, o = this.flash = words(this.task.word, { size: 1, color: '#fff6c8', edge: '#7a3a08', depth: false }); const k = Math.min(1, 4.4 / o.scale.x); o.scale.multiplyScalar(k); o.position.set(0, Y + 1.5, .4); this.scene.add(o); sfx.chime(3); await this.wait(2); if (T0 !== this.token) return; await this.tween(.4, q => { o.material.opacity = 1 - q; }); if (T0 !== this.token) return; o.removeFromParent(); this.flash = null; }

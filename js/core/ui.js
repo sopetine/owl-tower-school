@@ -1,8 +1,8 @@
 // Интерфейс поверх сцены: экраны, верхняя полоска игры, задание, подсказки, монеты.
 import { tr } from './lang.js';
 import { icon } from './icons.js';
-import { sfx, unlock, say, hush } from './sound.js';
-import { S, P, save } from './save.js';
+import { sfx, unlock, say, hush, voiced } from './sound.js';
+import { P, save } from './save.js';
 export { icon };
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -34,7 +34,7 @@ export function toast(text, ms = 2600, priority = 2) {
 const tie = s => s.replace(/(\d(?:<\/\w+>)?) (?=(?:мм|см|дм|м|кг|ч|мин|руб|коп)(?![а-яё]))/g, '$1\u00a0'); // «5 см» не рвётся на конце строки
 export class Hud {
   constructor({ back, repeat, cls = '' }) {
-    this.el = h(`<div class="hud ${cls}"><header>${round('back', 'back', 'Выйти')}<div class="dots"></div>${purse()}</header><div class="task" hidden><div class="q"></div>${S.lang === 'ru' ? round('say', 'voice', 'Прочитать вслух', 'small') : ''}</div></div>`); this.el.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; unlock(); sfx.tap(); b.dataset.go === 'back' ? back() : repeat?.(); }); ui.append(this.el); this.dotsEl = this.el.querySelector('.dots'); this.taskEl = this.el.querySelector('.task'); this.qEl = this.el.querySelector('.q');
+    this.el = h(`<div class="hud ${cls}"><header>${round('back', 'back', 'Выйти')}<div class="dots"></div>${purse()}</header><div class="task" hidden><div class="q"></div>${voiced() ? round('say', 'voice', 'Прочитать вслух', 'small') : ''}</div></div>`); this.el.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; unlock(); sfx.tap(); b.dataset.go === 'back' ? back() : repeat?.(); }); ui.append(this.el); this.dotsEl = this.el.querySelector('.dots'); this.taskEl = this.el.querySelector('.task'); this.qEl = this.el.querySelector('.q');
   }
   // res: массив ответов true/false; n = длина уровня или 0 для бесконечной игры
   dots(res, n, streak = 0, best = 0) { this.dotsEl.innerHTML = n ? Array.from({ length: n }, (_, i) => `<i class="${res[i] === undefined ? (i === res.length ? 'now' : '') : res[i] ? 'ok' : 'no'}">${res[i] ? icon('star') : ''}</i>`).join('') : `<span class="chain ${streak > 2 ? 'hot' : ''}">${icon('flame')}<b>${streak}</b><small>рекорд ${best}</small></span>`; }

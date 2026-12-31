@@ -2,6 +2,7 @@
 # Записать всё, чего ещё нет, одной программой: bash tools/voice/night.sh   (остановить: bash tools/voice/night.sh stop; за компьютером никого: bash tools/voice/night.sh fast)
 # Работает и без присмотра: при нехватке памяти выгружается, ждёт и продолжает с того же места. PY = python с пакетами mlx-audio
 cd "$(dirname "$0")"; mkdir -p master; export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+[ "$1" = en ] && export EN=1 && shift   # английская очередь: bash tools/voice/night.sh en [fast]
 if [ "$1" = stop ]; then kill $(cat master/night.pid) $(cat master/work.pid) 2>/dev/null; pkill -f 'python (record.py all|design.py)'; echo остановлено; exit; fi
 echo $$ > master/night.pid; [ -f master/py ] && PY=$(cat master/py); PY=${PY:-python3}
 RUN='caffeinate -i taskpolicy -c utility'; [ "$1" = fast ] && export FAST=1 && RUN='caffeinate -i'   # fast: за компьютером никого

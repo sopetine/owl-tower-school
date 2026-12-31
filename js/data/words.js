@@ -2,6 +2,7 @@
 // Запись «в{о}да:водный»: пропуск, верная буква, проверочное слово. Добавить слово = дописать его в список.
 import { int, pick, shuffle } from '../core/engine.js';
 import { bag, deal } from '../core/learn.js';
+import { both, RU, DUEL_EN, MAZE_EN, ABC_EN, WORDS_EN, SAY_EN, PHR_EN } from './english.js';
 import { PAIRS, BANK, GAP, pairTask, kidTask } from './pairs.js';
 export { GAP };
 const L = s => s.trim().split(/\s+/), rows = s => s.trim().split('\n').map(r => r.trim().split('|').map(x => x.trim()));
@@ -307,25 +308,25 @@ It is ___ kite. (его)|his|her|my|His значит его`), CH = L(`du{ck|ch}
 const eng = s => { const k = Math.random(); if (s > 3 && k < .3) { const n = Math.min(GRAM.length, 2 + s); return quiz(GRAM.slice(0, n), n, 0)(1); } if (s > 2 && k < .42) { const c = cut(deal(CH)); return { ...task(c, `Правильно: <b>${c.word}</b>.`), say: [c.word] }; } const g = deal(ENG, Math.min(ENG.length, 2 + s)), [x, y, z] = shuffle(g), en = Math.random() < .6; return en ? { q: x[0], a: x[1], opts: shuffle([x[1], y[1], z[1]]), say: [x[0]], why: `<b>${x[0]}</b>: ${x[1]}.` } : { q: x[1], a: x[0], opts: shuffle([x[0], y[0], z[0]]), say: [x[1]], why: `${x[1]}: <b>${x[0]}</b>.` }; };
 // ——— Дошкольнику: первая буква
 const FIRST = L(`мяч кот сова лиса дом рыба волк жук нос утка арбуз очки зонт банан гриб ёжик шар чашка тигр поезд слон флаг яблоко юла эскимо игла цветок щука хлеб ракета`), first = s => { const w = open(FIRST, s, 8, 3), a = w[0], o = shuffle([...'мкслдрвнбтпшзгачжоу'].filter(x => x !== a && !w.includes(x))).slice(0, s < 5 ? 1 : 2); return { q: GAP + w.slice(1), a, opts: shuffle([a, ...o]), word: w, say: ['с какой буквы начинается слово', w], why: `<b>${a.toUpperCase()}</b>, ${w}.` }; };
-export const DUEL = [
+export const DUEL = both([
   { id: 'zhi', name: 'ЖИ–ШИ, ЧА–ЩА, ЧУ–ЩУ', sub: 'главные сочетания', gen: zhi }, { id: 'chk', name: 'ЧК, ЧН, НЧ, ЩН', sub: 'без мягкого знака', gen: chk }, { id: 'vowel', name: 'Безударные гласные', sub: 'проверь ударением', gen: vowel }, { id: 'pair', name: 'Парные согласные', sub: 'проверь гласной', gen: pair }, { id: 'soft', name: 'Мягкий знак', sub: 'смягчает и разделяет', gen: softy }, { id: 'dbl', name: 'Двойные согласные', sub: 'одна или две', gen: dbl }, { id: 'voc', name: 'Словарные слова', sub: 'надо запомнить', gen: voc },
   { id: 'syl', name: 'Слоги и перенос', sub: 'раздели слово', gen: syl }, { id: 'root', name: 'Части слова', sub: 'корень, суффикс, окончание', gen: quiz(ROOT, 7, 3) }, { id: 'sense', name: 'Синонимы и антонимы', sub: 'близкие и противоположные', gen: quiz(SENSE, 8, 3) }, { id: 'sent', name: 'Предложение', sub: 'главные члены, границы, знаки', gen: sent },
   { id: 'world', name: 'Окружающий мир', sub: 'природа, люди, космос', gen: quiz(WORLD, 10, 5) }, { id: 'geo', name: 'Страны и столицы', sub: 'весь мир и Россия', gen: geo }, { id: 'books', name: 'Литературное чтение', sub: 'сказки, басни, пословицы', gen: quiz(BOOKS, 8, 3) }, { id: 'eng', name: 'Английский язык', sub: 'слова и фразы', gen: eng },
   { id: 'first', name: 'Первая буква', sub: 'послушай слово', kid: 1, gen: first },
-];
+], DUEL_EN);
 // ——— Лабиринт: парные согласные, слова лежат в pairs.js
 const PK = Object.keys(PAIRS), ps = k => s => pairTask(k, s);
-export const MAZE = [
+export const MAZE = both([
   { id: 'bp', name: 'Б или П', sub: 'гриб и суп', gen: ps('bp') }, { id: 'dt', name: 'Д или Т', sub: 'сад и торт', gen: ps('dt') }, { id: 'zs', name: 'З или С', sub: 'мороз и нос', gen: ps('zs') }, { id: 'gk', name: 'Г или К', sub: 'снег и волк', gen: ps('gk') }, { id: 'vf', name: 'В или Ф', sub: 'лев и жираф', gen: ps('vf') }, { id: 'zhsh', name: 'Ж или Ш', sub: 'ёж и мышь', gen: ps('zhsh') }, { id: 'mix', name: 'Все пары', sub: 'для мастеров', gen: s => pairTask(PK[bag('pairs', 6)], s) },
   { id: 'abc', name: 'Первый звук', sub: 'звонкий или глухой', kid: 1, gen: kidTask },
-];
+], MAZE_EN);
 // ——— Озеро факелов: ряды. seq = верный порядок, пропуски выбираются прыжком
 const MON = L('январь февраль март апрель май июнь июль август сентябрь октябрь ноябрь декабрь'), DAY = L('понедельник вторник среда четверг пятница суббота воскресенье'), ABC = [...'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'];
 const run = (A, n = 6) => { const i = int(0, A.length - n); return A.slice(i, i + n); }, series = (title, seq, pool, more = {}) => ({ q: title, seq, pool, ...more });
 const by = s => { const k = pick([[2], [5, 10], [2, 5], [3], [2, 3], [4, 10], [3, 4], [6], [7, 9], [8, 9]][Math.min(s, 10) - 1]), down = s > 4 && Math.random() < .4, a = s > 5 ? int(0, 40) : k * int(0, 3), q = Array.from({ length: 6 }, (_, i) => a + k * i); if (down) q.reverse(); return series(`Считаем ${down ? 'назад' : 'вперёд'} через ${k}`, q, null, { why: `Каждый раз ${down ? 'отнимай' : 'прибавляй'} ${k}` }); };
 const sort = s => { const hi = s < 4 ? 99 : 999, up = s < 3 || Math.random() < .55, set = new Set(); if (s < 7) while (set.size < 6) set.add(int(11, hi)); else { const b = int(1, 8) * 100; while (set.size < 6) set.add(b + pick([int(1, 9), int(1, 9) * 10, int(1, 9) * 11])); } const q = [...set].sort((a, b) => up ? a - b : b - a); return series(up ? 'От меньшего к большему' : 'От большего к меньшему', q, 'rest', { why: up ? 'Каждый раз ищи самое маленькое из оставшихся. Оно прячется за большими' : 'Каждый раз ищи самое большое из оставшихся. Его видно издалека' }); };
 const LEN = [['5 мм', 5], ['1 см', 10], ['12 мм', 12], ['3 см', 30], ['9 см', 90], ['1 дм', 100], ['12 см', 120], ['15 см', 150], ['2 дм', 200], ['35 см', 350], ['5 дм', 500], ['70 см', 700], ['1 м', 1000], ['11 дм', 1100], ['120 см', 1200], ['2 м', 2000], ['25 дм', 2500], ['3 м', 3000]], lens = s => { const q = shuffle(LEN.slice(s < 3 ? 1 : 0, 9 + s)).slice(0, 6).sort((a, b) => a[1] - b[1]).map(x => x[0]); return series('От короткого к длинному', q, 'rest', { why: 'В 1 см 10 мм. В 1 дм 10 см. В 1 м 10 дм' }); };
-const alph = s => { if (s > 4 && Math.random() < .5) { const W = shuffle(ALL().filter(w => w.length < 8)), seen = new Set(), q = []; for (const w of W) { const k = s < 8 ? w[0] : w.slice(0, 2); if (!seen.has(k) && !/^[ъыь]/.test(w)) { seen.add(k); q.push(w); } if (q.length === 6) break; } return series('Слова по алфавиту', q.sort((a, b) => a.localeCompare(b, 'ru')), 'rest', { why: 'Смотри на первую букву. Если она одинаковая, смотри на вторую' }); } return series('Буквы по алфавиту', run(ABC.slice(0, s < 3 ? 14 : 33)), null, { all: 'abc', why: 'Вспомни алфавит с начала. А, Б, В, и поехали!' }); };
+const alph = s => { if (s > 4 && Math.random() < .5) { const W = shuffle((RU() ? ALL() : WORDS_EN).filter(w => w.length < 8)), seen = new Set(), q = []; for (const w of W) { const k = s < 8 ? w[0] : w.slice(0, 2); if (!seen.has(k) && !/^[ъыь]/.test(w)) { seen.add(k); q.push(w); } if (q.length === 6) break; } return series('Слова по алфавиту', q.sort((a, b) => a.localeCompare(b, RU() ? 'ru' : 'en')), 'rest', { why: 'Смотри на первую букву. Если она одинаковая, смотри на вторую' }); } return series('Буквы по алфавиту', run((RU() ? ABC : ABC_EN).slice(0, s < 3 ? 14 : 33)), null, { all: 'abc', why: 'Вспомни алфавит с начала. А, Б, В, и поехали!' }); };
 const year = s => { const A = Math.random() < .3 ? DAY : MON, n = 6, i = int(0, A.length - 1), q = Array.from({ length: n }, (_, k) => A[(i + k) % A.length]); return series(A === DAY ? 'Дни недели по порядку' : 'Месяцы по порядку', q, null, { all: A === DAY ? 'day' : 'mon', why: A === DAY ? DAY.join(', ') : MON.join(', ') }); };
 const SAY = rows(`Без|труда|не|вытащишь|и рыбку|из пруда
 Делу|время,|потехе|час
@@ -350,10 +351,10 @@ const SAY = rows(`Без|труда|не|вытащишь|и рыбку|из п�
 По синему|морю|плывёт|белый|корабль
 Осенью|птицы|улетают|на юг
 Весёлый|ручей|бежит|к реке`);
-const phrase = s => { const old = s > 2 && Math.random() < .6, r = deal(old ? SAY : PHR); return series(old ? 'Собери пословицу' : 'Собери предложение', r, 'rest', { once: 1, why: r.join(' '), say: [old ? 'Собери пословицу' : 'Собери предложение'], full: r.join(' ') }); };
+const phrase = s => { const old = s > 2 && Math.random() < .6, r = deal(RU() ? old ? SAY : PHR : old ? SAY_EN : PHR_EN); return series(old ? 'Собери пословицу' : 'Собери предложение', r, 'rest', { once: 1, why: r.join(' '), say: [old ? 'Собери пословицу' : 'Собери предложение'], full: r.join(' ') }); };
 export const STEPS = [
   { id: 'by', name: 'Счёт через 2, 3, 5', sub: 'вперёд и назад', gen: by }, { id: 'sort', name: 'Числа по порядку', sub: 'до ста и до тысячи', gen: sort }, { id: 'len', name: 'Длины по порядку', sub: 'мм, см, дм, м', gen: lens }, { id: 'alph', name: 'Алфавит', sub: 'буквы и слова', gen: alph }, { id: 'year', name: 'Месяцы и дни', sub: 'что за чем идёт', gen: year }, { id: 'phrase', name: 'Собери предложение', sub: 'и пословицу', gen: phrase },
   { id: 'n10', name: 'Числа подряд', sub: 'от одного и дальше', kid: 1, gen: s => { const down = s > 4 && Math.random() < .4, a = s < 3 ? 1 : int(1, s < 7 ? 5 : 14), q = Array.from({ length: 6 }, (_, i) => a + i); return series(down ? 'Считаем назад' : 'Считаем подряд', down ? q.reverse() : q, null, { why: down ? 'Каждое число на один меньше. Ступенька вниз!' : 'Каждое число на один больше. Ступенька вверх!' }); } }, { id: 'days', name: 'Дни недели', sub: 'и времена года', kid: 1, gen: s => Math.random() < .7 ? series('Дни недели по порядку', DAY.slice(0, 6), null, { all: 'day', why: DAY.join(', ') }) : series('Времена года', ['зима', 'весна', 'лето', 'осень'], null, { all: 'sea', why: 'Зима, весна, лето, осень. И опять по кругу, как карусель' }) },
 ];
-export const POOLS = { abc: ABC, mon: MON, day: DAY, sea: ['зима', 'весна', 'лето', 'осень'] };
+export const POOLS = { get abc() { return RU() ? ABC : ABC_EN; }, mon: MON, day: DAY, sea: ['зима', 'весна', 'лето', 'осень'] };
 export const bank = { ZHI, CHK, VOW, PAIR, SOFT, SEP, DBL, VOC, HYP, ROOT, SENSE, SENT, MARK, WORLD, CAP, PLACE, BOOKS, ENG, GRAM, CH, FIRST, MZ: BANK, SAY, PHR, ABC, MON, DAY };

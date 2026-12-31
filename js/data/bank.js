@@ -21,6 +21,7 @@ const TRIO = [() => plus(until(() => [int(11, 40), int(11, 40), int(11, 30)], (a
 const oops = s => {
   const t = Math.random() < .6 ? step(SUB, Math.min(9, s + 1)) : step(ADD, Math.min(7, s + 1)), r = D(t.a), n = String(t.a).length, [x, y] = t.nums.map(D), L = [];
   for (let i = 0; i < n; i++) { const wrong = t.op === '−' ? [Math.abs(x[i] - y[i]), r[i] + 1] : [r[i] - 1, (r[i] + 1) % 10]; for (const w of wrong) if (w !== r[i] && w >= 0 && w < 10 && !(i === n - 1 && !w)) L.push([i, w]); }
+  if (!L.length) return oops(s); // изредка испортить нечего: берём другой пример
   const [at, w] = pick(L), bad = r.slice(0, n); bad[at] = w; const shown = +[...bad].reverse().join(''), W = ['единицах', 'десятках', 'сотнях'];
   return { ...t, q: `${t.q} = ${shown}<small>В каком столбике гоблин ошибся?</small>`, say: ['Гоблин ошибся. Найди столбик с ошибкой! Он уже прячет глаза!'], a: at, show: t.a, bad, why: `Ошибка в ${W[at]}: там должно быть ${r[at]}. Верный ответ ${t.a}` };
 };

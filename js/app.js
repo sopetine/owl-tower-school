@@ -9,7 +9,7 @@ import { physics } from './core/phys.js';
 import { S, P, save, setKid, owlStage } from './core/save.js';
 import { dist } from './core/round.js';
 import { screen, btn, round, purse, icon, h, esc, toast, coins, refresh } from './core/ui.js';
-import { sfx, unlock, play, say, announce, hasLine, quiet, hush, host, setMusic } from './core/sound.js';
+import { sfx, unlock, play, say, announce, hasLine, quiet, hush, host, setMusic, voices, voiced } from './core/sound.js';
 import { GAMES, gameOf } from './data/games.js';
 import { HATS } from './data/shop.js';
 import { open, onWalk, shop, tower, leaveShop, face, hatPic, ridePic } from './shop.js';
@@ -38,7 +38,7 @@ const languageActions = {
   dismiss: (_, b) => b.closest('dialog').close(),
   language: async (v, b) => {
     if (v === S.lang) return b.closest('dialog').close();
-    hush(); await language(v); save(); yard.localizeSigns();
+    hush(); await language(v); voices(); save(); yard.localizeSigns();
     if (yard.title === 1) who(); else home();
   }
 };
@@ -161,7 +161,7 @@ function scaleLens(v, button) {
   const z = [80, 90, 100, 110, 125, 150].find(k => k > S.cameraZoom[v]) ?? 80;
   S.cameraZoom[v] = z; save(); button.textContent = z + '%';
 }
-function settings(from) { go(from); const o = (k, ic, t) => `<button class="opt ${S[k] ? 'on' : ''}" data-go="flip" data-v="${k}">${icon(ic)}<span>${t}</span><u></u></button>`; screen(page('Настройки', `<div class="list">${joySettings()}${cameraSettings()}<h2 class="effects">Вид на прогулке</h2>${o('farView', 'globe', 'Видеть дальше')}${o('softFocus', 'camera', 'Мягкий дальний план')}${o('mist', 'wind', 'Лёгкая дымка')}${o('fireflies', 'stars', 'Огоньки у фонарей')}${o('meteors', 'stars', 'Звездопад')}${o('lightTrail', 'wind', 'Световой след в полёте')}${o('grain', 'camera', 'Зерно киноплёнки')}${o('warmGlow', 'stars', 'Тёплое сияние')}<h2 class="effects">Игра</h2>${o('sound', 'sound', 'Звуки')}${o('music', 'music', 'Музыка')}${S.lang === 'ru' ? o('voice', 'voice', 'Голос читает задания') + o('slow', 'slow', 'Читать медленнее') : ''}${document.fullscreenEnabled ? o('full', 'full', 'Во весь экран') : ''}<p class="note">${S.lang === 'ru' ? 'Прочитать задание ещё раз можно кнопкой с облачком рядом с ним.' : 'Голос доступен только на русском. Подсказки появятся на экране.'}</p></div>`), { back: from, lens: selectLens, scale: scaleLens, joy: selectJoy, flip: (v, button) => { S[v] = !S[v]; button.classList.toggle('on', S[v]); if (v === 'music') setMusic(S.music); if (v === 'voice' && !S.voice) hush(); if (v === 'full' && !S.full && document.fullscreenElement) document.exitFullscreen(); save(); if (v === 'voice' || v === 'slow') say('теперь я читаю так'); } }, 'page'); }
+function settings(from) { go(from); const o = (k, ic, t) => `<button class="opt ${S[k] ? 'on' : ''}" data-go="flip" data-v="${k}">${icon(ic)}<span>${t}</span><u></u></button>`; screen(page('Настройки', `<div class="list">${joySettings()}${cameraSettings()}<h2 class="effects">Вид на прогулке</h2>${o('farView', 'globe', 'Видеть дальше')}${o('softFocus', 'camera', 'Мягкий дальний план')}${o('mist', 'wind', 'Лёгкая дымка')}${o('fireflies', 'stars', 'Огоньки у фонарей')}${o('meteors', 'stars', 'Звездопад')}${o('lightTrail', 'wind', 'Световой след в полёте')}${o('grain', 'camera', 'Зерно киноплёнки')}${o('warmGlow', 'stars', 'Тёплое сияние')}<h2 class="effects">Игра</h2>${o('sound', 'sound', 'Звуки')}${o('music', 'music', 'Музыка')}${voiced() ? o('voice', 'voice', 'Голос читает задания') + o('slow', 'slow', 'Читать медленнее') : ''}${document.fullscreenEnabled ? o('full', 'full', 'Во весь экран') : ''}<p class="note">${S.lang === 'ru' ? 'Прочитать задание ещё раз можно кнопкой с облачком рядом с ним.' : 'Голос доступен только на русском. Подсказки появятся на экране.'}</p></div>`), { back: from, lens: selectLens, scale: scaleLens, joy: selectJoy, flip: (v, button) => { S[v] = !S[v]; button.classList.toggle('on', S[v]); if (v === 'music') setMusic(S.music); if (v === 'voice' && !S.voice) hush(); if (v === 'full' && !S.full && document.fullscreenElement) document.exitFullscreen(); save(); if (v === 'voice' || v === 'slow') say('теперь я читаю так'); } }, 'page'); }
 function adult(from) {
   go(from); const rows = GAMES.flatMap(g => g.topics.map(t => ({ g, t, r: info(g.id, t.id) })).filter(x => x.r.all > 0)).sort((a, b) => a.r.ok / a.r.all - b.r.ok / b.r.all);
   screen(page('Для родителей', `<div class="list"><label class="note">Имя в игре<input maxlength="14" value="${esc(P.name)}" placeholder="${LOOK[P.hero].name}"></label>${rows.length ? `<table><tr><th>Тема</th><th>Ступень</th><th>Верно</th></tr>${rows.map(({ g, t, r }) => `<tr><td>${t.name}<br><small class="note" style="margin:0">${g.name}</small></td><td>${r.n}</td><td>${Math.round(r.ok / r.all * 100)}%</td></tr>`).join('')}</table><p class="note">Сверху темы, где ошибок больше. Проценты считаются по последним ответам с первой попытки. Задания с ошибкой игра сама возвращает позже.</p>` : '<p class="note">Здесь появятся темы, как только ребёнок начнёт играть: ступень и доля верных ответов.</p>'}<p class="note">Имя, монеты и успехи хранятся только на этом устройстве и никуда не отправляются.</p><p class="note">${eng.report()}</p></div>`), { back: from }, 'page').querySelector('input').addEventListener('change', e => { P.name = e.target.value.trim(); save(); });
