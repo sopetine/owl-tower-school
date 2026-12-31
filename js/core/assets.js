@@ -2,6 +2,7 @@
 import { T } from './engine.js';
 import { clay, LOW } from './clay.js';
 import { profile } from './forms.js';
+import { twig } from './flora.js';
 import { GLTFLoader } from '../../lib/loaders/GLTFLoader.js';
 import { near, nearZ } from './round.js';
 // Модели лежат сжатыми (.gz), распаковывает их сам браузер
@@ -42,19 +43,59 @@ function pine(g, layers) {
   g.computeBoundingBox();
   const box = g.boundingBox, h = box.max.y, r = Math.max(box.max.x, -box.min.x);
   const tips = layers === 3 ? 14 : 12, trunk = h * .4;
-  const list = [['tube', ['#4a2c26', '#9a6040'], 0, (trunk + box.min.y) / 2, 0, [r * .105, trunk - box.min.y, r * .105]]];
+  const list = [[twig, ['#442622', '#af6942'], 0, (trunk + box.min.y) / 2, 0, [r * .105, trunk - box.min.y, r * .105]]];
   for (let j = 0; j < layers; j++) {
     const f = j / (layers - 1), w = r * (1 - .59 * f), y = h * (.15 + f * .52);
     const bough = profile([[.09, 0], [0, 1], [.36, .65], [1, 0]], tips, (q, i, k, a) => {
       if (k !== 1 && k !== 2) return;
       const l = (i % 2 ? .69 : 1) * (.94 + .06 * Math.sin(3 * a + j));
-      q[0] *= l; q[2] *= l; q[1] += (i % 2 ? .18 : .025 * Math.cos(2 * a + j)) * (k === 1 ? 1 : .42);
+      const twist = .072 * Math.sin(a * 5 + j);
+      q[0] *= l + twist; q[2] *= l - twist; q[1] += (i % 2 ? .18 : .025 * Math.cos(2 * a + j)) * (k === 1 ? 1 : .42);
     });
-    list.push([bough, [j ? '#0d433e' : '#0c3436', j === layers - 1 ? '#81b979' : '#499770'], 0, y, 0, [w, h * (.39 - .06 * f), w], [0, j * 2.4, 0]]);
+    list.push([bough, [j ? '#0d433e' : '#0c3436', j === layers - 1 ? '#8ebb75' : j % 2 ? '#499770' : '#377f63'], 0, y, 0, [w, h * (.39 - .06 * f), w], [0, j * 2.4, 0]]);
   }
   const tree = clay(list, LOW); tree.boundingBox = box.clone(); return tree;
 }
-export function geo(name) { const s = parts[name]; if (!s) throw new Error('Нет модели ' + name); if (s.g) return s.g; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.p, 3)); g.setAttribute('normal', new T.BufferAttribute(s.n, 3)); g.setAttribute('tint', new T.BufferAttribute(s.c, 4, true)); g.setIndex(new T.BufferAttribute(s.i, 1)); if (name.startsWith('tree_pine_orange_')) return s.g = pine(g, name.endsWith('small') ? 3 : name.endsWith('medium') ? 4 : 5);
+// У фонаря оставляем прежнюю точку свечения, у камней — верхнюю грань для прыжков.
+function lantern() {
+  const iron = ['#392a40', '#68576c'], gold = ['#ae6424', '#ffcf72'];
+  return clay([[profile([[0, 0], [0, .19], [.22, .187], [.38, .094], [2.65, .07], [3.12, .104], [3.3, 0]], 8), iron],
+    ['slab', iron, 0, 3.011, .633, [.142, .132, 1.432]],
+    ['slab', gold, 0, 2.713, .32, [.067, .872, .064], [.785, 0, 0]],
+    ...[.28, 2.95].map(y => ['tube', gold, 0, y, 0, [.14, .081, .14]]),
+    ['pyr', gold, 0, 2.843, 1.079, [.306, .279, .295]],
+    ['cup', ['#ff982b', '#fff3b9'], 0, 2.466, 1.079, [.221, .487, .221]],
+    ...[-1, 1].flatMap(s => [-1, 1].map(t => ['slab', iron, s * .136, 2.466, 1.079 + t * .136, [.029, .511, .029], [t * .09, 0, -s * .09]])),
+    ['disc', iron, 0, 2.204, 1.079, [.209, .062, .204]], ['gem', gold, 0, 2.097, 1.079, [.073, .12, .073]]], LOW);
+}
+function outcrop(g) {
+  g.computeBoundingBox();
+  const { position: p, tint } = g.attributes, { min, max } = g.boundingBox;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = (y - min.y) / (max.y - min.y);
+    const ledge = Math.sin(x * 29 + z * 17 + k * 6);
+    p.setY(i, y + (max.y - min.y) * .236 * k * (1 - k) * ledge);
+    const taper = 1 - .096 * k;
+    p.setX(i, x * taper); p.setZ(i, z * taper);
+    const shade = .74 + k * .26, moss = k > .61 && ledge > .18;
+    tint.setXYZ(i, tint.getX(i) * shade * (moss ? .63 : 1), tint.getY(i) * shade, tint.getZ(i) * shade * (moss ? .54 : .94));
+  }
+  g.computeVertexNormals();
+}
+// Каменная кладка с узкими скошенными кромками.
+const block = profile([[-.5, 0], [-.5, .449], [-.427, .5], [.432, .5], [.5, .453], [.5, 0]], 8,
+  (p, i, j, a) => {
+    const w = Math.hypot(p[0], p[2]), t = a + Math.PI / 8;
+    p[0] = Math.sign(Math.sin(t)) * w * (i % 4 === 0 || i % 4 === 3 ? .846 : 1);
+    p[2] = Math.sign(Math.cos(t)) * w * (i % 4 === 1 || i % 4 === 2 ? .846 : 1);
+  });
+export const masonry = clay([[block, ['#bdb5ca', '#fff']]]);
+export function geo(name) { const s = parts[name]; if (!s) throw new Error('Нет модели ' + name); if (s.g) return s.g; const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(s.p, 3)); g.setAttribute('normal', new T.BufferAttribute(s.n, 3)); g.setAttribute('tint', new T.BufferAttribute(s.c, 4, true)); g.setIndex(new T.BufferAttribute(s.i, 1)); if (name.startsWith('rock_single_')) outcrop(g);
+  if (name === 'post_lantern') {
+    g.computeBoundingBox();
+    const lamp = lantern(); lamp.boundingBox = g.boundingBox.clone(); return s.g = lamp;
+  }
+  if (name.startsWith('tree_pine_orange_')) return s.g = pine(g, name.endsWith('small') ? 3 : name.endsWith('medium') ? 4 : 5);
   return s.g = g;
 }
 

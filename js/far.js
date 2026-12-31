@@ -1,5 +1,6 @@
 // Новые земли за обрывом: x от FAR до FAR + 200. Миры лежат в списке LANDS, всё остальное место занимает пропасть с облаками.
 // Мир = { box: [x1, z1, x2, z2], h(x, z) высота, hue(x, z, цвет) краска земли, air воздух, motes что летает }. Новый мир = новый файл по образцу js/tbilisi.js и строка здесь.
+import { bark, twig } from './core/flora.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
 import { clouds } from './core/land.js';
@@ -40,7 +41,10 @@ export function cliffs(F) {
 export function plantFar(Y) {
   const { b, F, field, leaf } = Y, STONE = ['#5a5468', '#b0a8b8'], WOOD = ['#5a3420', '#b8804c'], LR = [-1, 1];
   // Перила вдоль старых земель
-  const post = clay([['tube', WOOD, 0, .5, 0, [.09, 1.1, .09]], ['tube', WOOD, 0, .85, 1.5, [.05, 3, .05], [Math.PI / 2, 0, 0]], ['tube', WOOD, 0, .5, 1.5, [.05, 3, .05], [Math.PI / 2, 0, 0]]], LOW);
+  const post = clay([[bark, WOOD, 0, .5, 0, [.093, 1.1, .093]],
+    ['slab', ['#60371d', '#cf9356'], 0, .85, 1.5, [.095, .122, 3]],
+    [twig, WOOD, 0, .5, 1.5, [.055, 3, .055], [Math.PI / 2, 0, 0]],
+    ['pyr', ['#6b492f', '#e8ba69'], 0, .973, 0, [.132, .154, .132]]], LOW);
   for (const x of [FAR - 2.6, EDGE + 1.6]) for (let z = -74; z < 124; z += 3) if (Math.abs(z + 1.5 - 62.4) > 5 && (x < 0 || z > 3 || z + 3 < -3)) leaf.add(post, x, 0, z);
   F.box(FAR - 2.6, 64, .3, 61, 0, .6); F.box(FAR - 2.6, -48, .3, 45, 0, .6); F.box(FAR - 2.6, -112, .3, 13, 0, .6); // проём на z = -96: мост в цирк
   for (const s of LR) { F.box(EDGE + 1.6, s * 52, .3, 52, 0, .6); }
