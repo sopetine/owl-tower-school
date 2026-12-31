@@ -3,9 +3,9 @@ import { foliage, firSkirt } from './core/flora.js';
 import { tr } from './core/lang.js';
 import { discover, petAnimal } from './hunt.js';
 import { Mode, T, V3, rnd, damp, clamp, pick, smooth } from './core/engine.js';
-import { env, Batch, Field, geo, masonry, propMat, inMat, leafMat, clayMat, shinyMat } from './core/assets.js';
+import { env, Batch, Field, windowGlass, geo, masonry, propMat, inMat, leafMat, clayMat, shinyMat } from './core/assets.js';
 import { clay, LOW } from './core/clay.js';
-import { profile, bead } from './core/forms.js';
+import { profile, bead, pearl } from './core/forms.js';
 import { Land, sky, hillMap } from './core/land.js';
 import { glow, Sparks, Snow, Prints, Glows, rune, words, STAR, SMOKE, FLAKE, RING } from './core/fx.js';
 import { Phys } from './core/phys.js';
@@ -77,10 +77,23 @@ function tower(b, x, z) {
   const S = ['#6f688f', '#7f78a2', '#5f587e', '#8a82ac'], brick = masonry, ring = (r, y, n, h, k = 1) => { for (let i = 0; i < n; i++) { const a = (i + (Math.round(y / h) % 2) * .5) / n * 6.2832, bx = Math.sin(a) * r; if (Math.cos(a) > 0 && (y < 3 && Math.abs(bx) < 1.35 || Math.hypot(Math.abs(bx) - 1.62, y - 10.6) < 1.1)) continue; b.add(brick, x + Math.sin(a) * r * k, y, z + Math.cos(a) * r, a, 6.2832 * r / n * .97, { sy: h * .96, tint: pick(S) }); } };
   const core = (r0, r1, y, h, c, n = 26) => b.add(clay([[new T.CylinderGeometry(r1, r0, h, n), c]]), x, y + h / 2, z); core(3.35, 3.35, 0, 8.6, '#4a4468'); core(4.05, 4.05, 8.2, 4.4, '#4a4468');
   for (let i = 0; i < 14; i++) ring(3.1, .3 + i * .6, 18, .6); for (let i = 0; i < 7; i++) ring(3.85, 8.5 + i * .6, 22, .6); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; b.add(brick, x + Math.sin(a) * 4.25, 12.95, z + Math.cos(a) * 4.25, a, .85, { tint: '#8a82ac' }); b.add(brick, x + Math.sin(a) * 3.75, 8, z + Math.cos(a) * 3.75, a, .6, { sy: .9, tint: '#9b93bd' }); }
-  const roof = (px, y, pz, r, h, lean = 0) => { const R = []; for (let i = 0; i < 6; i++) { const k = 1 - i / 6.4; R.push([layer(11, r * k, r * k * .7, h / 5.2), i % 2 ? ['#3b2b86', '#6a55d8'] : ['#33246f', '#5c48c4'], lean * (i / 6) ** 2, i * h / 6.6 + h / 12, 0, 1, [0, i * .5, 0]]); } R.push(['ball', '#ffcf5a', lean * .95, h * 1.02, 0, r * .1]); b.add(clay(R), px, y, pz); };
+  const brass = ['#ad5824', '#ffe088'];
+  const roof = (px, y, pz, r, h, lean = 0, R = []) => { for (let i = 0; i < 6; i++) { const k = 1 - i / 6.4; R.push([layer(11, r * k, r * k * .7, h / 5.2), i % 2 ? ['#3b2b86', '#6a55d8'] : ['#33246f', '#5c48c4'], lean * (i / 6) ** 2, i * h / 6.6 + h / 12, 0, 1, [0, i * .5, 0]]); } R.push([pearl, ['#cd7522', '#ffe784'], lean * .95, h * 1.02, 0, r * .1],
+    [layer(11, r, r * .99, .105), ['#bb6620', '#ffdc79'], 0, -.042, 0],
+    [layer(8, r * .2, r * .09, h * .13), ['#c47528', '#ffe082'], lean * .82, h * .925, 0]); b.add(clay(R, LOW), px, y, pz); };
   roof(x, 12.9, z, 3.3, 5); roof(x - 2.9, 12.7, z + 1.4, 1.45, 4.4, -.5); roof(x + 2.9, 12.7, z + 1.4, 1.45, 4.4, .5);
-  for (const s of [-1, 1]) { b.add(clay([['tube', '#4a4468', 0, 2.9, 0, [1.35, 5.8, 1.35]]]), x + s * 4, 0, z + .3); for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const a = (j + i % 2 * .5) / 9 * 6.2832; b.add(brick, x + s * 4 + Math.sin(a) * 1.25, .35 + i * .62, z + .3 + Math.cos(a) * 1.25, a, .9, { sy: .6, tint: pick(S) }); } roof(x + s * 4, 5.9, z + .3, 1.8, 3.4); }
-  const f = z + 4.16, deco = []; for (const s of [-1, 1]) deco.push(['ring', ['#e08a1e', '#ffd86a'], s * 1.62, 10.6, f + .06 - .28, [1.26, 1.26, 1.3], [0, s * .36, 0]], ['ball', '#241a4a', s * 1.62, 10.6, f - .42, [1.2, 1.2, .3], [0, s * .36, 0]]); deco.push(['cone', ['#ffd45a', '#ff8a2a'], 0, 9.5, f + .35, [.48, 1.5, .55], [2.5, 0, 0]], ['slab', ['#5a3220', '#9a5c36'], 0, 1.2, z + 3.42, [2, 2.4, .3]], ['tube', ['#7a4a30', '#a9693e'], 0, 2.4, z + 3.42, [1, .3, 1], [1.57, 0, 0]], ['ring', ['#e08a1e', '#ffd86a'], 0, 2.4, z + 3.6, [1.12, 1.12, .9]], ['slab', '#8a82ac', -1.2, 1.2, z + 3.6, [.36, 2.4, .5]], ['slab', '#8a82ac', 1.2, 1.2, z + 3.6, [.36, 2.4, .5]], ...[-.62, -.2, .2, .62].map(q => ['slab', '#3a2016', q, 1.3, z + 3.58, [.05, 2.5, .04]]), ['ring', '#ffcf5a', .55, 1.25, z + 3.66, .13], ['slab', '#8a82ac', 0, .12, z + 4.3, [3.2, .26, 1.5]], ['slab', '#9b93bd', 0, .3, z + 4, [2.8, .22, .9]]); b.add(clay(deco), x, 0, 0); return f;
+  for (const s of [-1, 1]) { b.add(clay([['tube', '#4a4468', 0, 2.9, 0, [1.35, 5.8, 1.35]]]), x + s * 4, 0, z + .3); for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const a = (j + i % 2 * .5) / 9 * 6.2832; b.add(brick, x + s * 4 + Math.sin(a) * 1.25, .35 + i * .62, z + .3 + Math.cos(a) * 1.25, a, .9, { sy: .6, tint: pick(S) }); } roof(x + s * 4, 5.9, z + .3, 1.8, 3.4, 0, [
+    ['slab', brass, 0, -2.29, 1.58, [.95, 1.86, .18]], ['slab', '#372c5f', 0, -2.28, 1.68, [.76, 1.68, .08]],
+    ['gem', ['#ff803c', '#fff2a0'], 0, -2.2, 1.72, [.34, .74, .08]], ['slab', '#ae9cc6', 0, -3.26, 1.55, [1.22, .2, .5]]
+  ]); }
+  const f = z + 4.16, deco = [];
+  for (const s of [-1, 1]) {
+    deco.push([pearl, '#ffe498', s * 1.53, 10.88, f - .12, [.25, .31, .14]], [bead, '#fff6d0', s * 1.96, 10.38, f - .21, .12],
+      ['slab', '#50334e', s * 1.7, 2.3, z + 3.47, [.15, .16, .5]],
+      ['gem', ['#f89a38', '#fff0a0'], s * 1.7, 1.91, z + 3.61, [.26, .49, .26]],
+      [LOW.cone, brass, s * 1.7, 2.25, z + 3.61, [.33, .35, .33]]);
+  }
+  for (const s of [-1, 1]) deco.push(['ring', ['#e08a1e', '#ffd86a'], s * 1.62, 10.6, f + .06 - .28, [1.26, 1.26, 1.3], [0, s * .36, 0]], ['ball', '#241a4a', s * 1.62, 10.6, f - .42, [1.2, 1.2, .3], [0, s * .36, 0]]); deco.push(['cone', ['#ffd45a', '#ff8a2a'], 0, 9.5, f + .35, [.48, 1.5, .55], [2.5, 0, 0]], ['slab', ['#5a3220', '#9a5c36'], 0, 1.2, z + 3.42, [2, 2.4, .3]], ['tube', ['#7a4a30', '#a9693e'], 0, 2.4, z + 3.42, [1, .3, 1], [1.57, 0, 0]], ['ring', ['#e08a1e', '#ffd86a'], 0, 2.4, z + 3.6, [1.12, 1.12, .9]], ['slab', '#8a82ac', -1.2, 1.2, z + 3.6, [.36, 2.4, .5]], ['slab', '#8a82ac', 1.2, 1.2, z + 3.6, [.36, 2.4, .5]], ...[-.62, -.2, .2, .62].map(q => ['slab', '#3a2016', q, 1.3, z + 3.58, [.05, 2.5, .04]]), ['ring', '#ffcf5a', .55, 1.25, z + 3.66, .13], ['slab', '#8a82ac', 0, .12, z + 4.3, [3.2, .26, 1.5]], ['slab', '#9b93bd', 0, .3, z + 4, [2.8, .22, .9]]); b.add(clay(deco), x, 0, 0); return f;
 }
 
 const moonOffset = V3(-16, 34, 17), shadowX = V3(17, 0, 16).normalize(), shadowY = V3().crossVectors(moonOffset, shadowX).normalize();
@@ -150,7 +163,7 @@ export class Yard extends Mode {
   constructor() {
     super(45); Yard.me = this; shape(); farShape(); this.gy = 0; this.clayM = clayMat; this.wide2 = 1; const s = this.scene; s.fog = new T.Fog('#161b38', 40, 105); s.add(this.sky = sky({ top: '#04050f', mid: '#0f1538', low: '#30335f', aurora: .8 })); this.look = { bloom: .8, th: .9, ex: 1.12, vg: .75, sat: .96 }; this.flares = []; this.trail = []; this.alive = []; this.tall = [[0, -20.5, 5.4, 17]]; this.air = this.vy = this.burn = this.idle = 0; this.pos = V3(0, 0, 10); this.focus = V3(0, 0, 10); this.title = 1; this.near = null;
     s.add(this.hemi = new T.HemisphereLight('#6a7cc0', '#2a2638', .46)); const m = this.moon = new T.DirectionalLight('#a4baf0', .82); m.castShadow = true; m.shadow.mapSize.set(2048, 2048); m.shadow.bias = -.0012; m.shadow.normalBias = .03; m.shadow.radius = 3; Object.assign(m.shadow.camera, { left: -17, right: 17, top: 22, bottom: -22, near: 5, far: 90 }); s.add(m, m.target);
-    this.wand = new T.PointLight('#ffc27e', 26, 15, 1.35); s.add(this.wand); this.phys = new Phys(-20, true); const F = this.phys, blobs = [], b = this.batch = new Batch(propMat, 18), G = this.glows = [], field = this.field = new Field(s); this.leaf = new Field(s, leafMat); this.lite = new Field(s, lightMat); this.b = b; this.F = F; this.blobs = blobs; this.houses = HOUSES; this.trees = []; this.smokes = [[-12.7, 5.7, -5.4]]; this.spots = [...LAMPS, ...LIGHTS].map(([x, z]) => ({ x, z })); this.free = (x, z) => !F.busy(x, z, .45) && Math.abs(gapZ(z - RAIL)) > 2 && (gap(x) < FAR - 1 && gap(x) > EDGE || deck(x, z) !== null || deep(x, z) > -1) && !(this.title && STAGE(x, z)); this.things = new Things(this);
+    this.wand = new T.PointLight('#ffc27e', 26, 15, 1.35); s.add(this.wand); this.phys = new Phys(-20, true); const F = this.phys, blobs = [], b = this.batch = new Batch(propMat, 18), G = this.glows = [], field = this.field = new Field(s); this.leaf = new Field(s, leafMat); this.lite = new Field(s, windowGlass(lightMat)); this.b = b; this.F = F; this.blobs = blobs; this.houses = HOUSES; this.trees = []; this.smokes = [[-12.7, 5.7, -5.4]]; this.spots = [...LAMPS, ...LIGHTS].map(([x, z]) => ({ x, z })); this.free = (x, z) => !F.busy(x, z, .45) && Math.abs(gapZ(z - RAIL)) > 2 && (gap(x) < FAR - 1 && gap(x) > EDGE || deck(x, z) !== null || deep(x, z) > -1) && !(this.title && STAGE(x, z)); this.things = new Things(this);
     this.sparks = new Sparks(s, 1300); this.sparks.eye = this.focus; this.snow = new Snow(s, { n: 850, box: [40, 18, 50] }); this.prints = new Prints(s);
     // Дома, ели, ограда
     for (const [n, x, z, r, k, q] of HOUSES) { b.add(n, x, 0, z, r, k); F.post(x, z, q); blobs.push([x, z, q * 1.7, .75]); }

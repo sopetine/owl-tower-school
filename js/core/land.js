@@ -88,6 +88,9 @@ export class Land {
             snow = mix(snow * vHC * mix(1.25, 1., white), mix(vec3(.2, .18, .26), vec3(.5, .46, .56), n2.g * .6 + n1.b * .4) * strat * mix(vec3(1.), vHC * 1.5, .55), bare);
             float rd = (.5 - m.a) * 3., on = smoothstep(.12, -.12, rd + (n2.b - .5) * .3); vec3 hue = .55 + .45 * cos(vec3(0., 2.1, 4.2) + (q.x - q.y) * .028);
             st = mix(st, mix(vec3(.16, .15, .21), vec3(.46, .43, .52), cb.b * (.5 + .5 * cb.a)) * mix(vec3(1.), vHC, .3), on); edge = hue * hue * (smoothstep(.17, .06, abs(rd + .55)) * 1.1 + smoothstep(1.5, 0., rd) * smoothstep(-1.4, .2, rd) * .1);
+            // Светлая кромка мощения и тёмный шов с внутренней стороны.
+            float kerb = (m.r - .5) * 3. + (cb.a - .5) * .09;
+            st *= 1. + (1. - on) * (1. - smoothstep(.15, .72, px)) * (.28 - .47 * smoothstep(.22, .29, kerb)) * (1. - smoothstep(.32, .44, kerb));
           #endif
           float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
           if (ice > .01) ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;

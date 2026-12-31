@@ -120,6 +120,26 @@ export function groundMist(position, noise) {
     #endif
     #include <fog_fragment>`;
 }
+const hideVertex = 'vec2 right = vec2(viewMatrix[0].x, viewMatrix[2].x), delta = wm[3].xz - uMe.xy; vec2 io = vec2(dot(delta, right), dot(delta, vec2(-right.y, right.x))); vHide = uMe.z * (1. - smoothstep(5.5, 7., io.y)) * smoothstep(-.1, .7, io.y) * (1. - smoothstep(2.4, 3.6, abs(io.x))) * .8;';
+const hideFragment = 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > (.14 + e) * smoothstep(.34, .56, vViewPosition.z / uSee.z)) discard; }';
+
+// Светящиеся окна исчезают вместе с фасадом между камерой и героем.
+export function windowGlass(light) {
+  const m = light.clone();
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uSee: env.see, uMe: env.me, uBend: env.bend });
+    s.vertexShader = 'uniform vec3 uMe; uniform vec2 uBend; varying float vHide, vDepth;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      ${BEND}
+      vDepth = -mvPosition.z;
+      mat4 wm = modelMatrix;
+      #ifdef USE_INSTANCING
+        wm = modelMatrix * instanceMatrix;
+      #endif
+      ${hideVertex}`);
+    s.fragmentShader = 'uniform vec4 uSee; varying float vHide, vDepth;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + hideFragment.replaceAll('vViewPosition.z', 'vDepth'));
+  };
+  return m;
+}
 export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false, wind = false } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uMist: env.mist, uGust: env.t, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
@@ -130,10 +150,10 @@ export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = fa
         wm = modelMatrix * instanceMatrix;
       #endif
       ${wind ? 'transformed.x += .017 * max(position.y, 0.) * sin(uGust * 1.4 + wm[3].x * .42 + wm[3].z * .28);' : ''}
-      ${see ? 'vec2 right = vec2(viewMatrix[0].x, viewMatrix[2].x), delta = wm[3].xz - uMe.xy; vec2 io = vec2(dot(delta, right), dot(delta, vec2(-right.y, right.x))); vHide = uMe.z * (1. - smoothstep(5.5, 7., io.y)) * smoothstep(-.1, .7, io.y) * (1. - smoothstep(2.4, 3.6, abs(io.x))) * .8;' : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
+      ${see ? hideVertex : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
     s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uUp; uniform vec2 uLS; uniform vec4 uSee, uMist; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
       .replace('#include <fog_fragment>', groundMist('vWP', 'uNz'))
-      .replace('#include <color_fragment>', `${see ? 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > (.14 + e) * smoothstep(.34, .56, vViewPosition.z / uSee.z)) discard; }' : ''} vec3 an = abs(vON); vec2 gu = an.y > an.x && an.y > an.z ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; float gd = length(vViewPosition); vec4 gz = textureLod(uNz, gu * .33, max(0., log2(gd * .047))), gf = textureLod(uNz, gu * 1.7 + .3, max(0., log2(gd * .24)));
+      .replace('#include <color_fragment>', `${see ? hideFragment : ''} vec3 an = abs(vON); vec2 gu = an.y > an.x && an.y > an.z ? vOP.xz : an.x > an.z ? vOP.zy : vOP.xy; float gd = length(vViewPosition); vec4 gz = textureLod(uNz, gu * .33, max(0., log2(gd * .047))), gf = textureLod(uNz, gu * 1.7 + .3, max(0., log2(gd * .24)));
         diffuseColor.rgb *= vTint.rgb * (1. + ((gz.b - .5) * .5 + (gf.a - .5) * .45) * ${grain.toFixed(2)});
         #ifdef USE_COLOR
           diffuseColor.rgb *= vColor.rgb;

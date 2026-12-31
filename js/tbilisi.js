@@ -1,5 +1,6 @@
 // Тбилиси: гористый город на реке Куре за каменным мостом. Здесь земля, вода, дороги и здания; кто живёт и что происходит, лежит в js/tbilisi-life.js.
 // Рельеф: river(x) = середина реки, PRESS = ровные места и тропы [x1, z1, высота, x2, z2, высота, полуширина]. Дом = строка в rows, большое здание = функция ниже.
+import { hipTiles, gableTiles } from './core/architecture.js';
 import { bead } from './core/forms.js';
 import { bark, twig, foliage, spike, bloom } from './core/flora.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
@@ -59,16 +60,25 @@ const PANE = ['#ffd27a', '#ff8a5a', '#6ad0c8', '#ffe8a0', '#c87aff', '#ff6a7a', 
 function home(v) {
   const w = [5.4, 6.4, 4.8, 7][v % 4], d = 4.4, n = v % 3 === 1 ? 3 : 2, H = n * 2.5, a = PAINT[v % 8], c = CARVE[(v * 5 + 1) % 6], p = [], l = [], f = d / 2;
   p.push(['slab', ROCK, 0, -1.6, 0, [w + .3, 4.4, d + .3]], ['slab', a, 0, .6 + H / 2, 0, [w, H - 1.2, d]], ['slab', ['#c8b090', '#fff0d8'], 0, H + .06, 0, [w + .4, .2, d + .4]]);
-  if (v % 3 === 2) p.push([gable, TILE, 0, H + .12, 0, [d + .9, 1.7, w + .7], [0, Q, 0]]); else p.push([hip, TILE, 0, H + .12, 0, [w + .9, 1.5 + v % 2 * .5, d + .9]]); p.push(['slab', BRICK, w * .28, H + 1.4, -.6, [.5, 1.6, .5]], ['slab', ROCK, w * .28, H + 2.25, -.6, [.66, .14, .66]]);
+  const peaked = v % 3 === 2, rise = peaked ? 1.7 : 1.5 + v % 2 * .5;
+  p.push([peaked ? gableTiles : hipTiles, TILE, 0, H + .12, 0, [w + (peaked ? .7 : .9), rise, d + .9]],
+    ['slab', BRICK, 0, H + .12 + rise, 0, [peaked ? w + .7 : (w + .9) * .46, .12, .18]]);
+  for (const side of LR) for (let floor = 0; floor < n; floor++) {
+    const x = side * w / 2, y = 1.52 + floor * 2.5, z = side * .62;
+    p.push(['slab', c, x, y, z, [.14, 1.48, 1.18]], ['slab', ['#375265', '#a9cec8'], x + side * .08, y, z, [.05, 1.26, .96]],
+      ['slab', c, x + side * .12, y, z, [.05, 1.28, .075]], ['slab', SAND, x + side * .1, y - .74, z, [.32, .13, 1.4]]);
+  }
+  p.push(['slab', BRICK, w * .28, H + 1.4, -.6, [.5, 1.6, .5]], ['slab', ROCK, w * .28, H + 2.25, -.6, [.66, .14, .66]]);
   // Низ: дверь аркой и окна
-  const dx = (v % 2 ? -1 : 1) * w * .24; p.push(['slab', c, dx, .95, f + .02, [1.1, 1.9, .16]], [arch, ROCK, dx, 1.9, f + .06, [.62, .62, 1.2]], ['ball', GOLD, dx + .34, .95, f + .14, .06], ['slab', ROCK, dx, .02, f + .4, [1.5, .2, .8]]); for (const x of [-dx, -dx * .1]) { if (Math.abs(x) < .3 && w < 6) continue; p.push(['slab', c, x, 1.35, f + .02, [.98, 1.2, .1]]); l.push(['slab', '#ffcf7a', x, 1.35, f + .07, [.76, .98, .05]]); p.push(['slab', c, x, 1.35, f + .11, [.06, 1, .04]]); }
+  const dx = (v % 2 ? -1 : 1) * w * .24; p.push(['slab', c, dx, .95, f + .02, [1.1, 1.9, .16]], [arch, ROCK, dx, 1.9, f + .06, [.62, .62, 1.2]], [bead, GOLD, dx + .34, .95, f + .14, .06], ['slab', ROCK, dx, .02, f + .4, [1.5, .2, .8]]); for (const x of [-dx, -dx * .1]) { if (Math.abs(x) < .3 && w < 6) continue; p.push(['slab', c, x, 1.35, f + .02, [.98, 1.2, .1]]); l.push(['slab', '#ffcf7a', x, 1.35, f + .07, [.76, .98, .05]]); p.push(['slab', c, x, 1.35, f + .11, [.06, 1, .04]]); }
+  for (const y of [.52, 1.4]) p.push(['slab', WOOD, dx, y, f + .11, [.78, .62, .04]]);
   // Балконы на каждом этаже: пол, консоли, столбики, перила, арки и цветные стёкла
   for (let q = 1; q < n; q++) {
     const y = q * 2.5, m = Math.round(w / 1.25), bw = w - .1, z = f + 1.15, wide = v % 4 === 3 || q % 2; p.push(['slab', c, 0, y, f + .6, [bw, .14, 1.35]]); for (const x of LR) p.push(['slab', c, x * (bw / 2 - .5), y - .32, f + .42, [.14, .5, .9], [.5, 0, 0]]);
     for (let i = 0; i <= m; i++) p.push(['slab', c, (i / m - .5) * (bw - .16), y + 1.05, z, [.1, 2, .1]]); for (const h of [.18, .86]) p.push(['slab', c, 0, y + h, z, [bw, .08, .08]]); for (let i = 0; i < m * 3; i++) p.push(['slab', c, ((i + .5) / m / 3 - .5) * bw, y + .52, z, [.05, .64, .05]]); for (let i = 0; i < m; i++) p.push([arch, c, ((i + .5) / m - .5) * (bw - .16), y + 1.55, z, [bw / m / 2 - .04, .44, .7]]);
     p.push(['slab', c, 0, y + 2.08, f + .6, [bw + .2, .14, 1.5]]); for (let i = 0; i < m; i++) { const x = ((i + .5) / m - .5) * (bw - .2); if (wide && (i === 0 || i === m - 1)) for (let j = 0; j < 4; j++) l.push(['slab', PANE[(v + i * 3 + j * 5) % 8], x + (j % 2 - .5) * .4, y + 1.15 + (j > 1 ? .42 : 0), z - .06, [.36, .38, .04]]); else l.push(['slab', i % 2 ? '#ffcf7a' : '#ffe2a8', x, y + .98, f + .04, [.62, 1.3, .05]]); }
   }
-  if (v % 2) for (let i = 0; i < 6; i++) p.push(['low', ['#3a7a3a', '#8ac85a'], (i / 5 - .5) * w * .8, 2.62 + i % 2 * .1, f + 1.32, [.32, .3, .2]], ['ball', ['#ff5a7a', '#ffb0c0'][i % 2], (i / 5 - .5) * w * .8, 2.82, f + 1.42, .12]); return { p, l, w, d, H: H + 1.6 };
+  if (v % 2) for (let i = 0; i < 6; i++) p.push([foliage, ['#3a7a3a', '#8ac85a'], (i / 5 - .5) * w * .8, 2.62 + i % 2 * .1, f + 1.32, [.32, .3, .2]], [bead, ['#ff5a7a', '#ffb0c0'][i % 2], (i / 5 - .5) * w * .8, 2.82, f + 1.42, .12]); return { p, l, w, d, H: H + 1.6 };
 }
 // Грузинский храм: крест из двускатных крыш, барабан и острый шатёр
 function church(rock = SAND, roof = ['#4a7a70', '#a0ccb8'], gold) {
@@ -155,7 +165,9 @@ export function plantCity(Y, { lit }) {
   // Мосты над рекой: каменный, стеклянный и торговый
   const deckBox = ([a, b, c, d, w]) => { const L = Math.abs(d - b); for (const q of LR) F.box(a + q * (w / 2 + .05), (b + d) / 2, .22, L / 2 + 1.2, 0, 1); }; TBILISI.decks.forEach(deckBox);
   const [m, p, d] = TBILISI.decks;
-  const plank = (q, col, n) => { const [a, b, , e, w, h] = q, L = e - b, u = L / n; for (let i = 0; i < n; i++) { const k = (i + .5) / n; B.add(g('pl' + w + n, [['slab', col, 0, -.24, 0, [w, .46, u + .12]]]), a, Math.sin(k * PI) * h, b + k * L, 0, 1, { rx: -Math.atan(Math.cos(k * PI) * PI * h / L) }); } }; plank(m, ROCK, 10); plank(p, ['#a8b8c0', '#e8f4f8'], 12); plank(d, SAND, 10);
+  const plank = (q, col, n) => { const [a, b, , e, w, h] = q, L = e - b, u = L / n; for (let i = 0; i < n; i++) { const k = (i + .5) / n; B.add(g('pl' + w + n, [['slab', col, 0, -.26, 0, [w, .42, u + .12]],
+    ...LR.map(s => ['slab', q === p ? '#c5e7ec' : SAND, s * (w / 2 - .34), -.03, 0, [.64, .04, u - .04]]),
+    ...LR.map(s => ['slab', col, 0, -.03, s * u / 4, [w - 1.4, .04, u / 2 - .04]])]), a, Math.sin(k * PI) * h, b + k * L, 0, 1, { rx: -Math.atan(Math.cos(k * PI) * PI * h / L) }); } }; plank(m, ROCK, 10); plank(p, ['#a8b8c0', '#e8f4f8'], 12); plank(d, SAND, 10);
   for (const [q, col] of [[m, SAND], [d, SAND]]) { const [a, b, , e, w, h] = q, L = e - b; B.add(g('rail' + w, [...LR.flatMap(s => line(9, (i, k) => [['slab', col, s * w / 2, .5 + Math.sin(k * PI) * h, (k - .5) * L, [.36, 1.1, .5]]])), ...LR.flatMap(s => line(8, (i, k) => [['slab', col, s * w / 2, .7 + Math.sin((i + .5) / 8 * PI) * h, ((i + .5) / 8 - .5) * L, [.24, .3, L / 8 + .1]]])), ...[-.2, .2].map(k => ['slab', ROCK, 0, -2.6, k * L, [w - .4, 4.6, 1.5]]), ...[-.36, 0, .36].map(k => [arch, ROCK, 0, -2.4, k * L, [L * .11, 2, w * 7], [0, Q, 0]])]), a, 0, (b + e) / 2); for (const s of LR) for (const k of [.12, .5, .88]) { glow(a + s * w / 2, 1.8 + Math.sin(k * PI) * h, b + k * L, '#ffc46a', 2, 1.2); if (k === .5) lamp(a, b + k * L, '#ffc46a', 8, 1.4); } }
   { const [a, b, , e, w, h] = p, L = e - b, z = (b + e) / 2; B.add(g('peace', [...LR.flatMap(s => line(12, (i, k) => [['slab', ['#c8d4dc', '#ffffff'], s * w / 2, .5 + Math.sin((i + .5) / 12 * PI) * h, ((i + .5) / 12 - .5) * L, [.08, .9, L / 12 + .06]]])), ...LR.flatMap(s => LR.map(q => ['tube', ['#8a98a8', '#f0f8ff'], s * (w / 2 + .7), 1.4, q * (L / 2 - 1.4), [.18, 4.4, .18], [q * -.3, 0, s * .4]]))]), a, 0, z); const o = mesh(canopy(), netMat, a, 0, z); o.renderOrder = 5; for (const k of [.1, .35, .65, .9]) lamp(a, b + k * L, k < .5 ? '#a8e8ff' : '#ffe0c0', 7, 1.5); }
   // Канатка и фуникулёр: опоры, тросы, рельсы, станции

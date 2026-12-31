@@ -1,5 +1,6 @@
 // Анталия: солнечный берег на всю восточную полосу мира (400 метров, замкнут в кольцо). Здесь рельеф, море, дороги и постройки.
 // Сценарий и карта районов: tools/guide/plan-antalya.md. coast(z) = где кончается берег, TRAIL = ровные места и тропы [x1, z1, высота, x2, z2, высота, полуширина].
+import { hipTiles } from './core/architecture.js';
 import { bead, petal } from './core/forms.js';
 import { bark, twig, foliage, spike, fronds, kelp, bloom } from './core/flora.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
@@ -93,8 +94,43 @@ const lantern = [['disc', IRON, 0, .1, 0, [.24, .2, .24]], ...LR.map(s => ['slab
 const bike = c => [...LR.map(s => ['thin', IRON, s * .5, .36, 0, [.33, .33, .8]]), ['tube', c, .08, .56, 0, [.035, .7, .035], [0, 0, 1.2]], ['tube', c, -.2, .55, 0, [.035, .5, .035], [0, 0, -.5]], ['tube', c, .42, .62, 0, [.035, .66, .035], [0, 0, .25]], ['slab', IRON, -.28, .84, 0, [.26, .06, .13]], ['tube', IRON, .34, .96, 0, [.025, .44, .025], [Q, 0, 0]]];
 const lounger = c => [['slab', WHITE, 0, .28, .1, [.62, .08, 1.3]], ['slab', c, 0, .35, .1, [.54, .07, 1.24]], ['slab', c, 0, .56, -.72, [.54, .07, .66], [.7, 0, 0]], ...LR.flatMap(s => [-.4, .6].map(z => ['slab', WHITE, s * .24, .14, z, [.06, .28, .06]]))], brolly = c => [['tube', WOOD, 0, 1.1, 0, [.05, 2.2, .05]], ['pyr', c, 0, 2.3, 0, [1.35, .55, 1.35]], ['ball', '#ffffff', 0, 2.62, 0, .07]];
 const bar = c => [['slab', WOOD, 0, .14, 0, [6.4, .28, 4.4]], ...LR.flatMap(s => LR.map(e => ['tube', WOOD, s * 2.9, 1.6, e * 1.9, [.1, 3, .1]])), ['pyr', ['#a87a3a', '#ecc880'], 0, 3.6, 0, [4.6, 1.6, 3.6]], ['slab', c, 0, .85, -.9, [4, 1.2, .8]], ['slab', WHITE, 0, 1.5, -.9, [4.3, .1, 1]], ...line(5, (i, k) => [['ball', [RAIN[i], '#ffffff'], (k - .5) * 3.2, 1.68, -.9, [.11, .18, .11]]]), ...line(4, (i, k) => [['disc', WOOD, (k - .5) * 3.4, .72, .3, [.24, .08, .24]], ['tube', IRON, (k - .5) * 3.4, .5, .3, [.04, .5, .04]]]), ...line(9, (i, k) => [['ball', RAIN[i % 7], (k - .5) * 5.8, 2.75 - Math.sin(k * PI) * .3, 1.95, .1]])];
-const block = v => { const n = 4 + v % 3, w = 6 + v % 2 * 2, H = n * 1.7, p = [['slab', WHITE, 0, H / 2 - 1.4, 0, [w, H + 2.8, 4.6]], ['slab', ['#d8c8b0', '#fff4e4'], 0, H + .1, 0, [w + .4, .24, 5]], ['tube', WHITE, w * .25, H + .6, -.8, [.5, .8, .5]]]; for (let y = 0; y < n; y++) { p.push(['slab', ['#d8d8d8', '#ffffff'], 0, y * 1.7 + .5, 2.6, [w - .3, .12, 1]], ['slab', [['#5ab8d0', '#c8f0ff'], ['#e8a04a', '#ffe0a0'], ['#6ab87a', '#d0f8d0']][v % 3], 0, y * 1.7 + .8, 3.06, [w - .3, .5, .06]]); for (let i = 0; i < 4; i++) p.push(['slab', GLASS, ((i + .5) / 4 - .5) * (w - .4), y * 1.7 + 1.1, 2.33, [.8, 1.1, .06]]); } return p; };
-const cube = v => { const w = 4.4 + v % 3 * .7, h = 3 + v % 2 * 1.5; return [['slab', ROCK, 0, -.6, 0, [w + .2, 2.4, 4.2]], ['slab', [['#d8ccb8', '#ffffff'], ['#e0b880', '#fff0d0'], ['#d8b8a8', '#ffece4']][v % 3], 0, h / 2 + .3, 0, [w, h, 4]], ['pyr', TILE, 0, h + 1.05, 0, [w * .78, 1.5, 3.3]], ['slab', ['#1f5a8a', '#5ab0e0'], -.8, .95, 2.02, [.9, 1.8, .1]], ...LR.map(s => ['slab', GLASS, s * w * .3, h - .5, 2.02, [.7, .9, .08]]), ...LR.flatMap(s => LR.map(e => ['slab', ['#1f5a8a', '#5ab0e0'], s * w * .3 + e * .52, h - .5, 2.06, [.3, 1, .06]])), ['slab', WOOD, .9, h * .55, 2.4, [1.7, .1, .8]], ...Array.from({ length: 8 }, (_, i) => ['low', i % 2 ? '#e83a9a' : '#ff7ac8', w * .42 - i % 3 * .3, .6 + i * h * .12, 2.16, .3])]; };
+const block = v => {
+  const n = 4 + v % 3, w = 6 + v % 2 * 2, H = n * 1.7, accent = [['#398ba9', '#96deec'], ['#d67c37', '#ffce77'], ['#439881', '#96dbb1']][v % 3];
+  const p = [['slab', WHITE, 0, H / 2 - 1.4, 0, [w, H + 2.8, 4.6]], ['slab', ['#d8c8b0', '#fff4e4'], 0, H + .1, 0, [w + .4, .24, 5]],
+    ['tube', WHITE, w * .25, H + .6, -.8, [.5, .8, .5]], ['slab', IRON, -.9, H + .54, 0, [2.4, .12, 1.6], [.36, 0, 0]]];
+  for (let i = 0; i < n; i++) {
+    const y = i * 1.7;
+    p.push(['slab', WHITE, 0, y + .5, 2.6, [w - .3, .12, 1]], ['slab', accent, 0, y + .8, 3.06, [w - .3, .5, .06]],
+      ['slab', IRON, 0, y + 1.06, 3.06, [w - .3, .06, .08]]);
+    for (let j = 0; j < 4; j++) p.push(['slab', GLASS, ((j + .5) / 4 - .5) * (w - .4), y + 1.1, 2.33, [w * .17, 1.1, .08]]);
+    for (const s of LR) p.push(['slab', GLASS, s * w / 2, y + 1.18, -.35, [.12, .91, 1.88]], ['slab', WHITE, s * (w / 2 + .06), y + 1.18, -.35, [.1, .95, .12]]);
+  }
+  for (const s of LR) p.push(['slab', WHITE, s * (w / 2 - .25), H / 2, 2.98, [.2, H, .22]]);
+  for (let j = 0; j < 11; j++) p.push(['slab', j % 2 ? WHITE : accent, (j - 5) * w / 11, H + .03, 2.66, [w / 11, .12, .88], [.32, 0, 0]]);
+  return p;
+};
+const cube = v => {
+  const w = 4.4 + v % 3 * .7, h = 3 + v % 2 * 1.5, blue = ['#1f5a8a', '#5ab0e0'];
+  // Сохраняем радиус приземления прежней шестигранной крыши.
+  const eaves = 2 * Math.max(3.3, w * .78 * Math.sin(PI / 3));
+  const p = [['slab', ROCK, 0, -.6, 0, [w + .2, 2.4, 4.2]], ['slab', [['#d8ccb8', '#ffffff'], ['#e0b880', '#fff0d0'], ['#d8b8a8', '#ffece4']][v % 3], 0, h / 2 + .3, 0, [w, h, 4]],
+    ['slab', WOOD, 0, h + .25, 0, [eaves - .25, .16, 5.1]], [hipTiles, TILE, 0, h + .3, 0, [eaves, 1.5, 5.4]],
+    ['slab', WOOD, -.8, .97, 2.02, [1.16, 1.94, .1]], ['slab', blue, -.8, .9, 2.09, [.91, 1.8, .08]], [bead, '#ffce67', -.5, .95, 2.16, .07],
+    ['slab', ROCK, -.8, .08, 2.26, [1.4, .16, .6]], ['slab', WOOD, .9, h - 1.08, 2.3, [1.7, .12, .7]]];
+  for (const s of LR) {
+    const x = s * w * .26;
+    for (const e of LR) p.push(['slab', WOOD, s * (w / 2 + .36), h, e * 1.6, [1.05, .15, .16], [0, 0, s * .58]]);
+    p.push(['slab', GLASS, x, h - .5, 2.02, [.78, .9, .08]], ['slab', WHITE, x, h - .5, 2.08, [.07, .94, .05]],
+      ['slab', WOOD, x, h - 1, 2.08, [1.54, .1, .24]], ['slab', blue, s * w / 2, h - .55, .36, [.1, 1.2, 1.08]],
+      ['slab', GLASS, s * (w / 2 + .06), h - .55, .36, [.06, 1, .9]]);
+    for (const e of LR) p.push(['slab', blue, x + e * .57, h - .5, 2.1, [.29, .97, .08], [0, e * .3, 0]]);
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = w * .45 - Math.max(0, i - 3) * .35, y = .54 + i * (h - .52) / 5;
+    p.push([bead, GREEN, x, y, 2.17, [.33, h * .15, .26]], [bead, i % 2 ? '#e83a9a' : '#ff7ac8', x - .1, y, 2.36, .2]);
+  }
+  return p;
+};
 const pine = [[bark, WOOD, 0, 1.54, 0, [.178, 3.28, .178]],
   ...round(4, (i, a) => [[twig, WOOD, Math.sin(a) * .48, 2.96, Math.cos(a) * .48, [.098, 1.52, .098], [.73, a, 0, 'YXZ']],
     [foliage, ['#235536', '#78b450'], Math.sin(a) * .77, 3.503 + i % 2 * .34, Math.cos(a) * .77, [.955, .634, .946]]]),

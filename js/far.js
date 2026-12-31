@@ -50,10 +50,14 @@ export function plantFar(Y) {
   for (const s of LR) { F.box(EDGE + 1.6, s * 52, .3, 52, 0, .6); }
   // Каменный мост: быки уходят в облака, по краям перила и огни
   const [x0, z0, x1, , w] = GATE, L = x1 - x0, mx = (x0 + x1) / 2;
-  b.add(clay([['slab', STONE, 0, -.3, 0, [L, .56, w]], ...LR.flatMap(s => [['slab', STONE, 0, .45, s * (w / 2 - .15), [L, .9, .3]], ...Array.from({ length: 8 }, (_, i) => ['slab', ['#8a8298', '#d8d0dc'], -L / 2 + 1 + i * (L - 2) / 7, .62, s * (w / 2 - .15), [.5, 1.25, .5]])]), ...[-6.6, 0, 6.6].map(x => ['slab', ['#3a3450', '#a098ac'], x, -8, 0, [2, 15, w - .6]]), ...[-9.9, -3.3, 3.3, 9.9].map(x => [new T.TorusGeometry(1, .28, 5, 12, Math.PI), STONE, x, -3, 0, [2.2, 2.2, w * 1.7]])], LOW), mx, 0, z0);
+  b.add(clay([['slab', STONE, 0, -.32, 0, [L, .52, w]],
+    ...Array.from({ length: 18 }, (_, i) => ['slab', ['#807487', '#ccc0b4'], L * ((i + .5) / 18 - .5), -.04, 0, [L / 18 - .045, .04, w - .6]]),
+    ...LR.map(s => ['slab', ['#6e6077', '#ead5b9'], 0, .93, s * (w / 2 - .15), [L, .14, .44]]), ...LR.flatMap(s => [['slab', STONE, 0, .45, s * (w / 2 - .15), [L, .9, .3]], ...Array.from({ length: 8 }, (_, i) => ['slab', ['#8a8298', '#d8d0dc'], -L / 2 + 1 + i * (L - 2) / 7, .62, s * (w / 2 - .15), [.5, 1.25, .5]])]), ...[-6.6, 0, 6.6].map(x => ['slab', ['#3a3450', '#a098ac'], x, -8, 0, [2, 15, w - .6]]), ...[-9.9, -3.3, 3.3, 9.9].map(x => [new T.TorusGeometry(1, .28, 5, 12, Math.PI), STONE, x, -3, 0, [2.2, 2.2, w * 1.7]])], LOW), mx, 0, z0);
   for (const s of LR) { F.box(mx, z0 + s * (w / 2), L / 2 + .6, .25, 0, 1); for (const x of [x0 + 1, mx, x1 - 1]) { Y.glows.push({ x, y: 1.7, z: z0 + s * (w / 2 - .15), c: '#ffb45a', s: 2.2, k: 1.3, w: 3 }); Y.lampAt({ x, y: 1.6, z: z0 + s * 2, r: 7, c: '#ffb45a', k: 1.2 }); } }
   // Виадуки поезда
-  const span = clay([['slab', STONE, 0, -.35, 0, [8.05, .6, 4]], ...LR.map(s => ['slab', STONE, 0, .2, s * 1.9, [8.05, .5, .22]]), ['slab', ['#3a3450', '#a098ac'], 0, -8, 0, [1.7, 15, 3]], [new T.TorusGeometry(1, .22, 5, 12, Math.PI), STONE, 4, -3.4, 0, [3.2, 2.8, 12]]], LOW);
+  const span = clay([['slab', STONE, 0, -.35, 0, [8.05, .6, 4]], ...LR.map(s => ['slab', STONE, 0, .14, s * 1.9, [8.05, .38, .22]]), ...LR.map(s => ['slab', ['#70667c', '#dac7ac'], 0, .38, s * 1.9, [8, .14, .34]]),
+    ['slab', ['#3a3450', '#a098ac'], 0, -8, 0, [1.7, 15, 3]], ['slab', STONE, 0, -2.9, 0, [2.08, .45, 3.52]],
+    ['slab', ['#81738a', '#efd6b1'], 4, -.92, 0, [.82, 1.1, 3.76]], [new T.TorusGeometry(1, .22, 5, 12, Math.PI), STONE, 4, -3.4, 0, [3.2, 2.8, 12]]], LOW);
   for (const [a, z, c] of RAILS) { for (let x = a + 4; x < c + 3; x += 8) field.add(span, x, 0, z); }
   for (const x of [FAR - 2, TBILISI.box[0] + 3.4, TBILISI.box[2] - 3.4, EDGE + 1.4]) F.box(x, 62.4, .3, 2.4, 0, 1);
   // Летающие островки с деревцами

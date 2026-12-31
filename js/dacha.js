@@ -57,9 +57,17 @@ const C = Object.fromEntries(Object.entries({ sunSand: '#ffd589', meadow: '#9bce
 const SIDE = ['#cfc7ac', '#fffbe6'], ROOF = ['#3a2424', '#7a5048'], DARK = ['#2e2220', '#6a5044'], BARK = ['#8a4a26', '#e08a4c'], GRAY = ['#5a4434', '#a8866a'], WHITE = ['#c8ccd0', '#ffffff'], IRON = ['#2a3038', '#6a7480'], WOODY = ['#8a5a34', '#d8a870'], PINEG = ['#245238', '#6aa85a'], FIRG = ['#1a4434', '#4a8a5a'], RAIN = ['#ff5a6a', '#ffa03a', '#ffe04a', '#4ad08a', '#3ab0ff', '#8a7aff', '#ff7ad0'], GLASS = ['#4a90b8', '#d8f4ff'], WARM = ['#e8a04a', '#ffe8a8'];
 const round = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / n * PI * 2)).flat(), line = (n, f) => Array.from({ length: n }, (_, i) => f(i, i / (n - 1))).flat(), wedge = new T.CylinderGeometry(1, 1, 1, 3, 1).rotateX(-Q);
 // Двускатная крыша вдоль x: w длина, d глубина, h высота, y низ
-const gable = (w, d, h, y, wall, roof) => { const a = Math.atan2(h, d / 2), L = Math.hypot(h, d / 2) + .7; return [[wedge, wall, 0, y + h / 3, 0, [d / 1.732, h / 1.5, w - .1], [0, Q, 0]], ...LR.map(s => ['slab', roof, 0, y + h / 2 - .1, s * (d / 4 + .12), [w + .9, .2, L], [s * a, 0, 0]])]; };
-const windowS = (x, y, z, ry = 0, w = 1.1) => [['slab', ['#4a2c1c', '#8a5a3a'], x, y, z, [w + .24, 1.5, .1], [0, ry, 0]], ['slab', WARM, x + Math.sin(ry) * .06, y, z + Math.cos(ry) * .06, [w, 1.26, .08], [0, ry, 0]]];
-const pot = (x, y, z) => [['cup', ['#8a4a2a', '#d08050'], x, y, z, [.24, .3, .24]], ...round(5, (i, a) => [['ball', i % 2 ? '#ff4a8a' : '#ff8ac0', x + Math.sin(a) * .22, y + .26, z + Math.cos(a) * .22, .14]])];
+const gable = (w, d, h, y, wall, roof) => { const a = Math.atan2(h, d / 2), L = Math.hypot(h, d / 2) + .7; return [[wedge, wall, 0, y + h / 3, 0, [d / 1.732, h / 1.5, w - .1], [0, Q, 0]], ...LR.flatMap(s => [
+    ['slab', roof, 0, y + h / 2 - .1, s * (d / 4 + .12), [w + .9, .2, L], [s * a, 0, 0]],
+    ['slab', DARK, 0, y + h / 2 - .24, s * (d / 4 + .12), [w + .88, .16, L], [s * a, 0, 0]],
+    ...LR.map(e => ['slab', WHITE, e * (w / 2 + .39), y + h / 2 - .17, s * (d / 4 + .12), [.12, .32, L], [s * a, 0, 0]])
+  ])]; };
+const windowS = (x, y, z, ry = 0, w = 1.1) => {
+  const part = (c, h, f, size) => ['slab', c, x + Math.sin(ry) * f, y + h, z + Math.cos(ry) * f, size, [0, ry, 0]];
+  return [part(['#4a2c1c', '#8a5a3a'], 0, 0, [w + .24, 1.5, .1]), part(WARM, 0, .06, [w, 1.26, .08]),
+    part(WHITE, 0, .115, [.07, 1.3, .06]), part(WHITE, .23, .12, [w, .075, .06]), part(WHITE, -.73, .09, [w + .4, .13, .36])];
+};
+const pot = (x, y, z) => [['cup', ['#8a4a2a', '#d08050'], x, y, z, [.24, .3, .24]], ...round(5, (i, a) => [[bloom, i % 2 ? '#ff4a8a' : '#ff8ac0', x + Math.sin(a) * .22, y + .26, z + Math.cos(a) * .22, .18, [1, a, 0]]])];
 // Деревянная веранда. Большое слуховое окно под своим поперечным коньком.
 const enamel = ['#195750','#50aaa1'], linen = ['#dec99e','#fffae4'], tile = ['#7f382b','#b64d37'];
 const porch = [
@@ -113,7 +121,8 @@ const raspberry = [...round(5, (i, a) => [['low', ['#3a7a34', '#9ad06a'], Math.s
 const glassH = [...LR.map(s => ['slab', GLASS, s * 1.4, 1, 0, [.08, 2, 5]]), ['slab', GLASS, 0, 1, -2.5, [2.8, 2, .08]], ...LR.map(s => ['slab', GLASS, s * .72, 2.4, 0, [1.8, .08, 5.1], [0, 0, -s * .62]]), ...[-2.5, 0, 2.5].flatMap(z => LR.map(s => ['slab', WHITE, s * 1.42, 1, z, [.1, 2.1, .1]])), ...LR.map(s => ['slab', ['#4a3424', '#7a5a40'], s * .8, .14, 0, [.9, .3, 4.6]])];
 const fence = [...line(5, (i, k) => [['slab', WHITE, (k - .5) * 3.3, .95, 0, [.76, 1.9, .08]]]), ['slab', IRON, 0, .1, 0, [4, .2, .1]]], logs = [['slab', GRAY, 0, 2, 0, [3, .12, 1.6], [.12, 0, 0]], ...LR.map(s => ['slab', GRAY, s * 1.4, 1, 0, [.12, 2, 1.2]]), ...line(4, j => line(6, (i, k) => [['tube', ['#a87a4a', '#f0cc90'], (k - .5) * 2.4, .24 + j * .4, 0, [.19, 1.1, .19], [Q, 0, 0]]]))], well = [['tube', GRAY, 0, .5, 0, [.8, 1, .8]], ...LR.map(s => ['slab', GRAY, s * .9, 1.4, 0, [.14, 2.4, .14]]), ...gable(2.4, 1.8, .8, 2.4, GRAY, ROOF), ['tube', DARK, 0, 1.9, 0, [.12, 1.7, .12], [0, 0, Q]]];
 const mast = [['tube', WHITE, 0, 6, 0, [.14, 12, .14]], ['disc', ['#c83a2a', '#ff7a4a'], 0, .5, 0, [.5, 1, .5]], ...[-.9, -.3, .3, .9].map(x => ['slab', '#fff8d8', x, 12.1, .1, [.5, .5, .2]]), ['slab', IRON, 0, 12.1, -.1, [2.6, .16, .16]]], net = [...LR.map(s => ['tube', '#ff4a2a', s * 2, .7, 0, [.05, 1.4, .05]]), ...[.3, .6, .9, 1.2].map(y => ['slab', ['#ff5a3a', '#ff9a6a'], 0, y, 0, [4, .05, .03]]), ...line(9, (i, k) => [['slab', '#ff7a5a', (k - .5) * 3.8, .75, 0, [.03, .95, .03]]])];
-const lodge = c => [['slab', WHITE, 0, .1, 0, [7, .4, 6]], ...line(6, i => [['tube', ['#7a4a28', '#c88a54'], 0, .5 + i * .46, 0, [.26, 6, .26], [0, 0, Q]], ['slab', ['#8a5630', '#d89a60'], 0, .5 + i * .46, 0, [5.6, .44, 4.4]]]), ...gable(6.4, 5.2, 2.6, 3, ['#8a5630', '#d89a60'], WHITE), ...[-1.7, 1.7].flatMap(x => windowS(x, 1.9, 2.26)), ['slab', c, 0, 1.4, 2.3, [1.1, 2.2, .1]]];
+const lodge = c => [['slab', WHITE, 0, .1, 0, [7, .4, 6]], ...line(6, i => [...LR.map(s => ['slab', ['#7a4a28', '#c88a54'], s * 2.63, .5 + i * .46, 0, [.36, .42, 4.9 + i % 2 * .18]]), ['slab', ['#8a5630', '#d89a60'], 0, .5 + i * .46, 0, [5.6, .44, 4.4]]]), ...gable(6.4, 5.2, 2.6, 3, ['#8a5630', '#d89a60'], WHITE), ...[-1.7, 1.7].flatMap(x => windowS(x, 1.9, 2.26)), ['slab', DARK, 0, 1.45, 2.23, [1.38, 2.4, .14]], ['slab', c, 0, 1.4, 2.3, [1.1, 2.2, .1]],
+  ['slab', WARM, 0, 2, 2.36, [.66, .56, .04]], [bead, '#ffc65a', .38, 1.35, 2.39, .08]];
 const planks = (L, w) => [...Array.from({ length: Math.round(L / .5) }, (_, i) => ['slab', i % 2 ? ['#9a7450', '#e0b888'] : ['#8a6644', '#d0a878'], (i + .5) * .5 - L / 2, -.06, 0, [.46, .12, w]]), ...Array.from({ length: Math.ceil(L / 4) + 1 }, (_, i) => LR.map(s => ['tube', GRAY, Math.min(i * 4, L) - L / 2, -1.6, s * (w / 2 - .1), [.13, 3.6, .13]])).flat()];
 export function plantDacha(Y, FUN) {
   const { F, scene: s, blobs } = Y, M = new Batch(wallMat, 20), made = new Map(), g = (id, p) => { if (!made.has(id)) made.set(id, clay(p, LOW)); return made.get(id); }; let sd = 991; const R = (a = 0, b = 1) => a + (b - a) * ((sd = sd * 16807 % 2147483647) / 2147483647);
