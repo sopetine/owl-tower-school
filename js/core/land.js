@@ -169,6 +169,13 @@ export class Land {
     this.mesh = new T.Mesh(g, mat); if (hill) this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
   // Номер клетки карты: у круглого мира он не ограничен, у обычного упирается в край
+  // Та же маска дорожек, площадей и льда, что у материала земли.
+  paved(x, z) {
+    const { data, width, height } = this.u.tM.value.image;
+    const i = Math.floor((x / this.size + .5) * width), j = Math.floor((z / this.long + .5) * height);
+    const q = (((j % height + height) % height) * width + (i % width + width) % width) * 4;
+    return data[q] >= 128 || data[q + 1] >= 128;
+  }
   cell(n, size = this.size) { const k = n / size; return w => { const i = Math.floor((w + size / 2) * k); return this.round ? i : clamp(i, 0, n - 1); }; }
   // Земля всегда под ногами
   under(x, z) { const k = this.hill ? 4 : 0; this.mesh.position.set(k ? Math.round(x / k) * k : x, 0, k ? Math.round(z / k) * k : z); }

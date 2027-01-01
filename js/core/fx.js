@@ -2,7 +2,7 @@
 import { sign } from './lang.js';
 import { T, MAX_ANISOTROPY, rnd, pick } from './engine.js';
 import { env } from './assets.js';
-import { near, nearZ, lift } from './round.js';
+import { near, nearZ } from './round.js';
 export function paint(w, h, f, repeat) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = MAX_ANISOTROPY; if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
 const radial = (g, x, y, r, stops) => { const a = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([k, c]) => a.addColorStop(k, c)); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); };
 export const GLOW = 0, STAR = 1, SMOKE = 2, FLAKE = 3, HEART = 4, NOTE = 5, LEAF = 6, RING = 7;
@@ -63,14 +63,47 @@ export class Snow {
 // Следы на снегу: плоские отпечатки, которые постепенно заметает.
 export class Prints {
   constructor(scene, n = 150) {
-    const g = new T.PlaneGeometry(.26, .42).rotateX(-Math.PI / 2); g.setAttribute('born', this.b = new T.InstancedBufferAttribute(new Float32Array(n).fill(-99), 1));
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { t: env.t }, vertexShader: 'attribute float born; varying vec2 v; varying float a; uniform float t; void main(){ v = uv - .5; a = smoothstep(26., 6., t - born); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
-      fragmentShader: 'varying vec2 v; varying float a; void main(){ vec2 p = v * vec2(2.3, 2.1); float d = min(length((p - vec2(0., .32)) * vec2(1.15, 1.)) - .52, length(p + vec2(0., .55)) - .36); float s = smoothstep(.06, -.05, d), e = smoothstep(.2, .02, d) * (1. - s); gl_FragColor = vec4(mix(vec3(.75, .85, 1.), vec3(.1, .13, .34), s), (s * .5 + e * .22) * a); }' });
-    this.o = new T.InstancedMesh(g, m, n); this.o.frustumCulled = false; this.o.renderOrder = 1; scene.add(this.o); this.n = n; this.i = 0; this.m4 = new T.Matrix4(); this.last = null; this.side = 1;
+    const g = new T.PlaneGeometry(.26, .42).rotateX(-Math.PI / 2); g.setAttribute('stamp', this.b = new T.InstancedBufferAttribute(new Float32Array(n * 2).fill(-99), 2));
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { t: env.t, tH: env.hill, uH: env.hs },
+      vertexShader: `attribute vec2 stamp; varying vec2 v; varying float a, sand; uniform float t, uH; uniform sampler2D tH;
+      void main(){
+        v = vec2(uv.x - .5, .5 - uv.y);
+        sand = max(stamp.y, 0.);
+        a = 1. - smoothstep(mix(6., 1.5, sand), mix(26., 8., sand), t - stamp.x);
+        if (a <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+        vec4 p = instanceMatrix * vec4(position, 1.);
+        if (uH > 0.) p.y += textureLod(tH, (p.xz + vec2(75.5, 275.5)) / vec2(810., 400.), 0.).a;
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+      fragmentShader: `varying vec2 v; varying float a, sand;
+      void main(){
+        vec2 p = v * vec2(2.3, 2.1);
+        float toe = length((p - vec2(0., .37)) * vec2(1.04, .96)) - .5;
+        float heel = length((p + vec2(0., .54)) * vec2(1., 1.2)) - .39;
+        float d = min(toe, heel), w = clamp(fwidth(d) * .55, .055, .32);
+        float sole = 1. - smoothstep(-w, w, d);
+        float rim = (1. - smoothstep(.05, .24 + w, d)) * (1. - sole);
+        float tread = smoothstep(.32, .95, cos((p.y - .38 * abs(p.x)) * 22.)) * (1. - smoothstep(.08, .29, w));
+        vec3 shade = mix(vec3(.085,.12,.29), vec3(.28,.13,.048), sand);
+        vec3 edge = mix(vec3(.74,.86,1.), vec3(1.,.81,.49), sand);
+        gl_FragColor = vec4(mix(edge, shade, sole), a * (sole * (.54 - .18 * tread) + rim * .31));
+      }` });
+    this.o = new T.InstancedMesh(g, m, n); this.o.frustumCulled = false; this.o.renderOrder = 1; scene.add(this.o); this.n = n; this.i = 0; this.m4 = new T.Matrix4(); this.last = null; this.side = 1; this.scale = new T.Vector3();
   }
   shift(x, z) { const a = this.o.instanceMatrix.array; for (let i = 0; i < this.n; i++) { a[i * 16 + 12] += x; a[i * 16 + 14] += z; } this.o.instanceMatrix.needsUpdate = true; if (this.last) { this.last.x += x; this.last.z += z; } }
-  step(p, dir, s = 1, y = .015) { if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) < .55 * s) return false; this.last = p.clone(); this.side *= -1; return this.stamp(p, dir, s, y, this.side); }
-  stamp(p, dir, s, y, side) { this.i = (this.i + 1) % this.n; this.m4.makeRotationY(dir).scale(new T.Vector3(s, 1, s)).setPosition(p.x + Math.cos(dir) * .15 * s * side, y + lift(p.x, p.z), p.z - Math.sin(dir) * .15 * s * side); this.o.setMatrixAt(this.i, this.m4); this.o.instanceMatrix.needsUpdate = true; this.b.array[this.i] = env.t.value; this.b.needsUpdate = true; return true; }
+  advance(p, s) {
+    if (this.last && Math.hypot(p.x - this.last.x, p.z - this.last.z) < .55 * s) return false;
+    if (this.last) this.last.copy(p); else this.last = p.clone();
+    this.side *= -1; return true;
+  }
+  step(p, dir, s = 1, y = .015) { return this.advance(p, s) && this.stamp(p, dir, s, y, this.side); }
+  stamp(p, dir, s, y, side, sand = false) {
+    this.i = (this.i + 1) % this.n;
+    this.m4.makeRotationY(dir).scale(this.scale.set(s, 1, s));
+    this.m4.setPosition(p.x + Math.cos(dir) * .15 * s * side, y, p.z - Math.sin(dir) * .15 * s * side);
+    this.o.setMatrixAt(this.i, this.m4); this.o.instanceMatrix.needsUpdate = true;
+    this.b.setXY(this.i, env.t.value, +sand); this.b.needsUpdate = true; return true;
+  }
 }
 // Рунный круг: рисунок из выдуманных знаков, медленно вращается и светится.
 const runes = paint(512, 512, g => { g.translate(256, 256); g.strokeStyle = '#fff'; g.lineCap = 'round'; const arc = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }; arc(246, 6); arc(192, 3); arc(120, 2.5); let s = 7; const q = () => (s = s * 16807 % 2147483647) / 2147483647;

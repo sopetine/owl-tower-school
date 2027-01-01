@@ -7,7 +7,7 @@ import { env, Batch, Field, windowGlass, geo, masonry, propMat, inMat, leafMat, 
 import { clay, LOW } from './core/clay.js';
 import { profile, bead, pearl } from './core/forms.js';
 import { Land, sky, hillMap } from './core/land.js';
-import { glow, Sparks, Snow, Prints, Glows, rune, words, STAR, SMOKE, FLAKE, RING } from './core/fx.js';
+import { glow, Sparks, Snow, Prints, Glows, rune, words, STAR, SMOKE, FLAKE, RING, LEAF } from './core/fx.js';
 import { Phys } from './core/phys.js';
 import { Walker } from './core/walk.js';
 import { Crowd } from './core/crowd.js';
@@ -26,6 +26,8 @@ import { vista } from './dacha-day.js';
 import { COUNTRY } from './data/dacha.js';
 import { CUBERS } from './data/kubo.js';
 import { circusPose } from './circus-life.js';
+import { coast, lane, SEA_Y, ripple } from './antalya.js';
+import { lakeAt, snowy } from './dacha.js';
 import { gearOff, swimPose, wade } from './antalya-life.js';
 import { Wonders } from './wonders.js';
 import { cottageTap } from './dacha-yard.js';
@@ -37,7 +39,7 @@ import { Builds } from './builds.js';
 import { ambient } from './ambient.js'; import { stay } from './stay.js';
 import { build, lightMat, PLACES, ROADS, SQUARES, LAKES, LIGHTS, RAIL, TOWN, PEAKS } from './world.js';
 import { farShape, cliffs, plantFar, farStep, landAt } from './far.js';
-import { PERCH, SX, SZ, EDGE, FAR, EZ, deep, deck, HILL, HUE3, wrap, near, gap, dist, gapZ, wrapZ, nearZ, lift } from './core/round.js';
+import { PERCH, WET, SX, SZ, EDGE, FAR, EZ, deep, deck, HILL, HUE3, wrap, near, gap, dist, gapZ, wrapZ, nearZ, lift } from './core/round.js';
 import { shape, race, mood, seat } from './ring.js';
 import { Things, Train, TOYS, toyKinds } from './things.js';
 import { Finds, CHARMS } from './finds.js';
@@ -295,9 +297,24 @@ export class Yard extends Mode {
     if (!this.title && cubeWalk(this, p)) b.setTranslation(p, true); if (perchWalk(this, p, dt)) b.setTranslation(p, true); if (PERCH.on) { PERCH.x = wrap(p.x); PERCH.z = wrapZ(p.z); } const sp = R ? go : Math.hypot(v.x, v.z), cx = wrap(p.x), cz = wrapZ(p.z); if (cx !== p.x || cz !== p.z) { this.cross(cx - p.x, cz - p.z); p.x = cx; p.z = cz; b.setTranslation(p, true); } if (A && this.ride) b.setTranslation({ x: p.x, y: 40, z: p.z }, false); this.pos.set(p.x, 0, p.z);
     const still = this.still || 0;
     this.still = !this.title && sp < .6 && !w.v && !this.wonders.trip ? still + dt : 0;
-    if (this.air > 0 || this.vy > 0) { this.vy -= 15 * this.builds.grav * dt; this.air = Math.max(0, this.air + this.vy * dt); if (!this.air) { this.vy = 0; this.puff(this.pos, 12); sfx.step(); this.deeds.landed(); } } const up = this.lift = damp(this.lift ?? 0, this.rides.height(t), this.race?.hopY > .05 ? 18 : this.ride ? 2.4 : 3.4, dt); if (R?.all && this.ride === R) this.onRide?.(R);
+    let impact = 0;
+    if (this.air > 0 || this.vy > 0) { this.vy -= 15 * this.builds.grav * dt; this.air = Math.max(0, this.air + this.vy * dt); if (!this.air) { impact = -this.vy; this.vy = 0; this.deeds.landed(); } } const up = this.lift = damp(this.lift ?? 0, this.rides.height(t), this.race?.hopY > .05 ? 18 : this.ride ? 2.4 : 3.4, dt); if (R?.all && this.ride === R) this.onRide?.(R);
     if (!this.title) { h.root.position.set(p.x, this.air + up, p.z); if (this.ride) { const g = R.D.id === 'ball' ? sp : R.D.glide ? Math.min(sp, 2.2) : 0; h.update(dt, g); this.pal.update(dt, g); this.rides.place(dt, up, sp); } else h.update(dt, ice && sp < 6.5 ? Math.min(w.v, 2.2) : Math.min(sp, w.v || sp), w.dir); }
-    if (!R && !this.air && sp > 1 && !ice && this.prints.step(this.pos, h.root.rotation.y, h.L.scale)) { C?.id === 'grow' ? (sfx.thud(), this.shake = .05) : sfx.step(); this.puff(this.pos, 4, .5); if (C?.id === 'hop') this.leap(1.1); } if (ice && sp > 2 && Math.random() < dt * 22) this.sparks.add(p.x, .06, p.z, { color: '#e6f6ff', size: .16, life: .5, vy: rnd(.6, 1.6), vx: rnd(-1, 1), vz: rnd(-1, 1), grav: 5 });
+    const step = !R && !this.air && sp > 1 && !ice && this.prints.advance(this.pos, h.L.scale);
+    if ((step || impact) && !R && !this.title && !this.wonders.trip && up < .1) {
+      const ground = ice ? 'ice' : this.surface(this.pos);
+      if (ground === 'snow' || ground === 'sand') {
+        const dir = h.root.rotation.y, scale = h.L.scale;
+        this.prints.stamp(this.pos, dir, scale, .018, this.prints.side, ground === 'sand');
+        if (impact) this.prints.stamp(this.pos, dir, scale, .018, -this.prints.side, ground === 'sand');
+      }
+      if (ground !== 'water' && ground !== 'submerged') {
+        if (step && C?.id === 'grow') { sfx.thud(); this.shake = .05; } else sfx.step();
+      }
+      this.scatter(this.pos, ground, impact ? clamp(impact / 7, .75, 1.55) : clamp(sp / 10, .25, .7));
+    }
+    if (step && C?.id === 'hop') this.leap(1.1);
+    if (ice && !R && !this.air && sp > 2 && Math.random() < dt * 22) this.sparks.add(p.x, .06, p.z, { color: '#e6f6ff', size: .16, life: .5, vy: rnd(.6, 1.6), vx: rnd(-1, 1), vz: rnd(-1, 1), grav: 5 });
     const [lr, lg, lb] = this.land.at(p.x, p.z), tip = V3(), glowK = C?.id === 'light' ? 2.4 : 1; h.lamp.setRGB(lr * .3, lg * .3, lb * .3); this.wandPoint(tip); const back = R ? 2.2 : .5 - 1.35 * this.eyeMix;
     this.wand.position.set(p.x + Math.sin(h.root.rotation.y) * .7 + Math.sin(this.yaw) * back, up + (R ? 4.8 : 3), p.z + Math.cos(h.root.rotation.y) * .5 + Math.cos(this.yaw) * back);
     this.wand.intensity = (17 + Math.sin(t * 5) * 1.1 + Math.sin(t * 11.3) * .6) * glowK; if (Math.random() < dt * 9) this.sparks.add(tip.x, tip.y, tip.z, { color: '#ffe6a8', size: this.sleeve.visible ? .032 : .16, life: .8, vy: .3, vx: rnd(-.3, .3), vz: rnd(-.3, .3), kind: STAR, spin: 4 });
@@ -316,7 +333,7 @@ export class Yard extends Mode {
       if (!this.title && !ice && this.snow.o.visible && !A) {
         for (const r of this.tracked) if (r.seen && !r.hex && r.v > .5 && dist(p,r) < 9 && (r.stepAt ?? 0) < t) {
           r.stepAt = t + .45 / r.v; r.side = -(r.side || 1);
-          this.prints.stamp(r,r.a,r.s*.55,.018,r.side);
+          if (this.surface(r) === 'snow') this.prints.stamp(r,r.a,r.s*.55,.018,r.side);
         }
       }
       this.train.update(dt, p.x, p.z); } this.vane.rotateZ(dt * .8); if (this.race) for (const a of this.alive) { if (Math.abs(gap(a.x - p.x)) < 36 && Math.abs(gapZ(a.z - p.z)) < 36) a.f(dt, t); } else if (!this.title) { this.things.update(dt, t, p.x, p.z, !!A); this.finds.update(dt, t, this.pos, this.pal.root.position, { v: sp, a: h.root.rotation.y }); if (!this.ride) this.follow(dt); this.foes.update(dt, t); this.builds.update(dt, t); this.wonders.update(dt, t); this.deeds.update(dt, t, sp); this.deeds.pet(dt, t); for (const a of this.alive) if (Math.abs(gap(a.x - p.x)) < 36 && Math.abs(gapZ(a.z - p.z)) < 36) a.f(dt, t); }
@@ -382,9 +399,44 @@ export class Yard extends Mode {
   screen(p) { return super.screen(V3(near(p.x, this.focus.x), p.y + lift(p.x, p.z), nearZ(p.z, this.focus.z))); }
   // Под каким углом смотреть, чтобы дом или гора не закрывали героя
   over() { let a = 0; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), { x: X, z: Z } = this.pos, h0 = lift(X, Z) + (this.lift || 0); if (Z < EDGE || X > FAR) for (let d = 2; d < 20; d += 2) { const r = lift(X + sn * d, Z + cs * d) - h0; if (r > 0) a = Math.max(a, Math.min(1.25, Math.atan((r + 1.6) / d))); } if (this.lift > 1.5) return a; for (const [x, z, r, h] of this.tall) { const u = gap(x - X), v = gapZ(z - Z), dz = u * sn + v * cs, dx = Math.abs(u * cs - v * sn); if (dz < 0 || dz > r + 9 || dx > r + 1.4) continue; const k = clamp((r + 1.4 - dx) / 1.6); a = Math.max(a, k * Math.min(1.34, Math.atan((h * .85 - 1) / Math.max(.4, dz - r * .55)))); } return a; }
-  puff(p, n = 6, k = 1) { for (let i = 0; i < n; i++) this.sparks.add(p.x + rnd(-.2, .2), .08, p.z + rnd(-.2, .2), { color: '#dfe8ff', solid: .85, kind: SMOKE, size: .22 * (.5 + k), life: .5, vy: rnd(.4, 1.1), vx: rnd(-1, 1) * k, vz: rnd(-1, 1) * k, grav: 2, a: .6 }); }
+  surface(p) {
+    const x = wrap(p.x), z = wrapZ(p.z);
+    if ((p === this.pos && PERCH.on) || deck(x, z) !== null) return 'hard';
+    const h = deep(x, z), sea = x >= 230 && x <= 342, lake = x >= 355 && x <= 471;
+    if ((sea || lake) && h < SEA_Y) return h < -.95 || WET.y < -2 ? 'submerged' : 'water';
+    if (this.land.paved(x, z)) return 'hard';
+    if (sea && h < 2.2) {
+      const d = coast(z) - x, road = d + lane(z);
+      if (road > 16.6 && road < 28.6) return 'hard';
+      if (d < 16.6) return z > 65 || z < -237 || d > 9 ? 'sand' : 'hard';
+    }
+    if (lake && z > -77 && lakeAt(x, z) < 1.29) return 'sand';
+    // Цвет уже запечён в сетке рельефа вместе с травой и снежными вершинами.
+    const i = ((Math.floor(z) - EZ) * SX + Math.floor(x) - EDGE) * 3;
+    const r = HUE3[i], g = HUE3[i + 1], b = HUE3[i + 2];
+    if ((x < FAR && Math.min(r, g, b) > .88) || (lake && snowy(z) > .5 && h > .2)) return 'snow';
+    return g > Math.max(r, b) * 1.22 ? 'grass' : 'hard';
+  }
+  scatter(p, ground, k) {
+    if (ground === 'submerged') return; // За гребки и ныряние отвечает swimPose.
+    if (ground === 'water') {
+      if (p !== this.pos || this.wonders.aura?.K.gear || (k < .75 && this.t < this.nextWave)) return;
+      this.nextWave = this.t + .28;
+      ripple(p, .38 + k * .54);
+      this.sparks.burst(V3(p.x, SEA_Y - lift(p.x, p.z) + .07, p.z), Math.ceil(7 * k), { color: '#cbf7ff', speed: 1.4 + k, size: .18, solid: .82, life: .55, grav: 7 });
+    } else if (ground === 'grass') {
+      if (k < .4 || (k < .75 && Math.random() < .55)) return;
+      this.sparks.burst(V3(p.x, .14, p.z), k < .75 ? 2 : Math.ceil(6 * k), { color: ['#94c443', '#e6c25d', '#61aa51'], kind: LEAF, solid: 1, spin: 6, speed: 1.25 + k * 1.6, size: .32, life: .84, grav: 4 });
+    } else if (ground === 'ice') {
+      this.sparks.ring(p, 12, { color: '#b6edff', speed: 3 * k, size: .16, vy: 1, grav: 3 });
+    } else if (ground !== 'hard' || k >= .75) {
+      const color = ground === 'snow' ? '#dfe8ff' : ground === 'sand' ? '#eac085' : '#baa99a';
+      this.puff(p, Math.ceil((k >= .75 ? 10 : 6) * k), k, color);
+    }
+  }
+  puff(p, n = 6, k = 1, color = '#dfe8ff') { for (let i = 0; i < n; i++) this.sparks.add(p.x + rnd(-.2, .2), .08, p.z + rnd(-.2, .2), { color, solid: .85, kind: SMOKE, size: .22 * (.5 + k), life: .5, vy: rnd(.4, 1.1), vx: rnd(-1, 1) * k, vz: rnd(-1, 1) * k, grav: 2, a: .6 }); }
   // Подпрыгнуть на высоту y
-  leap(y) { this.vy = Math.sqrt(30 * y); this.air = .01; this.deeds.extraJumps = 0; this.hero.play('Jump_Full_Short', { speed: 1.1, half: false }); this.hero.face('joy', 1.4); this.puff(this.pos, 10); }
+  leap(y) { this.vy = Math.sqrt(30 * y); this.air = .01; this.deeds.extraJumps = 0; this.hero.play('Jump_Full_Short', { speed: 1.1, half: false }); this.hero.face('joy', 1.4); if (!this.ride && !this.wonders.trip) this.scatter(this.pos, this.surface(this.pos), .8); }
   // Фонарь: герой зажигает его издалека, он горит несколько секунд и гаснет, можно зажечь снова
   kindle(i) {
     const l = this.lamps[i], from = V3(), lx = near(l.lx, this.pos.x), lz = nearZ(l.z, this.pos.z); if (l.busy) return; l.busy = true; this.hero.tip.getWorldPosition(from); this.hero.play('Spellcast_Shoot', { speed: 1.7 }); sfx.whoosh();
@@ -430,7 +482,7 @@ export class Yard extends Mode {
     if (Math.hypot(a.x - p.x, a.z - p.z) > 16) { const b = this.hero.root.rotation.y + 2.6; a.set(p.x + Math.sin(b) * 2.1, 0, p.z + Math.cos(b) * 2.1); this.puff(a, 14); L.length = 0; dir = this.hero.root.rotation.y; }
     else if (L.length > 6) { v = Math.min((L.length - 5) * 1.5, this.walker.speed * 1.25); let go = v * dt; while (go > 0 && L.length > 5) { const [x, z] = L[0], d = Math.hypot(x - a.x, z - a.z); if (d <= go) { a.x = x; a.z = z; L.shift(); go -= d || .01; } else { a.x += (x - a.x) / d * go; a.z += (z - a.z) / d * go; dir = Math.atan2(x - a.x, z - a.z); go = 0; } } this.idle = 0; }
     else { dir = Math.atan2(p.x - a.x, p.z - a.z); if ((this.idle += dt) > 3.4) { this.idle = rnd(-3.5, 0); const w = pick(['Cheer', 'Jump_Full_Short', 'Spellcast_Shoot', 'Cheer']); q.play(w, { speed: 1.1 }); q.face('joy', 2); if (w === 'Spellcast_Shoot') { const e = V3(); q.tip.getWorldPosition(e); this.after(.3, () => this.sparks.burst(e.setY(2.4), 40, { color: [pick(['#8fd8ff', '#ffb0e0', '#c8ff9a', '#ffd24a']), '#fff'], speed: 3.4, kind: STAR, spin: 4, life: 1.4 })); } else if (Math.random() < .4) this.onTalk?.('pal', a); } }
-    a.y = damp(a.y, 0, 6, dt); q.update(dt, v, dir); const [r, g, b] = this.land.at(a.x, a.z); q.lamp.setRGB(r * .3, g * .3, b * .3); if (v > 1 && (this.pf = (this.pf ?? 0) + v * dt) > .6) { this.pf = 0; this.puff(a, 2, .4); }
+    a.y = damp(a.y, 0, 6, dt); q.update(dt, v, dir); const [r, g, b] = this.land.at(a.x, a.z); q.lamp.setRGB(r * .3, g * .3, b * .3); if (v > 1 && (this.pf = (this.pf ?? 0) + v * dt) > .6) { this.pf = 0; this.scatter(a, this.surface(a), .33); }
   }
   // Радость обоих героев
   joy(text, p) { for (const h of [this.hero, this.pal]) { h.play('Cheer', { speed: 1.1 }); h.face('joy', 2.4); } sfx.win(); this.sparks.fireworks(V3(p.x, 5, p.z - 2), 5, .25, this); this.onJoy?.(text); }

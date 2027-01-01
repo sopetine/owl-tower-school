@@ -66,9 +66,28 @@ export const ANTALYA = {
 const C = Object.fromEntries(Object.entries({ pebble: '#d8d0c0', sand: '#f8dc9c', wet: '#a89878', grass: '#8cb452', pine: '#5a8a46', rock: '#d0c4b0', stone: '#e8d8b8', seabed: '#e8dcb0', deep: '#6a9aa8', weed: '#4a8a6a' }).map(([k, v]) => [k, new T.Color(v)]));
 
 // ——— Море: одна плоскость вокруг героя. Глубину берёт из рельефа: мелко = бирюза и пена, глубоко = синева
-const seaMat = mistMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: { value: null }, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') }, lakeLight: { value: new T.Color('#e0f0ff') }, dusk: {value:0} },
+// Две последние волны на самой поверхности воды. Старшая затихает, пока растёт новая.
+const wakeA = new T.Vector4(0, 0, -10, 0), wakeB = wakeA.clone();
+export function ripple(p, strength) {
+  wakeB.copy(wakeA);
+  wakeA.set(p.x, p.z, env.t.value, strength);
+}
+const seaMat = mistMaterial({ transparent: true, side: T.DoubleSide, uniforms: { wakeA: { value: wakeA }, wakeB: { value: wakeB }, t: env.t, n: env.nz, tH: { value: null }, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') }, lakeLight: { value: new T.Color('#e0f0ff') }, dusk: {value:0} },
   vertexShader: `varying vec3 w; uniform float t; uniform vec2 uBend; void main(){ vec4 p = modelMatrix * vec4(position, 1.); p.y += sin(p.x * .35 + t * 1.1) * .07 + sin(p.z * (17. * 6.2831853 / 400.) - t * .9 + p.x * .1) * .08; w = p.xyz; vec4 m = viewMatrix * p; float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m; }`,
   fragmentShader: `varying vec3 w; uniform float t, dusk; uniform sampler2D n, tH; uniform vec3 fogC, lakeLight, skyLow, skyMid;
+  uniform vec4 wakeA, wakeB;
+  float wake(vec2 p, vec4 hit) {
+    float age = t - hit.z;
+    if (age < 0. || age > 1.25) return 0.;
+    vec2 r = abs(p - hit.xy);
+    r.y = min(r.y, 400. - r.y);
+    float d2 = dot(r, r);
+    if (d2 > 16.) return 0.;
+    float d = sqrt(d2) - .24 - age * (1.35 + hit.w);
+    float front = 1. - smoothstep(.022, .12, abs(d));
+    float back = 1. - smoothstep(.02, .105, abs(d + .32));
+    return (front + back * .55) * hit.w * (1. - smoothstep(.08, 1.25, age));
+  }
   void main(){
     vec2 q = mod(w.xz + vec2(75., 275.), vec2(810., 400.));
     float x = q.x - 75.;
@@ -99,6 +118,8 @@ const seaMat = mistMaterial({ transparent: true, side: T.DoubleSide, uniforms: {
     float edge = 1. - smoothstep(.015, .17, d + .09 * (b.b - .5));
     float wave = smoothstep(.53, .985, sin(phase)) * (1. - smoothstep(.16, 1.54, d));
     float foam = (edge * (.45 + .48 * lace) + wave * (.1 + .64 * lace)) * (1. - .8 * lake);
+    vec2 pos = q - vec2(75., 275.);
+    foam += .72 * (wake(pos, wakeA) + wake(pos, wakeB)) * smoothstep(0., .12, d);
     c = mix(c, vec3(.91,1.,.99), min(foam, .95));
     if (lake > .5) {
       float path = 1. - smoothstep(.04,.42,abs(V.x + .13 + N.x*.42));
