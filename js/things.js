@@ -1,5 +1,7 @@
 // Чем можно играть во дворе и в большом мире. Списки «вид, место» и действия: новая вещь = строка в списке.
 import { T, V3, rnd, pick, clamp } from './core/engine.js';
+import { profile, bead, pearl } from './core/forms.js';
+import { mushroom } from './core/flora.js';
 import { clay, LOW } from './core/clay.js';
 import { geo, clayMat, shinyMat, propMat } from './core/assets.js';
 import { STAR, SMOKE, GLOW } from './core/fx.js';
@@ -14,24 +16,38 @@ const Q = Math.PI / 2, LR = [-1, 1];
 const mid = (g, s = 1) => { g = g.clone().scale(s, s, s); g.computeBoundingBox(); const c = g.boundingBox.getCenter(V3()); g.translate(-c.x, -c.y, -c.z); return g; }, size = g => { g.computeBoundingBox(); return g.boundingBox.getSize(V3()); };
 
 // ——— Катать и толкать
-const gift = (a, b) => clay([['box', a, 0, 0, 0, .8], ['box', b, 0, 0, 0, [.17, .815, .815]], ['box', b, 0, 0, 0, [.815, .815, .17]], ['ring', b, .13, .46, 0, [.13, .1, .3], [0, .5, .5]], ['ring', b, -.13, .46, 0, [.13, .1, .3], [0, -.5, -.5]]]);
+const brass = ['#a55b1a', '#ffda76'];
+const gift = (a, b) => clay([['box', a, 0, 0, 0, .8], ['slab', a, 0, .311, 0, [.84, .16, .84]], ['slab', brass, 0, .23, 0, [.827, .034, .827]],
+  [pearl, brass, 0, .47, 0, .091], ['slab', '#fff5c5', .153, .22, .43, [.19, .25, .02], [0, 0, .34]], ['box', b, 0, 0, 0, [.17, .815, .85]], ['box', b, 0, 0, 0, [.85, .815, .17]], ['ring', b, .13, .46, 0, [.13, .1, .3], [0, .5, .5]], ['ring', b, -.13, .46, 0, [.13, .1, .3], [0, -.5, -.5]]], LOW);
 const chess = id => { const g = mid(clay(FOLK.find(f => f.id === id).parts.map(p => p.slice(0, 7)), LOW), 1.35); return g; };
 export function toyKinds() {
   const K = {}, box = (id, g, o = {}) => { const s = size(g); K[id] = { geo: g, ...o, body: { half: [s.x / 2, s.y / 2, s.z / 2], d: .16, ...o.body } }; }, ball = (id, g, r, o = {}) => { K[id] = { geo: g, ...o, body: { r, d: .13, rest: .3, ang: .5, ...o.body } }; }, cyl = (id, g, o = {}) => { const s = size(g); K[id] = { geo: g, ...o, body: { cyl: [s.y, Math.max(s.x, s.z) / 2], d: .14, ...o.body } }; };
-  ball('snow', clay([['low', ['#b8c4de', '#fff'], 0, 0, 0, 1]]), 1, { snd: 'step', dust: '#eef4ff', body: { rest: .15, ang: .4, d: .1 }, live(q, dt, on) { // снежок растёт, пока катится, а большой рассыпается
+  ball('snow', clay([['low', ['#b8c4de', '#fff'], 0, 0, 0, 1],
+    ...[0, 1, 2, 3, 4].map(i => ['ico', '#f5fcff', .81 * Math.sin(i * 2.4), i % 2 ? -.42 : .42, .81 * Math.cos(i * 2.4), .19])]), 1, { snd: 'step', dust: '#eef4ff', body: { rest: .15, ang: .4, d: .1 }, live(q, dt, on) { // снежок растёт, пока катится, а большой рассыпается
     const v = Math.hypot(q.v.x, q.v.z); if (v < .8 || q.o.position.y > q.s + .3) return; q.s += v * dt * .035; if (q.s > 1.35) { on(q, 'burst', 1); q.s = .45; q.b.setTranslation({ x: q.home[0] + rnd(-1, 1), y: 3, z: q.home[1] + rnd(-1, 1) }, true); q.b.setLinvel({ x: 0, y: 0, z: 0 }, true); } if (Math.abs(q.s - (q.r0 ?? 0)) > .04) { q.r0 = q.s; q.b.collider(0).setRadius(q.s); } } });
   ball('pump', mid(geo('pumpkin_orange'), 1.15), .46, { snd: 'thud2', dust: '#ffb46a', body: { d: .2, ang: .9 } }); ball('pumpy', mid(geo('pumpkin_yellow'), 1.15), .46, { snd: 'thud2', dust: '#ffe08a', body: { d: .2, ang: .9 } }); ball('jack', mid(geo('pumpkin_orange_jackolantern'), .85), .55, { snd: 'boing', dust: '#ffb46a', body: { d: .16, ang: .8 } });
   cyl('barrel', mid(geo('barrel_small'), 1), { snd: 'stone', dust: '#c9a070' }); cyl('keg', mid(geo('barrel_large'), .62), { snd: 'thud2', dust: '#c9a070' }); box('trunk', mid(geo('trunk_small_C'), 1.5), { snd: 'stone', dust: '#c9a070' }); box('case', mid(geo('trunk_medium_B'), 1), { snd: 'stone', dust: '#c9a070' });
   const pot = [[.3, 0], [.62, .06], [.8, .4], [.72, .74], [.82, .84], [.7, .82], [.6, .5]].map(p => new T.Vector2(...p)); cyl('pot', mid(clay([[new T.LatheGeometry(pot, 20), ['#26232e', '#5c5768']], ['ring', '#c9963a', 0, .82, 0, [.76, .76, .3], [Q, 0, 0]], ['disc', '#3dffa8', 0, .7, 0, [.66, .02, .66]]])), { snd: 'dong2', dust: '#6affb8', body: { tumble: .74, d: .1, ang: 1.2 } });
   for (const [id, f] of [['pawn', 'pawn'], ['horse', 'horse']]) cyl(id, chess(f), { snd: 'stone', dust: '#d8d2c8', tint: ['#f4efe6', '#54496a'], body: { tumble: .46, d: .08, ang: 1.2 } });
-  ball('orb', clay([['ball', ['#5a7ad8', '#e6f0ff'], 0, 0, 0, .42], ['ball', '#ffffff', -.12, .22, .28, .08]]), .42, { mat: shinyMat, snd: 'chime2', dust: '#a8c8ff', tint: ['#a8c8ff', '#ffb0e0', '#b0ffd0', '#ffe0a0'], body: { rest: .55, ang: .25, d: .12 } });
-  ball('red', clay([['ball', ['#8a2020', '#d84a3a'], 0, 0, 0, .62], ...[0, 1, 2].map(i => ['thin', '#f2d8a8', 0, 0, 0, [.6, .6, .7], [i === 2 ? Q : 0, i * Q, 0]])]), .64, { snd: 'boing', dust: '#ffb09a', body: { rest: .75, ang: .3, d: .09 } });
-  ball('wild', clay([['ball', ['#1c1a22', '#5a5664'], 0, 0, 0, .4], ...[[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => ['ball', '#d8503a', ...v.map(q => q * .36), .1])]), .4, { snd: 'hit2', dust: '#ff8a6a', body: { rest: .8, ang: .2, d: .16 } });
+  ball('orb', clay([['ball', ['#5a7ad8', '#e6f0ff'], 0, 0, 0, .42], [bead, '#ffffff', -.12, .22, .319, .063],
+    ['thin', brass, 0, 0, 0, [.414, .414, .19], [Q, 0, -.42]], ...LR.map(k => ['star', '#fff3a6', 0, .011, k * .414, .134])], LOW), .42, { mat: shinyMat, snd: 'chime2', dust: '#a8c8ff', tint: ['#a8c8ff', '#ffb0e0', '#b0ffd0', '#ffe0a0'], body: { rest: .55, ang: .25, d: .12 } });
+  ball('red', clay([...LR.map(k => ['disc', '#ffe69c', 0, k * .605, 0, [.121, .046, .121]]),
+    ['ball', ['#8a2020', '#d84a3a'], 0, 0, 0, .62], ...[0, 1, 2].map(i => ['thin', '#f2d8a8', 0, 0, 0, [.6, .6, .7], [i === 2 ? Q : 0, i * Q, 0]])], LOW), .64, { snd: 'boing', dust: '#ffb09a', body: { rest: .75, ang: .3, d: .09 } });
+  ball('wild', clay([...[-.18, .18].map(y => ['thin', brass, 0, y, 0, [.358, .358, .22], [Q, 0, 0]]),
+    ['ball', ['#1c1a22', '#5a5664'], 0, 0, 0, .4], ...[[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(v => [pearl, ['#ba361e', '#ff9568'], ...v.map(q => q * .36), .1])], LOW), .4, { snd: 'hit2', dust: '#ff8a6a', body: { rest: .8, ang: .2, d: .16 } });
   for (const [i, c] of [['#b03a4a', '#f2dca8'], ['#2f6ea8', '#f4f4f4'], ['#3f8a5a', '#f2dca8']].entries()) box('gift' + i, gift(...c), { snd: 'step', dust: c[0], body: { half: [.4, .4, .4] } });
-  ball('candy', clay([['tube', '#f4ece0', 0, 0, 0, [.5, .24, .5], [Q, 0, 0]], ...[0, 1, 2, 3].map(i => ['ball', '#d8485a', Math.sin(i * Q) * .27, Math.cos(i * Q) * .27, 0, [.17, .17, .14]]), ['ring', '#d8485a', 0, 0, 0, [.46, .46, .8]]]), .5, { snd: 'plop', dust: '#ffc0d0' });
-  box('book', clay([['slab', '#ffffff', 0, 0, 0, [.62, .2, .82]], ['slab', '#f2e8cf', .03, 0, 0, [.6, .14, .77]], ['slab', '#d8b45a', -.1, .101, 0, [.3, .01, .4]]]), { snd: 'step', dust: '#f2e8cf', tint: ['#a83a3a', '#3a5aa8', '#3a8a5a', '#8a5aa8'], body: { d: .2 } });
-  ball('egg', clay([['ball', ['#5a4636', '#c9a884'], 0, 0, 0, [.42, .55, .42]], ...Array.from({ length: 14 }, (_, i) => { const y = 1 - i / 6.5, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4; return ['low', '#8a6a4e', Math.sin(a) * r * .4, y * .52, Math.cos(a) * r * .4, .09]; })]), .46, { snd: 'crack2', dust: '#e6c8a0', body: { ang: 1.4, d: .2 } });
-  box('ice', clay([['slab', ['#6a9ac8', '#d8f0ff'], 0, 0, 0, [.9, .62, .9]], ['low', '#ffffff', .1, .3, .05, [.42, .07, .36]]]), { mat: shinyMat, snd: 'chime2', dust: '#d8f0ff', body: { slip: true, lin: .12, d: .1 } });
+  ball('candy', clay([['tube', '#fff0d5', 0, 0, 0, [.5, .21, .5], [Q, 0, 0]],
+    ...Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4;
+      return [pearl, i % 2 ? '#ef4556' : '#ffe5d1', Math.sin(a) * .257, Math.cos(a) * .257, 0, [.115, .235, .17], [0, 0, .38 - a]];
+    }), ['ring', '#cf264b', 0, 0, 0, [.443, .443, .64]], [pearl, '#f54e6b', 0, 0, 0, [.126, .126, .164]]], LOW), .5, { snd: 'plop', dust: '#ffc0d0' });
+  box('book', clay([['slab', '#f2e8cf', .03, 0, 0, [.6, .14, .77]],
+    ...LR.map(k => ['slab', '#fff', 0, k * .085, 0, [.62, .03, .82]]), ['slab', '#b8a6ac', -.269, 0, 0, [.082, .198, .81]],
+    ...LR.map(k => ['slab', '#f3c367', -.26, 0, k * .26, [.1, .2, .048]]),
+    ['slab', '#ebc073', .02, .101, 0, [.325, .01, .325], [0, .785, 0]], ['slab', '#ffe4ba', .23, 0, .386, [.1, .15, .03]]], LOW), { snd: 'step', dust: '#f2e8cf', tint: ['#a83a3a', '#3a5aa8', '#3a8a5a', '#8a5aa8'], body: { d: .2 } });
+  ball('egg', clay([[profile([[-.55, 0], [-.49, .24], [-.3, .393], [-.08, .432], [.21, .366], [.48, .201], [.55, 0]], 14), ['#5a4636', '#dab98f']], ...Array.from({ length: 14 }, (_, i) => { const y = 1 - i / 6.5, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4; return [bead, i % 2 ? '#926341' : '#ffe3a1', Math.sin(a) * r * .4, y * .52, Math.cos(a) * r * .39, .078]; })]), .46, { snd: 'crack2', dust: '#e6c8a0', body: { ang: 1.4, d: .2 } });
+  box('ice', clay([['slab', ['#6a9ac8', '#d8f0ff'], 0, 0, 0, [.9, .62, .9]], ['low', '#ffffff', .1, .3, .05, [.42, .07, .36]],
+    ...LR.map(k => ['slab', '#d7f9ff', k * .19, .04, .449, [.048, .386, .002], [0, 0, -.42]])]), { mat: shinyMat, snd: 'chime2', dust: '#d8f0ff', body: { slip: true, lin: .12, d: .1 } });
   return Object.assign(K, wareKinds());
 }
 export const TOYS = [['snow', 5, 12.6, .75], ['snow', -5.4, 13.6, .62], ['snow', -9.4, 1.8, .7], ['snow', 9, 2.4, .6], ['snow', -5, -14, .7], ['orb', 3.4, 6, 1], ['orb', -8.6, -9.4, 1.1], ['pawn', -9, 12.4, 1], ['horse', -17.6, 12.8, 1], ['pawn', -11.4, 5.2, 1], ['pot', -18.2, 2.6, .8], ['book', 4.6, -11.8, 1], ['book', 5.2, -11, 1], ['red', -3.4, 4.6, .9], ['candy', -2.2, 14.6, 1],
@@ -66,8 +82,24 @@ const post = (x, h = 2.5) => ['tube', ['#3a2a20', '#7a5a40'], x, h / 2, 0, [.08,
 
 export class Things {
   constructor(Y) {
-    this.Y = Y; const s = Y.scene, F = Y.phys, bell = clay([[new T.LatheGeometry(shell, 22), ['#7a5420', '#ecc05a'], 0, -.7, 0], ['ball', '#4a3014', 0, -.72, 0, .09]]), frame = clay([post(-.75), post(.75), ['tube', ['#3a2a20', '#7a5a40'], 0, 2.4, 0, [.07, 1.8, .07], [0, 0, Q]]]), cap = clay([['tube', ['#c9b494', '#f2e6cf'], 0, .16, 0, [.42, .32, .42]], ['half', ['#5a2f8a', '#b07ae0'], 0, .28, 0, [1.05, .5, 1.05]], ...[0, 1, 2, 3, 4, 5].map(i => ['ball', '#f0dcff', Math.sin(i * 1.05) * .66, .62, Math.cos(i * 1.05) * .66, [.13, .05, .13]])]), bowl = clay([['cup', ['#4a4854', '#8a8794'], 0, .55, 0, [.34, .7, .34]], ['disc', '#4a4854', 0, .08, 0, [.42, .16, .42]], ['ring', '#c9963a', 0, .9, 0, [.33, .33, .3], [Q, 0, 0]]]), box = clay([['slab', ['#6a2a24', '#b04a3a'], 0, .28, 0, [.9, .56, .6]], ['slab', '#e0b050', 0, .28, 0, [.92, .1, .62]], ...[-.27, 0, .27].flatMap((x, i) => [['tube', ['#d8485a', '#4a8ad8', '#e8c04a'][i], x, .74, 0, [.08, .5, .08]], ['cone', '#f4ece0', x, 1.08, 0, [.12, .2, .12]]])]);
-    const rack = clay([['disc', ['#4a4854', '#8a8794'], 0, .1, 0, [.8, .2, .8]], ['ring', '#c9963a', 0, .2, 0, [.68, .68, .4], [Q, 0, 0]]]), toy = {}, small = id => toy[id] ??= (g => { const s = size(g); return mid(g, 1.35 / Math.max(s.x * .8, s.y, s.z * .8)); })(clay(portrait(id), LOW));
+    this.Y = Y; const s = Y.scene, F = Y.phys, bell = clay([
+      [new T.LatheGeometry(shell, 18), ['#7a5420', '#ecc05a'], 0, -.7, 0], [pearl, '#5b3316', 0, -.735, 0, .096],
+      ['tube', brass, 0, -.043, 0, [.091, .15, .091]], ['tube', '#754020', 0, -.592, 0, [.354, .052, .354]],
+      ['disc', brass, 0, -.675, 0, [.42, .06, .42]], ...LR.map(k => ['gem', '#51deca', 0, -.422, k * .276, [.09, .13, .043]])], LOW),
+    frame = clay([post(-.75), post(.75), ['tube', ['#3a2a20', '#7a5a40'], 0, 2.4, 0, [.07, 1.8, .07], [0, 0, Q]],
+      ...LR.flatMap(k => [['cup', brass, k * .75, 2.39, 0, [.12, .22, .12]], ['slab', '#86532f', k * .55, 2.2, 0, [.082, .54, .09], [0, 0, k * .76]]])], LOW),
+    cap = clay([['cup', ['#c9b494', '#f2e6cf'], 0, .16, 0, [.42, .32, .42]],
+      ['disc', '#ffd7a1', 0, .265, 0, [.96, .1, .96]], [mushroom, ['#5a2f8a', '#cb8dff'], 0, .28, 0, [1.05, .5, 1.05]],
+      ...Array.from({ length: 8 }, (_, i) => [pearl, '#f0dcff', Math.sin(i * Q / 2) * .69, .631, Math.cos(i * Q / 2) * .69, [.125, .06, .125]]),
+      ...LR.map(k => ['slab', '#fff0a0', k * .14, .772, 0, [.112, .078, .44], [0, -k * .8, 0]])], LOW),
+    bowl = clay([['cup', ['#4a4854', '#8a8794'], 0, .55, 0, [.34, .7, .34]], ['disc', '#4a4854', 0, .08, 0, [.42, .16, .42]],
+      ['ring', '#c9963a', 0, .9, 0, [.33, .33, .3], [Q, 0, 0]], ['cup', brass, 0, .24, 0, [.284, .12, .284]],
+      ...Array.from({ length: 6 }, (_, i) => ['gem', '#efad43', Math.sin(i * 1.047) * .302, .63, Math.cos(i * 1.047) * .302, [.062, .156, .062]])], LOW),
+    box = clay([['slab', ['#6a2a24', '#b04a3a'], 0, .28, 0, [.9, .56, .6]], ['slab', '#e0b050', 0, .28, 0, [.92, .1, .62]], ...[-.27, 0, .27].flatMap((x, i) => [['tube', ['#d8485a', '#4a8ad8', '#e8c04a'][i], x, .74, 0, [.08, .5, .08]], ['cone', '#f4ece0', x, 1.08, 0, [.12, .2, .12]],
+      ['tube', brass, x, .86, 0, [.088, .072, .088]], ['gem', brass, x, .28, .317, [.083, .137, .038]]])], LOW);
+    const rack = clay([['disc', ['#4a4854', '#8a8794'], 0, .1, 0, [.8, .2, .8]], ['ring', '#c9963a', 0, .2, 0, [.68, .68, .4], [Q, 0, 0]],
+      ['disc', ['#253564', '#36549c'], 0, .2, 0, [.558, .046, .558]], ['star', '#ffe799', 0, .244, 0, [.414, .414, .091], [-Q, 0, 0]],
+      ...LR.map(k => ['gem', '#67ffeb', k * .677, .21, 0, [.091, .073, .124]])], LOW), toy = {}, small = id => toy[id] ??= (g => { const s = size(g); return mid(g, 1.35 / Math.max(s.x * .8, s.y, s.z * .8)); })(clay(portrait(id), LOW));
     const mesh = (g, x, y, z, ry = 0, k = 1, mat = clayMat) => { const o = new T.Mesh(g, mat); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(k); o.castShadow = o.receiveShadow = true; s.add(o); return o; };
     this.list = PLAY.map(([kind, x, z, i], n) => {
       if (kind === 'ride') for (let j = 1; j < 60 && F.busy(x, z, .9); j++) { x += Math.sin(j * 2.4) * .14 * j; z += Math.cos(j * 2.4) * .14 * j; } // занято: встаём рядом
@@ -112,7 +144,15 @@ export class Things {
 // Поезд: едет вокруг всего мира, стоит у перрона, свистит и пускает пар
 export class Train {
   constructor(Y) {
-    const wheel = (x, r = .42) => LR.map(s => ['tube', ['#1c1a20', '#5a5660'], x, r, s * .8, [r, .14, r], [Q, 0, 0]]), car = x => [['slab', ['#5a1c1c', '#a83a32'], x, 1.75, 0, [6.2, 2.1, 2.2]], ['slab', '#d8b05a', x, 1.05, 0, [6.24, .12, 2.24]], ['half', ['#2a2630', '#5a5660'], x, 2.75, 0, [3.15, .5, 1.15]], ['slab', '#1c1a20', x, .62, 0, [6, .24, 1.7]], ...[-2.2, -1.3, 1.3, 2.2].flatMap(o => wheel(x + o)), ['slab', '#1c1a20', x + 3.3, .7, 0, [.6, .14, .3]]], loco = [['tube', ['#5a1c1c', '#a83a32'], 9.6, 1.75, 0, [.82, 3.6, .82], [0, 0, Q]], ['ball', '#2a2630', 11.4, 1.75, 0, [.2, .78, .78]], ['slab', ['#5a1c1c', '#a83a32'], 7, 2.1, 0, [1.9, 2.5, 2.2]], ['slab', '#2a2630', 7, 3.42, 0, [2.3, .18, 2.5]], ['cup', '#2a2630', 10.7, 2.95, 0, [.3, .9, .3]], ['half', '#d8b05a', 9.3, 2.5, 0, [.32, .4, .32]], ['slab', '#1c1a20', 9, .72, 0, [5.2, .3, 1.7]], ['pyr', '#1c1a20', 11.9, .5, 0, [.7, .8, 1], [0, 0, -1.2]], ...[-1.9, -.7, .6].flatMap(o => wheel(9.2 + o, .58)), ...wheel(11.2, .36), ['ring', '#d8b05a', 11.5, 1.75, 0, [.5, .5, .4], [0, Q, 0]]];
+    const hub = new T.CylinderGeometry(1, 1, 1, 8), wheel = (x, r = .42) => LR.flatMap(s => [['tube', ['#1c1a20', '#5a5660'], x, r, s * .8, [r, .14, r], [Q, 0, 0]],
+      [hub, brass, x, r, s * .89, [r * .4, .07, r * .4], [Q, 0, 0]]]), car = x => [
+      ...LR.flatMap(k => [['slab', brass, x, 2.64, k * 1.105, [6.22, .083, .085]],
+        ...[-2.2, -1.1, 0, 1.1, 2.2].map(dx => ['slab', '#50242f', x + dx, 1.95, k * 1.103, [.854, .8, .042]]),
+        ...LR.map(e => ['slab', '#e2b570', x + e * 2.89, 1.7, k * 1.11, [.067, 1.59, .09]])]),['slab', ['#5a1c1c', '#a83a32'], x, 1.75, 0, [6.2, 2.1, 2.2]], ['slab', '#d8b05a', x, 1.05, 0, [6.24, .12, 2.24]], ['half', ['#2a2630', '#5a5660'], x, 2.75, 0, [3.15, .5, 1.15]], ['slab', '#1c1a20', x, .62, 0, [6, .24, 1.7]], ...[-2.2, -1.3, 1.3, 2.2].flatMap(o => wheel(x + o)), ['slab', '#1c1a20', x + 3.3, .7, 0, [.6, .14, .3]]], loco = [
+      ...[8.14, 9.95, 11.16].map(x => ['tube', brass, x, 1.75, 0, [.85, .096, .85], [0, 0, Q]]),
+      ...LR.flatMap(k => [['slab', brass, 8.55, .55, k * .97, [2.74, .093, .076]], ['slab', '#e3bc74', 7, 2.5, k * 1.105, [1.07, .8, .044]],
+        ['slab', '#46292b', 7, 1.37, k * 1.114, [1.36, .76, .051]], ['gem', '#ffd777', 7, 1.39, k * 1.15, [.36, .28, .046]]]),
+      ['disc', brass, 10.7, 3.38, 0, [.357, .12, .357]], ['tube', ['#5a1c1c', '#a83a32'], 9.6, 1.75, 0, [.82, 3.6, .82], [0, 0, Q]], ['ball', '#2a2630', 11.4, 1.75, 0, [.2, .78, .78]], ['slab', ['#5a1c1c', '#a83a32'], 7, 2.1, 0, [1.9, 2.5, 2.2]], ['slab', '#2a2630', 7, 3.42, 0, [2.3, .18, 2.5]], ['cup', '#2a2630', 10.7, 2.95, 0, [.3, .9, .3]], ['half', '#d8b05a', 9.3, 2.5, 0, [.32, .4, .32]], ['slab', '#1c1a20', 9, .72, 0, [5.2, .3, 1.7]], ['pyr', '#1c1a20', 11.9, .5, 0, [.7, .8, 1], [0, 0, -1.2]], ...[-1.9, -.7, .6].flatMap(o => wheel(9.2 + o, .58)), ...wheel(11.2, .36), ['ring', '#d8b05a', 11.5, 1.75, 0, [.5, .5, .4], [0, Q, 0]]];
     this.Y = Y; this.o = new T.Group(); const m = new T.Mesh(clay([...loco, ...car(2.6), ...car(-4.4), ...car(-11.4)], LOW), propMat); m.castShadow = m.receiveShadow = true; this.o.add(m); const w = [], win = (x, y, k) => LR.forEach(s => w.push(['slab', '#fff', x, y, s * 1.11, [k, .62, .04]])); for (const c of [2.6, -4.4, -11.4]) for (const i of [-2.2, -1.1, 0, 1.1, 2.2]) win(c + i, 1.95, .7); win(7, 2.5, .9); w.push(['ball', '#fff', 11.62, 1.75, 0, [.12, .3, .3]]); this.o.add(new T.Mesh(clay(w, LOW), new T.MeshBasicMaterial({ color: new T.Color('#ffc46a').multiplyScalar(1.25) }))); this.o.position.set(-47, .1, RAIL); Y.scene.add(this.o); this.t = 30; this.x = 0; this.stop = null;
   }
   // Две станции: Вокзал и Тбилиси. x = где поезд сейчас, v = скорость: разгон, ровный ход и торможение за время GO, потом стоянка STOP. stop = у какой станции стоит
