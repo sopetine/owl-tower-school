@@ -114,7 +114,15 @@ export class Hero {
   update(dt, v0 = 0, dir) {
     this.t += dt; const t = this.t; this.speed = damp(this.speed, v0, 12, dt); if (dir !== undefined) { const d = Math.atan2(Math.sin(dir - this.root.rotation.y), Math.cos(dir - this.root.rotation.y)); this.root.rotation.y += d * (1 - Math.exp(-11 * dt)); }
     if (this.shot && (this.shotEnd -= dt) < 0) { this.shot.fadeOut(.2); this.shot = null; } this.shotK = damp(this.shotK, this.shot && !this.half ? 1 : 0, 14, dt); if (this.robeSpin) this.cape.color.setHSL(t * .09 % 1, .78, .5);
-    const s = this.speed / this.L.scale, run = clamp((s - 2.6) / 2.2), walk = clamp(s / 1.2) * (1 - run), B = this.base, w = 1 - this.shotK, p = this.pose; let o = 1; for (const n in POSE) { const k = this.po[n] = p === n ? Math.min(1, (this.po[n] ?? 0) + dt * 7) : Math.max(0, (this.po[n] ?? 0) - dt * 7); B[POSE[n]].setEffectiveWeight(k * w); o -= k; } o = Math.max(0, o); for (const [n, k] of [['Idle', 1 - Math.max(run, walk)], ['Walking_A', walk], ['Running_A', run]]) B[n].setEffectiveWeight(k * w * o); B.Walking_A.setEffectiveTimeScale(clamp(s / 1.5, .7, 2)); B.Running_A.setEffectiveTimeScale(clamp(s / 4.4, .7, 1.6)); this.mix.update(dt);
+    const s = this.speed / this.L.scale, run = clamp((s - 2.6) / 2.2), moving = clamp(s / 1.2), walk = moving - run, B = this.base, w = 1 - this.shotK, p = this.pose; let o = 1; for (const n in POSE) { const k = this.po[n] = p === n ? Math.min(1, (this.po[n] ?? 0) + dt * 7) : Math.max(0, (this.po[n] ?? 0) - dt * 7); B[POSE[n]].setEffectiveWeight(k * w); o -= k; } o = Math.max(0, o); B.Idle.setEffectiveWeight((1 - moving) * w * o);
+    B.Walking_A.setEffectiveWeight(walk * w * o);
+    B.Running_A.setEffectiveWeight(run * w * o);
+    // В обоих клипах на нулевом кадре опускается одна и та же нога.
+    const step = this.clip.Walking_A.duration, stride = this.clip.Running_A.duration;
+    const cycles = (1 - run) * clamp(s / 1.5, .7, 1.42) / step + run * clamp(s / 4.4, 1, 1.6) / stride;
+    B.Walking_A.setEffectiveTimeScale(cycles * step);
+    B.Running_A.setEffectiveTimeScale(cycles * stride);
+    this.mix.update(dt);
     // lift = 1: обе руки подняты над головой
     this.up = damp(this.up ?? 0, this.lift ?? 0, 12, dt); if (this.up > .01) { this.root.updateWorldMatrix(true, false); this.root.getWorldQuaternion(qr); for (const s of ['L', 'R']) for (const [n, m] of [['upperarm', 'lowerarm'], ['lowerarm', 'hand']]) { const b = this.bone[n + s]; b.updateWorldMatrix(true, false); b.getWorldQuaternion(q); v.copy(this.bone[m + s].position).applyQuaternion(q).normalize(); q1.setFromUnitVectors(v, v1.set((s === 'L' ? 1 : -1) * (n[0] === 'u' ? .3 : .02), 1, .08).normalize().applyQuaternion(qr)); q1.slerp(NO, 1 - this.up).multiply(q); b.parent.getWorldQuaternion(q).invert(); b.quaternion.copy(q.multiply(q1)); } }
     // лицо: гримаса, моргание, речь, взгляд

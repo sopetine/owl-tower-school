@@ -172,7 +172,7 @@ export function plantDacha(Y, FUN) {
   // Лес: сосны с рыжими стволами, ели, берёзы. Ближе к горе всё в снегу
   const line0 = (x, z, [a, b, c, d]) => { const L = (c - a) ** 2 + (d - b) ** 2, t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / L); return Math.hypot(x - a - t * (c - a), z - b - t * (d - b)); }, spots = [[...HOME, 11], [375, 26, 8], [374, 38, 6], [390,-31,7], [382, 52, 6], [366, 66, 7], [...SAND, 9], [...ARBOR, 8], [404, 47, 4], [422, 35, 5], [443, 25, 4], [392, 58, 3], [...HEAP, 9], [426, -23, 8], [...NET, 9], [396, 89, 5], [364, 44, 9], [416, 56, 8], [430, 52, 8], [424, -156, 15], [392, -178, 6], [424, -176, 9], [...POND, 0], [...TARZAN, 5], [442, 50, 6], [384, 24, 4], ...FUN.flatMap(K => K.at.map(([a, b]) => [a, b, (K.clear ?? 2.4) + .8]))], tree = Array.from({ length: 4 }, (_, i) => clay(pine(9 + i * 1.2), LOW)), firs = [4.6, 6.4].map(h => clay(fir(h), LOW)), white = [4.6, 6.4].map(h => clay(fir(h, 1), LOW)), bir = clay(birch, LOW), old = [];
   for (let i = 0; i < 9000 && old.length < 950; i++) { const x = R(355, 471), z = R(-274, 124), h = lift(x, z), cold = snowy(z) > .1; if (lakeAt(x, z) < 1.2 && Math.hypot(x - ISLE[0], z - ISLE[1]) > 4.4 || creek(x, z) < 3.4 || OPEN.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) || Math.hypot(x - BANYA[0], z - BANYA[1]) < 7 || Math.hypot(x - POND[0], z - POND[1]) < POND[2] + 3 || Math.abs(x - RAIL_X) < 5.6 || Math.abs(z - STRIP[2]) < 8.4 && x > STRIP[0] - 8 && x < STRIP[1] + 8 || x > 384 && x < 426 && z < -174 || HALT.some(q => Math.abs(z - q) < 15 && x > 452) || PATHS.some(p => line0(x, z, p) < p[4] / 2 + 1.1) || spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r) || old.some(([a, b]) => Math.hypot(x - a, z - b) < 2.7) || x > 411 && x < 458 && z > 74 && z < 95) continue; const steep = Math.abs(lift(x + 1, z) - lift(x - 1, z)) + Math.abs(lift(x, z + 1) - lift(x, z - 1)); if (steep > 4.6) continue;
-    old.push([x, z]); const v = Math.floor(R(0, 100)); Y.leaf.add(cold ? white[v % 2] : v < 62 ? tree[v % 4] : v < 86 ? firs[v % 2] : bir, x, h - .1, z, R(0, 6), R(.85, 1.15)); post(x, z, .36); }
+    old.push([x, z]); const v = Math.floor(R(0, 100)); Y.leaf.add(cold ? white[v % 2] : v < 62 ? tree[v % 4] : v < 86 ? firs[v % 2] : bir, x, h - .1, z, R(0, 6), R(.85, 1.15), { sway: true }); post(x, z, .36); }
   // Подлесок: папоротник, черника, мухоморы, валуны во мху, пни, бурелом; на горе сугробы, льдины и заснеженные камни
   const L2 = p => clay(p, LOW), fern = L2([[foliage, ['#174526', '#528940'], 0, .187, 0, [.328, .323, .332]],
     ...fronds(.416, 8, .95, ['#1b5f35', '#92cf5a'], .6)]);
@@ -206,7 +206,7 @@ export function plantDacha(Y, FUN) {
   const icicle = L2(round(5, (i, a) => [['pyr', ['#4389c9', '#f0ffff'], Math.sin(a) * .5, .8 + i % 3 * .3, Math.cos(a) * .5, [.28, 1.6 + i % 3 * .6, .28], [.25, a, 0, 'YXZ']],
     ['gem', ['#497fba', '#acebff'], Math.sin(a) * .31, .36, Math.cos(a) * .31, [.174, .535, .187], [.247, a, 0, 'YXZ']]])), low = [];
   for (let i = 0; i < 7000 && low.length < 1300; i++) { const x = R(354, 471), z = R(-274, 124), cold = snowy(z) > .1; if (lakeAt(x, z) < 1.16 && Math.hypot(x - ISLE[0], z - ISLE[1]) > 5 || creek(x, z) < 2.4 || Math.hypot(x - POND[0], z - POND[1]) < POND[2] + 1.6 || Math.abs(x - RAIL_X) < 4 || HALT.some(q => Math.abs(z - q) < 15 && x > 452) || Math.abs(z - STRIP[2]) < 7.6 && x > STRIP[0] - 4 && x < STRIP[1] + 4 || x > 385 && x < 425 && z < -172 || PATHS.some(p => line0(x, z, p) < p[4] / 2 + .8) || Math.hypot(x - HOME[0], z - HOME[1]) < 9 || Math.hypot(x - BANYA[0], z - BANYA[1]) < 5 || OPEN.some(([a, b, r]) => Math.hypot(x - a, z - b) < r - 1.4) || x > 401 && x < 450 && z > 10 && z < 72 && i % 3) continue;
-    low.push(1); const v = Math.floor(R(0, 100)), big = cold ? v < 45 : v >= 66 && v < 84; if (big && old.some(([a, b]) => Math.hypot(x - a, z - b) < 1.6)) continue; const o = cold ? v < 22 ? snowrock : v < 45 ? icicle : drift : v < 30 ? fern : v < 44 ? berry : v < 54 ? daisy : v < 66 ? amanita : v < 75 ? boulder : v < 80 ? stump : v < 84 ? fallen : daisy, k = R(.8, 1.35); Y.leaf.add(o, x, lift(x, z) - .05, z, R(0, 6), k); if (big) post(x, z, k * (o === fallen ? .5 : .9)); }
+    low.push(1); const v = Math.floor(R(0, 100)), big = cold ? v < 45 : v >= 66 && v < 84; if (big && old.some(([a, b]) => Math.hypot(x - a, z - b) < 1.6)) continue; const o = cold ? v < 22 ? snowrock : v < 45 ? icicle : drift : v < 30 ? fern : v < 44 ? berry : v < 54 ? daisy : v < 66 ? amanita : v < 75 ? boulder : v < 80 ? stump : v < 84 ? fallen : daisy, k = R(.8, 1.35); Y.leaf.add(o, x, lift(x, z) - .05, z, R(0, 6), k, { sway: !cold && !big && 'grass' }); if (big) post(x, z, k * (o === fallen ? .5 : .9)); }
   // Баня у озера и пристань острова
   put(g('banya', [...lodge(['#8a4a2a', '#d89a60']), ['tube', IRON, 1.6, 6, -.6, [.2, 2, .2]], ...line(3, i => [['tube', WOODY, -2.4 + i * .5, .9, 2.7, [.05, 1.2, .05], [.2, 0, .1]], ['low', ['#3a7a34', '#8ac85a'], -2.4 + i * .5, 1.6, 2.6, [.24, .5, .2]]])]), ...BANYA, Q); box(...BANYA, 2.4, 2.9);
   put(g('mayak', [['tube', WHITE, 0, 1.6, 0, [.8, 3.2, .8]], ['tube', ['#c83a3a', '#ff7a6a'], 0, 1.7, 0, [.82, .7, .82]], ['disc', IRON, 0, 3.3, 0, [1, .16, 1]], ['ball', WARM, 0, 3.8, 0, .5], ['cone', ['#c83a3a', '#ff7a6a'], 0, 4.6, 0, [.8, .8, .8]]]), ISLE[0] - 1.4, ISLE[1] - 1.6); post(ISLE[0] - 1.4, ISLE[1] - 1.6, .9);
@@ -228,7 +228,7 @@ export function plantDacha(Y, FUN) {
       for(let j=0;j<3;j++) {
         const l=side*(w*.5+R(.4,1.85)), X=x+(u-x)*k-Math.sin(a)*l+R(-.48,.48), Z=z+(v-z)*k+Math.cos(a)*l+R(-.48,.48);
         if(lift(X,Z)<.3 || X>408 && X<440 && Z< -26 && Z> -46) continue;
-        Y.leaf.add(j===1 && i%3===0?spray:sedge,X,lift(X,Z)-.04,Z,i,R(.66,1.32));
+        Y.leaf.add(j===1 && i%3===0?spray:sedge,X,lift(X,Z)-.04,Z,i,R(.66,1.32),{sway:'grass'});
       }
     }
   }
@@ -236,7 +236,7 @@ export function plantDacha(Y, FUN) {
     const a=i*.114, x=408+Math.sin(a)*36, z=-84+Math.cos(a)*39;
     if(z> -55 || Math.abs(x-377)<3 || Math.abs(x-400)<3) continue;
     put(bank,x,z,a,R(.52,1.3));
-    for(let j=0;j<4;j++) Y.leaf.add(sedge,x+j*.32,lift(x+j*.32,z)-.06,z,a,1.64);
+    for(let j=0;j<4;j++) Y.leaf.add(sedge,x+j*.32,lift(x+j*.32,z)-.06,z,a,1.64,{sway:'grass'});
   }
   Y.dachaTrees = old.length; M.build(s);
 }

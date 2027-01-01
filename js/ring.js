@@ -155,7 +155,7 @@ export function plant(Y, { lit, lightMat }) {
   const { F, scene: s, blobs, field, leaf, lite } = Y; let sd = 41; const R = (a = 0, b = 1) => a + (b - a) * ((sd = sd * 16807 % 2147483647) / 2147483647), G = {};
   const set = (id, x, z, ry, k, sink = 0) => {
     const D = KIND[id], y = lift(x, z) - sink + (D.up ? R(...D.up) * Math.max(1, k * .8) : 0), tint = D.dye ? D.dye[Math.floor(R(0, D.dye.length))] : '#fff';
-    if (D.model) { const it = field.add(D.model[Math.floor(R(0, 3))], x, y - .05, z, ry, k); Y.trees.push(it); } else { G[id] ??= [D.p && clay(D.p, LOW), D.l && lit(D.l)]; const [p, l] = G[id]; const a = p && leaf.add(p, x, y, z, ry, k, { tint }), c = l && lite.add(l, x, y, z, ry, k); (Y.plants ??= []).push({ id, x, z, a, c, r: (D.r || .45) * k + .75, k, dye: tint, t: 0 }); }
+    if (D.model) { const it = field.add(D.model[Math.floor(R(0, 3))], x, y - .05, z, ry, k); Y.trees.push(it); } else { G[id] ??= [D.p && clay(D.p, LOW), D.l && lit(D.l)]; const [p, l] = G[id]; const a = p && leaf.add(p, x, y, z, ry, k, { tint, sway: ['weed', 'anemone', 'fern', 'bloom', 'caps', 'shroom'].includes(id) ? 'grass' : id === 'palm' }), c = l && lite.add(l, x, y, z, ry, k); (Y.plants ??= []).push({ id, x, z, a, c, r: (D.r || .45) * k + .75, k, dye: tint, t: 0 }); }
     if (D.r) { F.post(x, z, D.r * k); blobs.push([x, z, D.r * k * 1.9 + .3, .6]); } else if (D.up) blobs.push([x, z, k * 1.6, .35]);
   };
   // Посадка: случайное место, дорога и мир под ним решают, что вырастет

@@ -30,7 +30,7 @@ export function mistMaterial({ clearView = false, ...options }) {
     }`;
   return new T.ShaderMaterial({ ...options, uniforms, fragmentShader, fog: true });
 }
-export const env = { mist: { value: new T.Vector4() }, t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: new T.Vector2() }, hill: { value: null }, hs: { value: 0 }, up: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, bend: { value: new T.Vector2() } };
+export const env = { mist: { value: new T.Vector4() }, t: { value: 0 }, snow: { value: 1 }, rim: { value: new T.Color('#9fb4ff') }, nz: { value: null }, lm: { value: null }, ls: { value: new T.Vector2() }, hill: { value: null }, hs: { value: 0 }, up: { value: 0 }, see: { value: new T.Vector4() }, me: { value: new T.Vector3() }, foot: { value: null }, bend: { value: new T.Vector2() } };
 // Изгиб мира (игра-бег): чем дальше вещь, тем сильнее её уводит по bend. В остальных сценах bend = 0
 export const BEND = '#include <project_vertex>\n float bz = max(0., -mvPosition.z - 9.); mvPosition.xy += uBend * bz * bz; gl_Position = projectionMatrix * mvPosition;', bend = m => { m.onBeforeCompile = s => { s.uniforms.uBend = env.bend; s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>', BEND); }; return m; };
 
@@ -107,10 +107,39 @@ export function geo(name) { const s = parts[name]; if (!s) throw new Error('Не
 
 // tint = цвет и тень вершины; lit = запечённый свет фонарей; снег ложится на всё, что смотрит вверх; grain = сила фактуры.
 // limb = суставы: ноги, руки, крылья, хвост и голову качает сам шейдер (см. crowd.js)
-const JOINT = `attribute vec4 limb, anim; vec3 jAt; mat3 jR;
-  void joint(){ float k = floor(limb.w + .02), s = sin(anim.x), a = 0.; jAt = limb.xyz; jR = mat3(1.); if (k < .5) return;
-    if (k < 4.5) a = k < 1.5 ? s * .75 * anim.y : k < 2.5 ? -s * .75 * anim.y : k < 3.5 ? -s * .6 * anim.y - anim.w * 2.5 : s * .6 * anim.y; else if (k < 6.5) a = (k < 5.5 ? 1. : -1.) * (s * .75 * anim.y + .15); else if (k < 7.5) a = sin(anim.x * .5) * .45; else a = anim.z;
-    float c = cos(a); s = sin(a); jR = k < 4.5 ? mat3(1., 0., 0., 0., c, s, 0., -s, c) : k < 6.5 ? mat3(c, s, 0., -s, c, 0., 0., 0., 1.) : mat3(c, 0., -s, 0., 1., 0., s, 0., c); }\n`;
+const JOINT = `attribute vec4 limb, anim; vec3 jAt; mat3 jR; float jLift;
+  void joint(){
+    float k = floor(limb.w + .02);
+    jAt = limb.xyz; jR = mat3(1.); jLift = 0.;
+    if (k < .5) return;
+    float a;
+    if (k < 4.5) {
+      float side = (k < 1.5 || k > 3.5) ? 1. : -1.;
+      float swing = side * sin(anim.x) * anim.y;
+      if (k < 2.5) {
+        a = .75 * swing;
+        // Опорная стопа остаётся у земли, свободная приподнимается при переносе вперёд.
+        float forward = max(0., -side * cos(anim.x));
+        float below = clamp((jAt.y - position.y) / max(.1, jAt.y), 0., 1.);
+        jLift = below * min(.95, jAt.y) * (forward * forward * .2 * anim.y - .4 * a * a);
+      } else a = swing * .59 - (k < 3.5 ? max(anim.w, 0.) * 2.5 : 0.);
+      float c = cos(a), s = sin(a);
+      jR = mat3(1., 0., 0., 0., c, s, 0., -s, c);
+    } else if (k < 6.5) {
+      // Быстрый взмах вниз и более плавное возвращение.
+      a = (k < 5.5 ? 1. : -1.) * (sin(anim.x) * (.76 + .16 * cos(anim.x)) * anim.y + .15);
+      float c = cos(a), s = sin(a);
+      jR = mat3(c, s, 0., -s, c, 0., 0., 0., 1.);
+    } else {
+      a = k < 7.5 ? sin(anim.x * .5 + uGust * 1.7) * (.29 + .15 * anim.y) : anim.z;
+      float c = cos(a), s = sin(a);
+      jR = mat3(c, 0., -s, 0., 1., 0., s, 0., c);
+      if (k > 7.5 && anim.w < 0.) {
+        c = cos(anim.w); s = -sin(anim.w);
+        jR *= mat3(1., 0., 0., 0., c, s, 0., -s, c);
+      }
+    }
+  }\n`;
 // Дымка у земли: один рисунок на дорожках и предметах, плавно движется вместе с ветром.
 export function groundMist(position, noise) {
   return `
@@ -148,14 +177,28 @@ export function windowGlass(light) {
 }
 export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = false, see = false, wind = false } = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uMist: env.mist, uGust: env.t, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
-    s.vertexShader = (see ? 'uniform float uGust; uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(s.uniforms, { uMist: env.mist, uGust: env.t, uFoot: env.foot, uSnow: env.snow, uRim: env.rim, uNz: env.nz, uLM: env.lm, uLS: env.ls, uUp: env.up, uSee: env.see, uMe: env.me, uBend: env.bend }); if (limb) s.vertexShader = JOINT + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n joint(); objectNormal = jR * objectNormal;').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = jR * (transformed - jAt) + jAt; transformed.y += jLift;\n#ifdef USE_INSTANCING_COLOR\n vColor.rgb = mix(vec3(1.), vColor.rgb, step(.3, fract(limb.w + .02)));\n#endif');
+    s.vertexShader = (wind || limb ? 'uniform float uGust; ' : '') + (wind === 'grass' ? 'uniform vec4 uFoot; ' : '') + (see ? 'uniform vec3 uMe; varying float vHide; ' : '') + 'uniform vec2 uBend; attribute vec4 tint; varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON;' + (lit ? 'attribute vec4 lit; varying vec3 vLit;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vOP = position; vON = normal;
       vTint = vec4(pow(tint.rgb, vec3(2.2)), tint.a); mat4 wm = modelMatrix;
       #ifdef USE_INSTANCING
         wm = modelMatrix * instanceMatrix;
       #endif
-      ${wind ? 'transformed.x += .017 * max(position.y, 0.) * sin(uGust * 1.4 + wm[3].x * .42 + wm[3].z * .28);' : ''}
+      ${wind ? `
+        float h = max(position.y, 0.);
+        vec2 root = wm[3].xz;
+        float gust = sin(uGust * 1.32 - dot(root, vec2(.41, .22)));
+        float flutter = sin(uGust * 2.7 - dot(root, vec2(.83, .51)) + h * .68);
+        vec2 drift = vec2(.022 * gust + .009 * flutter, .014 * gust - .008 * flutter);
+        ${wind === 'grass' ? `
+          vec2 away = (root - uFoot.xy) / max(.45, uFoot.z);
+          float touch = uFoot.w * (1. - smoothstep(.04, 1.82, dot(away, away)));
+          drift = drift * 2.7 + away * touch * .74;
+          transformed.y -= h * touch * .22;
+        ` : 'drift *= smoothstep(.05, 1.8, h);'}
+        // Один ветер для всех растений, независимо от разворота модели.
+        transformed.xz += h * vec2(dot(wm[0].xz, drift), dot(wm[2].xz, drift)) * inversesqrt(max(.01, dot(wm[0].xz, wm[0].xz)));
+      ` : ''}
       ${see ? hideVertex : ''} vWN = mat3(wm) * objectNormal; vWP = (wm * vec4(transformed, 1.)).xyz; ${lit ? 'vLit = lit.rgb * lit.rgb * 5.;' : ''}`).replace('#include <project_vertex>', BEND);
     s.fragmentShader = (see ? 'varying float vHide; ' : '') + 'varying vec4 vTint; varying vec3 vWN, vWP, vOP, vON; uniform float uSnow, uUp; uniform vec2 uLS; uniform vec4 uSee, uMist; uniform vec3 uRim; uniform sampler2D uNz, uLM;' + (lit ? 'varying vec3 vLit;' : '') + '\n' + s.fragmentShader
       .replace('#include <fog_fragment>', groundMist('vWP', 'uNz'))
@@ -174,9 +217,12 @@ export function dress(m, { snow = 0, rim = .5, lit = false, grain = 1, limb = fa
   m.customProgramCacheKey = () => `dress${[snow, rim, lit, grain, limb, see, wind]}`; return m;
 }
 export const propMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, lit: true });
-export const leafMat = dress(new T.MeshLambertMaterial(), { rim: .3, see: true, wind: true }); // деревья без снега: тоже пропускают взгляд к герою
+// Неподвижные опоры, деревья и мягкие растения остаются в своих группах экземпляров.
+const fieldMat = (snow, wind = false) => dress(new T.MeshLambertMaterial(), { snow, rim: snow ? .22 : .3, see: true, wind });
+export const leafMat = fieldMat(0);
+const branches = fieldMat(0, true), needles = fieldMat(1, true), grass = fieldMat(0, 'grass'), winterGrass = fieldMat(1, 'grass');
 export const inMat = dress(new T.MeshLambertMaterial(), { rim: .16, lit: true });   // то же без снега, для помещений
-export const woodMat = dress(new T.MeshLambertMaterial(), { snow: 1, rim: .22, see: true, wind: true }); // ели: пропускают взгляд к герою
+export const woodMat = fieldMat(1);
 export const clayMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55 });
 export const wallMat = dress(new T.MeshStandardMaterial({ roughness: .62 }), { rim: .55, see: true }); // дома в тесных улицах: крыша перед героем просвечивает
 export const shinyMat = dress(new T.MeshStandardMaterial({ roughness: .22, metalness: .1 }), { rim: .8 });
@@ -187,14 +233,18 @@ function crown(what, g, x, y, z, s, sy, rx, rz) { if (rx || rz) return; g.boundi
 // Поле одинаковых вещей (ели, грибы, заборы): рисуются только те, что попадают в прямоугольник вокруг героя
 export class Field {
   constructor(scene, mat = woodMat) { Object.assign(this, { scene, mat, kinds: new Map() }); }
-  add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint = '#fff' } = {}) {
-    const g = typeof what === 'string' ? geo(what) : what; crown(what, g, x, y, z, s, sy, rx, rz); if (!this.kinds.has(g)) this.kinds.set(g, { list: [] });
+  add(what, x, y, z, ry = 0, s = 1, { rx = 0, rz = 0, sy, tint = '#fff', sway = typeof what === 'string' && what.startsWith('tree_') } = {}) {
+    const g = typeof what === 'string' ? geo(what) : what; crown(what, g, x, y, z, s, sy, rx, rz); if (!this.kinds.has(g)) {
+      const snow = this.mat === woodMat;
+      const mat = !sway ? this.mat : sway === 'grass' ? (snow ? winterGrass : grass) : (snow ? needles : branches);
+      this.kinds.set(g, { list: [], mat });
+    }
     const it = { x, z, m: new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')), new T.Vector3(s, sy ?? s, s)), c: new T.Color(tint) }; this.kinds.get(g).list.push(it); return it;
   }
   // round = мир без края: берётся ближайшая копия каждой вещи
   near(x0, z0, x1, z1, max = 260, round = false) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (const [g, k] of this.kinds) {
-      if (!k.o) { k.o = new T.InstancedMesh(g, this.mat, Math.min(k.list.length, max)); k.o.setColorAt(0, k.list[0].c); k.o.castShadow = k.o.receiveShadow = true; k.o.frustumCulled = false; this.scene.add(k.o); }
+      if (!k.o) { k.o = new T.InstancedMesh(g, k.mat, Math.min(k.list.length, max)); k.o.setColorAt(0, k.list[0].c); k.o.castShadow = k.o.receiveShadow = true; k.o.frustumCulled = false; this.scene.add(k.o); }
       let n = 0; for (const i of k.list) { const x = i.ax = round ? near(i.x, cx) : i.x, z = i.az = round ? nearZ(i.z, cz) : i.z; if (x < x0 || x > x1 || z < z0 || z > z1 || n >= k.o.instanceMatrix.count) { i.slot = -1; continue; } k.o.setMatrixAt(i.slot = n, i.m); const a = k.o.instanceMatrix.array; a[n * 16 + 12] += x - i.x; a[n * 16 + 14] += z - i.z; k.o.setColorAt(n++, i.c); } k.o.count = n; k.o.visible = n > 0; k.o.instanceMatrix.needsUpdate = k.o.instanceColor.needsUpdate = true;
     }
   }
