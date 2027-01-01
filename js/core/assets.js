@@ -10,9 +10,11 @@ export const unzip = async u => { const r = await fetch(u + '.gz'); if (!r.ok) t
 export const loadGLB = async u => new GLTFLoader().parseAsync(await unzip(u), '');
 // see = где на экране герой: ели перед ним становятся прозрачными; nz = шум для фактуры, lm = карта света двора (её видят все предметы), ls = 1 / размер карты по x и z, 0 = карты нет; hill = высоты холмов (hs = 1, когда они есть), up = высота земли под героем
 // Вода, лучи и световые вывески исчезают вместе с поверхностью под ними.
-export function mistMaterial(options) {
+export function mistMaterial({ clearView = false, ...options }) {
   const uniforms = { ...T.UniformsUtils.clone(T.UniformsLib.fog), ...options.uniforms };
+  if (clearView) uniforms.uSee = env.see;
   const fragmentShader = `uniform float fogNear, fogFar;
+    ${clearView ? 'uniform vec4 uSee;' : ''}
     #define main paintSurface
     ${options.fragmentShader}
     #undef main
@@ -21,6 +23,10 @@ export function mistMaterial(options) {
       if (haze >= 1.) discard;
       paintSurface();
       gl_FragColor.a *= 1. - haze;
+      ${clearView ? `if (uSee.w > 0. && 1. / gl_FragCoord.w < uSee.z - 1.) {
+        float r = length(gl_FragCoord.xy - uSee.xy) / uSee.w;
+        gl_FragColor.a *= mix(.05, 1., smoothstep(.48, 1.22, r));
+      }` : ''}
     }`;
   return new T.ShaderMaterial({ ...options, uniforms, fragmentShader, fog: true });
 }
@@ -121,7 +127,7 @@ export function groundMist(position, noise) {
     #include <fog_fragment>`;
 }
 const hideVertex = 'vec2 right = vec2(viewMatrix[0].x, viewMatrix[2].x), delta = wm[3].xz - uMe.xy; vec2 io = vec2(dot(delta, right), dot(delta, vec2(-right.y, right.x))); vHide = uMe.z * (1. - smoothstep(5.5, 7., io.y)) * smoothstep(-.1, .7, io.y) * (1. - smoothstep(2.4, 3.6, abs(io.x))) * .8;';
-const hideFragment = 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > (.14 + e) * smoothstep(.34, .56, vViewPosition.z / uSee.z)) discard; }';
+export const hideFragment = 'if (uSee.w > 0. && vViewPosition.z < uSee.z - 1.5) { float e = min(smoothstep(uSee.w * .5, uSee.w, length(gl_FragCoord.xy - uSee.xy)), 1. - vHide); vec2 b = floor(mod(gl_FragCoord.xy, 4.)); if (fract(b.x * .5 + b.y * .25 + floor(b.x * .5) * .125 + floor(b.y * .5) * .0625 + .03) > (.14 + e) * smoothstep(.34, .56, vViewPosition.z / uSee.z)) discard; }';
 
 // Светящиеся окна исчезают вместе с фасадом между камерой и героем.
 export function windowGlass(light) {

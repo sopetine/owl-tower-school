@@ -1,7 +1,7 @@
 // Анталия: солнечный берег на всю восточную полосу мира (400 метров, замкнут в кольцо). Здесь рельеф, море, дороги и постройки.
 // Сценарий и карта районов: tools/guide/plan-antalya.md. coast(z) = где кончается берег, TRAIL = ровные места и тропы [x1, z1, высота, x2, z2, высота, полуширина].
 import { hipTiles } from './core/architecture.js';
-import { bead, petal } from './core/forms.js';
+import { outcrop, bead, petal } from './core/forms.js';
 import { bark, twig, foliage, spike, fronds, kelp, bloom } from './core/flora.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { mistMaterial, env, Batch, wallMat } from './core/assets.js';
@@ -66,22 +66,49 @@ export const ANTALYA = {
 const C = Object.fromEntries(Object.entries({ pebble: '#d8d0c0', sand: '#f8dc9c', wet: '#a89878', grass: '#8cb452', pine: '#5a8a46', rock: '#d0c4b0', stone: '#e8d8b8', seabed: '#e8dcb0', deep: '#6a9aa8', weed: '#4a8a6a' }).map(([k, v]) => [k, new T.Color(v)]));
 
 // ——— Море: одна плоскость вокруг героя. Глубину берёт из рельефа: мелко = бирюза и пена, глубоко = синева
-const seaMat = mistMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: env.hill, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') }, lakeLight: { value: new T.Color('#e0f0ff') }, dusk: {value:0} },
-  vertexShader: `varying vec3 w; uniform float t; uniform vec2 uBend; void main(){ vec4 p = modelMatrix * vec4(position, 1.); p.y += sin(p.x * .35 + t * 1.1) * .07 + sin(p.z * .27 - t * .9 + p.x * .1) * .08; w = p.xyz; vec4 m = viewMatrix * p; float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m; }`,
-  fragmentShader: `varying vec3 w; uniform float t; uniform sampler2D n, tH; uniform vec3 fogC, lakeLight; uniform float dusk;
-  void main(){ vec2 q = mod(w.xz + vec2(75., 275.), vec2(810., 400.)); if (q.x < 300.) discard; float d = w.y - texture2D(tH, (q + .5) / vec2(810., 400.)).a; if (d < -.02) discard; vec4 a = texture2D(n, w.xz * .045 + t * vec2(.009, .012)), b = texture2D(n, w.xz * .15 - t * vec2(.022, .016) + a.rg * .08), e = texture2D(n, w.xz * .42 + t * vec2(-.03, .04));
-    vec3 V = normalize(cameraPosition - w), N = normalize(vec3((a.r - .5) * .6 + (b.r - .5) * .6 + (e.r - .5) * .25, 1., (a.g - .5) * .6 + (b.g - .5) * .6 + (e.g - .5) * .25)); float fr = pow(1. - max(dot(N, V), 0.), 4.), lk = step(424., q.x), sd = d * 6.2;
-    vec3 c = mix(vec3(.1, .66, .68), vec3(.0, .36, .6), smoothstep(.1, 1.5, d)); c = mix(c, vec3(.0, .1, .36), smoothstep(1.2, 5.5, d)); c = mix(c, mix(vec3(.2, .6, .8), vec3(.02, .26, .62), smoothstep(.1, 2.6, d)), lk);
-    c *= .86 + b.b * .3; c = mix(c, vec3(.4, .72, 1.), fr * .3); vec3 L = normalize(vec3(-.4, .6, -.6)); float sp = max(dot(reflect(-L, N), V), 0.); c += vec3(1.2, 1.1, .85) * (pow(sp, 260.) * .35 + smoothstep(.8, .92, e.b) * pow(sp, 24.) * .5);
-    float ph = sd * .62 + t * .95 + a.b * 7., cr = smoothstep(.72, .98, sin(ph)) * smoothstep(9., 2.5, sd) * smoothstep(.3, .62, b.g + .12), ed = .05 + .05 * sin(t * .95 + a.b * 7.), f = smoothstep(ed + .08, ed, d) * .85 + cr * .55 + smoothstep(.79, .87, a.b * .55 + b.b * .5) * smoothstep(1.6, 4., d) * .3; f *= mix(1., .3, lk); c = mix(c, vec3(1.), clamp(f, 0., .92));
-    if (lk > .5) {
+const seaMat = mistMaterial({ transparent: true, side: T.DoubleSide, uniforms: { t: env.t, n: env.nz, tH: { value: null }, uBend: env.bend, fogC: { value: new T.Color('#a8d8f0') }, lakeLight: { value: new T.Color('#e0f0ff') }, dusk: {value:0} },
+  vertexShader: `varying vec3 w; uniform float t; uniform vec2 uBend; void main(){ vec4 p = modelMatrix * vec4(position, 1.); p.y += sin(p.x * .35 + t * 1.1) * .07 + sin(p.z * (17. * 6.2831853 / 400.) - t * .9 + p.x * .1) * .08; w = p.xyz; vec4 m = viewMatrix * p; float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m; }`,
+  fragmentShader: `varying vec3 w; uniform float t, dusk; uniform sampler2D n, tH; uniform vec3 fogC, lakeLight, skyLow, skyMid;
+  void main(){
+    vec2 q = mod(w.xz + vec2(75., 275.), vec2(810., 400.));
+    float x = q.x - 75.;
+    if (x < 230. || x > 471. || (x > 342. && x < 355.)) discard;
+    float d = w.y - texture2D(tH, (q + .5) / vec2(810., 400.)).a;
+    if (d < -.02) discard;
+    float lake = step(350., x);
+    vec4 a = texture2D(n, w.xz * .045 + t * vec2(.009, .012));
+    vec4 b = texture2D(n, w.xz * .15 - t * vec2(.022, .016) + a.rg * .08);
+    vec4 e = texture2D(n, w.xz * .42 + t * vec2(-.03, .04));
+    vec3 V = normalize(cameraPosition - w);
+    vec2 slope = ((a.rg + b.rg - 1.) * .53 + (e.rg - .5) * .23) * (1. - .48 * lake);
+    vec3 N = normalize(vec3(slope.x, 1., slope.y));
+    float fr = pow(1. - clamp(dot(N, V), 0., 1.), 4.);
+    // На мели видно дно, у свала цвет воды быстро меняется.
+    vec3 shallows = mix(vec3(.12,.76,.68), vec3(.18,.52,.43), lake);
+    vec3 deep = mix(vec3(.012,.115,.355), vec3(.025,.135,.205), lake);
+    vec3 c = mix(shallows, vec3(.025,.435,.615), smoothstep(.1, 1.8, d) * (1. - .72 * lake));
+    c = mix(c, deep, smoothstep(.95, 6.2 - 2. * lake, d + .32 * (a.g - .5)));
+    c *= .85 + b.b * .31;
+    vec3 sky = mix(skyMid, skyLow, smoothstep(.06, .86, 1. - V.y + slope.y));
+    c = mix(c, sky, .08 + .58 * fr);
+    float sp = max(dot(reflect(normalize(vec3(.4, -.6, .6)), N), V), 0.);
+    c += vec3(1.2,1.1,.85) * (pow(sp, 180.) * .32 + smoothstep(.75,.9,e.b) * pow(sp, 24.) * .56);
+    // На пляже прибой движется к берегу. В озере остаётся узкая рябь.
+    float phase = d * 4.6 + t * 1.35 + a.b * 4.4;
+    float lace = smoothstep(.36,.67, b.g * .65 + e.b * .35);
+    float edge = 1. - smoothstep(.015, .17, d + .09 * (b.b - .5));
+    float wave = smoothstep(.53, .985, sin(phase)) * (1. - smoothstep(.16, 1.54, d));
+    float foam = (edge * (.45 + .48 * lace) + wave * (.1 + .64 * lace)) * (1. - .8 * lake);
+    c = mix(c, vec3(.91,1.,.99), min(foam, .95));
+    if (lake > .5) {
       float path = 1. - smoothstep(.04,.42,abs(V.x + .13 + N.x*.42));
-      c = mix(c*vec3(.56,.91,.87),lakeLight,.14+.32*fr);
-      c *= .55+.55*lakeLight;
+      c *= .47 + .63 * lakeLight;
       c += vec3(1.,.51,.16)*dusk*path*path*(.15+.9*smoothstep(.5,.74,b.b));
       c += vec3(.83,.97,1.)*smoothstep(.79,.93,e.g)*smoothstep(.58,.8,b.g)*.76;
     }
-    c = mix(c, mix(fogC,lakeLight,lk), smoothstep(55., 150., distance(cameraPosition, w))); gl_FragColor = vec4(c, clamp(mix(.22, .95, smoothstep(0., 1.5, d)) + f * .7 + fr * .2, 0., .97)); }` });
+    c = mix(c, mix(fogC,lakeLight,lake), smoothstep(55., 150., distance(cameraPosition, w)));
+    gl_FragColor = vec4(c, min(.97, .22 + .73 * smoothstep(0., 2.45, d) + foam * .79 + fr * .42));
+  }` });
 export function shoreMap() { const a = new Uint16Array(SZ * 2), F = T.DataUtils.toHalfFloat; for (let i = 0; i < SZ; i++) { a[i * 2] = F(coast(EZ + i + .5) - 285); a[i * 2 + 1] = F(lane(EZ + i + .5)); } const t = new T.DataTexture(a, SZ, 1, T.RGFormat, T.HalfFloatType); t.wrapS = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 // ——— Постройки. Образцы: фото набережной Коньяалты (белые беседки, ряды пальм, деревянные бары, велосипеды у перил)
 const Q = PI / 2, LR = [-1, 1], WHITE = ['#c8c8c4', '#ffffff'], WOOD = ['#8a5a34', '#d8a870'], IRON = ['#2a3038', '#6a7480'], ROCK = ['#a08468', '#e8d4b4'], TILE = ['#a83a22', '#f0805a'], GREEN = ['#2a6a34', '#8ac85a'], GLASS = ['#4a90b8', '#c8f0ff'], RAIN = ['#ff5a6a', '#ffa03a', '#ffe04a', '#4ad08a', '#3ab0ff', '#8a7aff', '#ff7ad0'];
@@ -135,7 +162,7 @@ const pine = [[bark, WOOD, 0, 1.54, 0, [.178, 3.28, .178]],
   ...round(4, (i, a) => [[twig, WOOD, Math.sin(a) * .48, 2.96, Math.cos(a) * .48, [.098, 1.52, .098], [.73, a, 0, 'YXZ']],
     [foliage, ['#235536', '#78b450'], Math.sin(a) * .77, 3.503 + i % 2 * .34, Math.cos(a) * .77, [.955, .634, .946]]]),
   [foliage, ['#347037', '#9dcd5c'], .086, 4.096, 0, [1.184, .704, 1.11]]];
-const crag = [['ico', ROCK, 0, .6, 0, [1.7, 1.8, 1.4]], ['ico', ROCK, 1.2, .3, .5, [1, 1.1, .9]], ['ico', ['#8a7460', '#d8c4a8'], -1, .2, .5, .9],
+const crag = [[outcrop, ['#705447', '#e8be8c'], 0, .6, 0, [1.7, 1.8, 1.4]], ['ico', ROCK, 1.2, .3, .5, [1, 1.1, .9]], ['ico', ['#8a7460', '#d8c4a8'], -1, .2, .5, .9],
   ['ico', ['#836649', '#ead2ab'], -.055, 1.54, .077, [1.234, .58, 1.035], [.1, .06, -.148]]];
 const bush = [[foliage, GREEN, 0, .4, 0, [.9, .6, .8]], ...round(6, (i, a) => [[bloom, i % 2 ? '#ff5ab0' : '#ffb0dc', Math.sin(a) * .65, .6 + i % 3 * .12, Math.cos(a) * .6, [.18, .081, .18], [.51, a, 0, 'YXZ']]])];
 const cypress = [[twig, WOOD, 0, .39, 0, [.144, .84, .144]], [spike, ['#13482f', '#4c944c'], 0, 2.81, 0, [.673, 2.74, .678]],
@@ -144,17 +171,29 @@ const olive = [[bark, ['#645343', '#b6a481'], -.046, .85, 0, [.207, 1.831, .207]
   ...round(5, (i, a) => [[twig, ['#746349', '#a88a72'], Math.sin(a) * .387 - .114, 1.665, Math.cos(a) * .387, [.093, 1.378, .093], [.757, a, 0, 'YXZ']],
     [foliage, i % 2 ? ['#466752', '#afc798'] : ['#526c44', '#c3d498'], Math.sin(a) * .8 - .1, 2 + i % 2 * .5, Math.cos(a) * .8, [.864, .6, .864]]])];
 // Скальный зуб: пласты известняка друг на друге
-const spire = line(6, (i, k) => [['ico', i % 2 ? ['#8a7a68', '#e0d0b8'] : ['#a08c74', '#f4e8d4'], Math.sin(i * 2.3) * .3, .4 + i * .95, Math.cos(i * 1.7) * .3, [1.7 - k * 1.2, .8, 1.5 - k], [i * .5, i * 1.3, 0]]]);
+const spire = line(6, (i, k) => [[i > 1 && i < 5 ? outcrop : 'ico', i % 2 ? ['#8a7a68', '#e0d0b8'] : ['#a08c74', '#f4e8d4'], Math.sin(i * 2.3) * .3, .4 + i * .95, Math.cos(i * 1.7) * .3, [1.7 - k * 1.2, .8, 1.5 - k], [i * .5, i * 1.3, 0]]]);
 export const FREE = []; // [x, z, радиус]: места новых занятий, где ничего не растёт
 const sail = c => [['pill', ['#7a4a2a', '#d89a5a'], 0, .3, 0, [2, 4.4, 1.1], [Q, 0, 0]], ['slab', WOOD, 0, .75, 0, [1.5, .1, 4.6]], ['tube', WOOD, 0, 3.4, .3, [.08, 5.6, .08]], ['tube', WOOD, 0, 1.4, -1, [.05, 3, .05], [Q, 0, 0]], ['pyr', c, 0, 3.4, -.8, [.06, 4, 1.4]], ['pyr', WHITE, 0, 3, 1.4, [.06, 3, 1]], ['slab', ['#e8404a', '#ff8a8a'], .2, 6.1, .3, [.5, .3, .03]]];
 const pier = (L, w) => [...Array.from({ length: Math.round(L / .5) }, (_, i) => ['slab', i % 2 ? WOOD : ['#7a4e2c', '#c89864'], (i + .5) * .5 - L / 2, -.06, 0, [.46, .12, w]]), ...Array.from({ length: Math.ceil(L / 4) + 1 }, (_, i) => LR.map(s => ['tube', WOOD, Math.min(i * 4, L) - L / 2, -2, s * (w / 2 - .1), [.13, 4.6, .13]])).flat()];
 const wave4 = 'vec4 m = modelViewMatrix * vec4(position, 1.); float bz = max(0., -m.z - 9.); m.xy += uBend * bz * bz; gl_Position = projectionMatrix * m;';
-const fall = mistMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: 'varying vec2 u; uniform vec2 uBend; void main(){ u = uv; ' + wave4 + ' }', fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float v = 1. - u.y, s = sqrt(v); float a = texture2D(n, vec2(u.x * 1.6, s * .7 - t * .42)).b, b = texture2D(n, vec2(u.x * 5., s * .9 - t * .75)).r, e = texture2D(n, vec2(u.x * 12., s * 1.2 - t * 1.1)).g; float w = a * .5 + b * .35 + e * .3; vec3 c = mix(vec3(.12, .5, .68), vec3(.62, .9, .96), smoothstep(.3, .55, w)); c = mix(c, vec3(1.), smoothstep(.52, .72, w + v * .22)); float ed = min(u.x, 1. - u.x) + (a - .5) * .16; gl_FragColor = vec4(c, smoothstep(.0, .09, ed) * (.62 + w * .5) * mix(1., smoothstep(.3, .5, w), v * .55)); }' });
-const pool = mistMaterial({ transparent: true, depthWrite: false, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: fall.vertexShader, fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ vec2 p = u - .5; float r = length(p) * 2., a = texture2D(n, p * 1.6 / (r + .4) - t * .05).b, w = smoothstep(.7, 1., sin(r * 22. - t * 5. + a * 5.)); gl_FragColor = vec4(1., 1., 1., smoothstep(1., .2, r + (a - .5) * .6) * (.35 + w * .4 + smoothstep(.45, .1, r) * .5)); }' });
+const fall = mistMaterial({ clearView: true, transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: 'varying vec2 u; uniform vec2 uBend; void main(){ u = uv; ' + wave4 + ' }', fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float v = 1. - u.y, s = sqrt(max(v, 0.)); float a = texture2D(n, vec2(u.x * 1.6, s * .7 - t * .42)).b, b = texture2D(n, vec2(u.x * 5., s * .9 - t * .75)).r, e = texture2D(n, vec2(u.x * 12., s * 1.2 - t * 1.1)).g; float w = a * .5 + b * .35 + e * .3; vec3 c = mix(vec3(.12, .5, .68), vec3(.62, .9, .96), smoothstep(.3, .55, w)); c = mix(c, vec3(1.), smoothstep(.58, .82, w + v * .14 + smoothstep(.77, 1., v) * .19)); float ed = min(u.x, 1. - u.x) + (a - .5) * .16; gl_FragColor = vec4(c, smoothstep(.0, .09, ed) * (.62 + w * .5) * mix(1., smoothstep(.3, .5, w), v * .55)); }' });
+const pool = mistMaterial({ clearView: true, transparent: true, depthWrite: false, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: fall.vertexShader,
+  fragmentShader: `varying vec2 u; uniform float t; uniform sampler2D n;
+  void main(){
+    vec2 p = u - .5;
+    float r = length(p) * 2.;
+    vec4 spray = texture2D(n, p * 1.6 / (r + .4) - t * .05);
+    float ripple = smoothstep(.66, 1., sin(r * 24. - t * 5. + spray.b * 4.));
+    float bubbles = smoothstep(.35,.71,spray.a * .45 + spray.b * .55);
+    float mask = 1. - smoothstep(.19, 1., r + (spray.b - .5) * .48);
+    gl_FragColor = vec4(mix(vec3(.51,.9,.95), vec3(1.), bubbles), mask * (.32 + ripple * .37 + bubbles * .31));
+  }` });
 const rainbow = mistMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, uniforms: { t: env.t, uBend: env.bend }, vertexShader: 'varying vec3 p; uniform vec2 uBend; void main(){ p = position; ' + wave4 + ' }', fragmentShader: 'varying vec3 p; uniform float t; void main(){ float k = (length(p.xy) - 5.2) / 1.6; vec3 c = clamp(abs(fract(k * .78 + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.); gl_FragColor = vec4(c * smoothstep(0., .2, k) * smoothstep(1., .8, k) * smoothstep(0., 2.5, p.y) * (.34 + .08 * sin(t * .8)), 1.); }' });
-const brook = mistMaterial({ transparent: true, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: fall.vertexShader, fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float a = texture2D(n, vec2(u.x * 3. - t * .12, u.y * .8)).b, b = texture2D(n, vec2(u.x * 9. - t * .3, u.y * 2. + a * .3)).r; vec3 c = mix(vec3(.05, .5, .58), vec3(.35, .85, .85), a); c = mix(c, vec3(1.), smoothstep(.62, .75, a * .5 + b * .5)); gl_FragColor = vec4(c, .9 * smoothstep(0., .06, u.y) * smoothstep(1., .94, u.y)); }' });
+const brook = mistMaterial({ clearView: true, transparent: true, uniforms: { t: env.t, n: env.nz, uBend: env.bend }, vertexShader: fall.vertexShader, fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float a = texture2D(n, vec2(u.x * 3. - t * .12, u.y * .8)).b, b = texture2D(n, vec2(u.x * 9. - t * .3, u.y * 2. + a * .3)).r; vec3 c = mix(vec3(.05, .5, .58), vec3(.35, .85, .85), a); c = mix(c, vec3(1.), smoothstep(.62, .75, a * .5 + b * .5)); gl_FragColor = vec4(c, .9 * smoothstep(0., .06, u.y) * smoothstep(1., .94, u.y)); }' });
 export const FALL = [282.5, 31.4], at = (z, d) => [coast(z) - d, z], BARS = [[-136, 13.4], [-178, 13], [76, 13]];
 export function plantAntalya(Y, { lit }) {
+  seaMat.uniforms.skyLow = Y.sky.material.uniforms.c;
+  seaMat.uniforms.skyMid = Y.sky.material.uniforms.b;
   const sheet = new T.PlaneGeometry(220, 220, 72, 72).rotateX(-Q), o = Y.gulf = new T.Mesh(sheet, seaMat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.visible = false; o.renderOrder = 2; Y.scene.add(o);
   const { F, scene: s, blobs } = Y, N = new Batch(wallMat, 20), M = new Batch(wallMat, 20), made = new Map(), g = (id, p) => { if (!made.has(id)) made.set(id, clay(p, LOW)); return made.get(id); }; let sd = 77; const R = (a = 0, b = 1) => a + (b - a) * ((sd = sd * 16807 % 2147483647) / 2147483647);
   const put = (B, geo, x, z, ry = 0, k = 1, dy = 0) => B.add(geo, x, lift(x, z) + dy, z, ry, k), post = (x, z, r) => { F.post(x, z, r); blobs.push([x, z, r * 1.8 + .4, .45]); }, box = (x, z, a, b, ry = 0) => { F.box(x, z, a, b, ry, 2); blobs.push([x, z, Math.max(a, b) * 1.5, .5]); };
@@ -200,4 +239,11 @@ export function plantAntalya(Y, { lit }) {
   N.build(s, { cast: false }); M.build(s); void lit;
 }
 export const CABIN = [[263, -187], [251.4, -228.6]], WRECK = [313, -92];
-export function gulfStep(Y) { const f = Y.focus, o = Y.gulf; Y.land.u.tK.value ??= shoreMap(); o.visible = !Y.title && WET.y > -2 && (Math.abs(near(300, f.x) - f.x) < 125 || Math.abs(near(408, f.x) - f.x) < 90); if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }
+export function gulfStep(Y) {
+  const f = Y.focus, o = Y.gulf;
+  if (!Y.land.u.tK.value) {
+    Y.land.u.tK.value = shoreMap();
+    // Берём настоящее дно, а не высоту, на которой держится пловец.
+    o.material.uniforms.tH = Y.land.u.tH;
+  }
+  o.visible = !Y.title && WET.y > -2 && (Math.abs(near(300, f.x) - f.x) < 125 || Math.abs(near(408, f.x) - f.x) < 90); if (o.visible) { o.position.set(Math.round(f.x / 3) * 3, SEA_Y, Math.round(f.z / 3) * 3); o.updateMatrix(); o.matrixWorldNeedsUpdate = true; } }

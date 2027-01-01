@@ -1,7 +1,7 @@
 // Тбилиси: гористый город на реке Куре за каменным мостом. Здесь земля, вода, дороги и здания; кто живёт и что происходит, лежит в js/tbilisi-life.js.
 // Рельеф: river(x) = середина реки, PRESS = ровные места и тропы [x1, z1, высота, x2, z2, высота, полуширина]. Дом = строка в rows, большое здание = функция ниже.
 import { hipTiles, gableTiles } from './core/architecture.js';
-import { bead } from './core/forms.js';
+import { outcrop, bead } from './core/forms.js';
 import { bark, twig, foliage, spike, bloom } from './core/flora.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { clay, LOW } from './core/clay.js';
@@ -119,21 +119,49 @@ const vineRow = [...LR.map(s => [twig, WOOD, s * 1.7, .8, 0, [.087, 1.7, .087]])
       ...[-1, 1, 0, 0].map((s, j) => [bead, ['#412356', '#ac63c5'], x + s * .083, .784 - Math.max(0, j - 1) * .128, j === 2 ? .299 : .22, .097 - (j === 3 ? .021 : 0)])];
   })];
 const lampP = [['tube', IRON, 0, 1.4, 0, [.07, 2.8, .07]], ['cup', IRON, 0, .15, 0, [.176, .3, .176], [PI, 0, 0]], ['disc', GOLD, 0, .349, 0, [.129, .075, .129]], ['tube', IRON, 0, 2.7, 0, [.05, .9, .05], [0, 0, Q]], ...LR.map(s => ['cone', IRON, s * .45, 2.66, 0, [.2, .16, .2]])];
-const rock = [['ico', ROCK, 0, .3, 0, [.9, .8, .75], [0, .32, 0]], ['ico', ROCK, .7, .1, .3, .5],
+const rock = [[outcrop, ROCK, 0, .3, 0, [.9, .8, .75], [0, .32, 0]], ['ico', ROCK, .7, .1, .3, .5],
   ['ico', ['#727748', '#a3af57'], -.14, .784, .175, [.531, .217, .454]]];
 
-// ——— Вода: река и озёра. Одна краска на всех, течение по u
-const waterMat = mistMaterial({ transparent: true, uniforms: { t: env.t, n: env.nz, fogC: { value: new T.Color('#6a3c58') } }, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u = uv; vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `varying vec2 u; varying vec3 w; uniform float t; uniform sampler2D n; uniform vec3 fogC;
-  void main(){ vec2 q = u * .11; float a = texture2D(n, q + vec2(t * .05, 0.)).r, b = texture2D(n, q * 2.7 + vec2(t * .11, a * .2)).g, c = texture2D(n, q * 7. + vec2(t * .2, b * .3)).b; float h = a * .5 + b * .35 + c * .25; vec3 V = normalize(cameraPosition - w); vec3 col = mix(vec3(.03, .2, .26), vec3(.16, .5, .5), smoothstep(.3, .8, h)); col += vec3(1., .62, .36) * pow(smoothstep(.52, .8, h), 2.) * .55; col += vec3(1., .85, .7) * smoothstep(.72, .8, c * .6 + b * .5); float e = min(u.y, 12.4 - u.y); col = mix(col, vec3(.85, .95, .95), smoothstep(.9, .0, e + (b - .5) * 1.6) * .6); float d = length(w - cameraPosition); gl_FragColor = vec4(mix(col, fogC * .6, smoothstep(45., 110., d) * .8), .93); }` });
-const fallMat = mistMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: env.t, n: env.nz }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float a = texture2D(n, vec2(u.x * .7, u.y * .16 + t * .22)).b, b = texture2D(n, vec2(u.x * 1.9, u.y * .3 + t * .36)).a; float k = a * .7 + b * .5; vec3 c = mix(vec3(.14, .45, .55), vec3(.95, 1., 1.), smoothstep(.42, .85, k)); gl_FragColor = vec4(c, smoothstep(0., .12, u.x) * smoothstep(1., .88, u.x) * smoothstep(0., .25, u.y) * .92); }' });
-function ribbon() { const p = [], u = [], ix = [], n = 40; for (let i = 0; i <= n; i++) { const x = 139.6 + i * (222 - 139.6) / n, z = river(x); for (const s of LR) { p.push(x, WATER, z + s * (HALF_R + 1)); u.push(x, s > 0 ? 12.4 : 0); } if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; }
-export const pool = r => { const g = new T.CircleGeometry(r, 30).rotateX(-Q), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * r * 2, 6.2 + (u.getY(i) - .5) * r); return g; };
+// Кура и три круглых водоёма. Для реки uv.y идёт от -1 до 1, для пруда uv — точка в единичном круге.
+const waterMat = mistMaterial({ transparent: true, uniforms: { t: env.t, n: env.nz, lightMapYard: env.lm, scaleYard: env.ls },
+  vertexShader: `varying vec2 u; varying vec3 w;
+  void main(){
+    u = uv;
+    vec4 p = modelMatrix * vec4(position, 1.);
+    w = p.xyz;
+    gl_Position = projectionMatrix * viewMatrix * p;
+  }`,
+  fragmentShader: `varying vec2 u; varying vec3 w; uniform float t; uniform sampler2D n, lightMapYard;
+  uniform vec2 scaleYard; uniform vec3 skyLow, fogColor;
+  void main(){
+    float river = 1. - step(-1., w.y);
+    float rim = length(u);
+    vec2 q = w.xz * vec2(.083,.15);
+    vec4 a = texture2D(n, q + t * vec2(.008 + .054 * river, .008));
+    vec4 b = texture2D(n, q * 2.5 + t * vec2(.015 + .139 * river, -.014) + a.rg * .15);
+    vec3 V = normalize(cameraPosition - w);
+    vec2 ripple = a.rg * .48 + b.rg * .52 - .5;
+    float fresnel = 1. - clamp(V.y + dot(ripple, V.xz) * .54, 0., 1.);
+    vec3 col = mix(vec3(.022,.16,.225), vec3(.095,.48,.455), smoothstep(.26,.81,.36 * a.r + .33 * b.g + .41 * rim));
+    col = mix(col, skyLow, .055 + .55 * fresnel * fresnel);
+    // Цвет фонарей и подсветки мостов уже есть на карте света.
+    vec3 lamps = texture2D(lightMapYard, (w.xz + ripple * 2.6) * scaleYard + .5).rgb;
+    col += lamps * lamps * (.32 + 1.4 * smoothstep(.44,.72,b.b));
+    col += vec3(1.,.79,.51) * smoothstep(.71,.84,.43 * b.b + .57 * a.g) * .68;
+    float foam = smoothstep(.82, 1., rim + .16 * (b.r - .5)) * smoothstep(.28, .7, a.b);
+    col = mix(col, vec3(.76,.95,.91), foam * .73);
+    gl_FragColor = vec4(mix(col, fogColor, smoothstep(36., 102., distance(w, cameraPosition))), .935 - .21 * rim);
+  }` });
+const fallMat = mistMaterial({ clearView: true, transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: env.t, n: env.nz }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; uniform float t; uniform sampler2D n; void main(){ float a = texture2D(n, vec2(u.x * .7, u.y * .16 + t * .22)).b, b = texture2D(n, vec2(u.x * 1.9, u.y * .3 + t * .36)).a; float k = a * .62 + b * .51 + .22 * (1. - smoothstep(.0, .24, u.y)); vec3 c = mix(vec3(.14, .45, .55), vec3(.95, 1., 1.), smoothstep(.42, .85, k)); gl_FragColor = vec4(c, smoothstep(0., .12, u.x) * (1. - smoothstep(.88, 1., u.x)) * smoothstep(0., .09, u.y) * .92); }' });
+function ribbon() { const p = [], u = [], ix = [], n = 40; for (let i = 0; i <= n; i++) { const x = 139.6 + i * (222 - 139.6) / n, z = river(x); for (const s of LR) { p.push(x, WATER, z + s * (HALF_R + 1)); u.push(0, s); } if (i < n) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; }
+export const pool = r => { const g = new T.CircleGeometry(r, 30).rotateX(-Q), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2 - 1, u.getY(i) * 2 - 1); return g; };
 // Мост Мира: волна из стекла и стали, огоньки бегут по сетке. run = где волна света, k = сила
 export const netMat = mistMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false, uniforms: { t: env.t, me: { value: 0 }, k: { value: 0 } }, vertexShader: 'varying vec2 u; varying vec3 v, m; void main(){ u = uv; vec4 p = modelViewMatrix * vec4(position, 1.); v = normalize(-p.xyz); m = normalize(normalMatrix * normal); gl_Position = projectionMatrix * p; }', fragmentShader: `varying vec2 u; varying vec3 v, m; uniform float t, me, k; float L(float x){ float f = abs(fract(x) - .5); return smoothstep(.44, .49, f); }
   void main(){ vec2 g = vec2(u.x * 26., u.y * 12.); float net = max(L(g.x + g.y * .5), max(L(g.x - g.y * .5), L(g.y))); vec2 c = vec2(g.x + mod(floor(g.y), 2.) * .5, g.y); float led = smoothstep(.2, .02, length(fract(c + .5) - .5)); float w = .5 + .5 * sin(u.x * 18. - t * 2.2 + sin(u.y * 6.) * 1.5), run = exp(-pow((u.x - me) * 9., 2.)) * k; vec3 hue = .55 + .45 * cos(vec3(0., 2.1, 4.2) + u.x * 5. - t * .7); vec3 col = vec3(.75, .86, .95) * net * .7 + vec3(.55, .85, 1.) * .16 * (1.2 - abs(dot(normalize(m), v))) + mix(vec3(1., .95, .85), hue, .35 + .65 * k) * led * (w * 1.1 + run * 3.) + hue * run * .5; gl_FragColor = vec4(col, .16 + net * .6 + led * .5 + run * .3); }` });
 function canopy() { const L = 23, n = 40, m = 14, p = [], u = [], ix = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const k = i / n, a = (j / m - .5) * 2, w = 2 + Math.sin(k * PI) * 2.6 + .5, open = .55 + .3 * Math.sin(k * PI); p.push(Math.sin(a * PI * open) * w, 2.6 + Math.sin(k * PI) * 2.2 + Math.cos(a * PI * open) * (1 + Math.sin(k * PI) * 1.5) + Math.sin(k * PI) * 1.5 - .8, (k - .5) * L); u.push(k, j / m); if (i < n && j < m) { const o = i * (m + 1) + j; ix.push(o, o + m + 1, o + 1, o + 1, o + m + 1, o + m + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; }
 
 export function plantCity(Y, { lit }) {
+  waterMat.uniforms.skyLow = Y.sky.material.uniforms.c;
   const { F, scene: s, leaf, lite, glows: G, blobs } = Y, B = Y.town = new Batch(wallMat, 18), S = Y.townS = new Batch(shinyMat, 24); let sd = 19; const R = (a = 0, b = 1) => a + (b - a) * ((sd = sd * 16807 % 2147483647) / 2147483647), made = new Map(), g = (id, parts) => { if (!made.has(id)) made.set(id, clay(typeof parts === 'function' ? parts() : parts, LOW)); return made.get(id); }, lights = new Map(), gl = (id, parts) => { if (!lights.has(id)) lights.set(id, lit(parts)); return lights.get(id); };
   const put = (geo, x, z, ry = 0, k = 1, dy = 0) => B.add(geo, x, lift(x, z) + dy, z, ry, k), tall = (x, z, r, h) => Y.tall.push([x, z, r, h]), lamp = (x, z, c = '#ffb45a', r = 7, k = 1.2, y = 1.6) => Y.lampAt({ x, y, z, r, c, k }), glow = (x, y, z, c, s = 2, k = 1.2, w = 2) => G.push({ x, y: y - lift(x, z), z, c, s, k, w }), mesh = (geo, mat, x, y, z) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.matrixAutoUpdate = false; o.updateMatrix(); s.add(o); return o; };
   const box = (x, z, hx, hz, ry = 0) => { F.box(x, z, hx, hz, ry, 2); blobs.push([x, z, Math.max(hx, hz) * 1.7, .6]); }, post = (x, z, r) => { F.post(x, z, r); blobs.push([x, z, r * 1.9 + .3, .5]); }, used = [], taken = (x, z, r) => used.some(([a, b, c]) => Math.hypot(a - x, b - z) < c + r);
@@ -159,7 +187,7 @@ export function plantCity(Y, { lit }) {
   F.box(207, 89.5, 1.9, 7.4, 0, 1); mesh(new T.PlaneGeometry(1.8, 16.4, 1, 1).rotateX(-Q + .37).rotateY(PI), fallMat, 207, 4.9, 89.4); mesh(pool(2.8), waterMat, 207, lift(207, 79) + .35, 79.2); put(g('basin', [['ring', SAND, 0, .3, 0, [2.8, 2.8, 1.6], [Q, 0, 0]]]), 207, 79.2); post(207, 79.2, 3);
   // Озеро на холме и озерцо в ботаническом саду, водопад со скалы
   for (const [x, z, r] of [[208, 106.6, 5.4], [156, -67, 3.6]]) { mesh(pool(r), waterMat, x, lift(x, z) + .12, z); F.post(x, z, r - .3); for (let i = 0; i < r * 4; i++) { const a = i / (r * 4) * 6.283; put(g('rock', rock), x + Math.sin(a) * (r + .2), z + Math.cos(a) * (r + .2), a * 3, R(.4, .75), -.12); } }
-  put(g('crag', [['ico', ROCK, 0, 2, -1, [4.4, 5, 2.4]], ['ico', ROCK, -3, 1, -.4, [2.4, 3.4, 2]], ['ico', ROCK, 3, 1.4, -.6, [2.4, 3.8, 2]], ['low', ['#3a6a2a', '#8aba4a'], -1.6, 6, -.4, [1.4, .7, 1]], ['low', ['#4a7a2a', '#9ac85a'], 2, 5.6, -.2, [1.2, .7, .9]]]), 156, -72); F.box(156, -72.4, 5, 1.6, 0, 2); mesh(new T.PlaneGeometry(2.4, 6.4), fallMat, 156, lift(156, -70) + 3, -70.1);
+  put(g('crag', [[outcrop, ROCK, 0, 2, -1, [4.4, 5, 2.4]], ['ico', ROCK, -3, 1, -.4, [2.4, 3.4, 2]], ['ico', ROCK, 3, 1.4, -.6, [2.4, 3.8, 2]], ['low', ['#3a6a2a', '#8aba4a'], -1.6, 6, -.4, [1.4, .7, 1]], ['low', ['#4a7a2a', '#9ac85a'], 2, 5.6, -.2, [1.2, .7, .9]]]), 156, -72); F.box(156, -72.4, 5, 1.6, 0, 2); mesh(new T.PlaneGeometry(2.4, 6.4), fallMat, 156, lift(156, -70) + 3, -70.1);
   // Вода Куры: водопад у западного обрыва, исток в пещере
   mesh(ribbon(), waterMat, 0, 0, 0).renderOrder = 2; mesh(new T.PlaneGeometry(14, 22).rotateY(-Q), fallMat, 139.5, WATER - 11, river(140)); { const z = river(219); B.add(g('cave', [[new T.TorusGeometry(1, .3, 5, 12, PI), ROCK, 0, -2.6, 0, [7.4, 6.6, 6], [0, Q, 0]], ['slab', '#1a1220', 1.4, -1, 0, [.4, 9, 13]], ['ico', ROCK, .6, 4.6, 0, [2, 1.6, 4]], ['low', ['#3a6a2a', '#8aba4a'], .2, 5.4, 2, [1.4, .7, 1.6]], ['low', ['#4a7a2a', '#9ac85a'], .3, 5, -2.6, [1.3, .8, 1.6]]]), 217.6, 0, z); }
   // Мосты над рекой: каменный, стеклянный и торговый

@@ -1,7 +1,7 @@
 // Дача: секретная земля в сосновом лесу, попасть можно только самолётом. Сценарий: tools/guide/plan-dacha.md.
 // Районы по z: аэродром 100, дача 84..-20, озеро -84, зоопарк -156, снежная гора Игора севернее. Железная дорога вдоль x = RAIL_X.
 import { bark, twig, foliage, firSkirt, fronds, bloom, mushroom } from './core/flora.js';
-import { profile, bead, petal } from './core/forms.js';
+import { profile, outcrop, bead, petal } from './core/forms.js';
 import { T, rnd, pick, clamp } from './core/engine.js';
 import { Batch, wallMat } from './core/assets.js';
 import { clay, LOW } from './core/clay.js';
@@ -187,7 +187,7 @@ export function plantDacha(Y, FUN) {
       ...round(7, (j, a) => { const r = j % 2 ? .212 : .298;
         return [[bead, '#fff4ce', x + Math.sin(a) * r * k, (.56 + (j % 2 ? .225 : .149)) * k, z + Math.cos(a) * r * k, [.054 * k, .025 * k, .054 * k], [.53 + .33 * (j % 2 === 0), a, 0, 'YXZ']]]; })];
   }));
-  const boulder = L2([['ico', GRAY, 0, .5, 0, [1.3, .95, 1.1]], ['ico', ['#5a5a64', '#b0acac'], 1.1, .3, .5, [.7, .6, .6]],
+  const boulder = L2([[outcrop, GRAY, 0, .5, 0, [1.3, .95, 1.1]], ['ico', ['#5a5a64', '#b0acac'], 1.1, .3, .5, [.7, .6, .6]],
     [foliage, ['#4a6c31', '#93bc48'], -.1, 1.15, 0, [.97, .34, .86]], ['ico', ['#4e673d', '#9dc156'], .737, .95, .42, [.385, .17, .356]]]);
   const stump = L2([[bark, ['#482d24', '#956747'], 0, .35, 0, [.43, .7, .43]], ['disc', ['#bf894e', '#f4cf8e'], 0, .7, 0, [.24, .055, .24]],
     ['disc', '#cf914f', 0, .727, 0, [.142, .01, .142]], [foliage, ['#4a7a34', '#a0d060'], .38, .2, .1, [.24, .24, .3]],
@@ -201,7 +201,7 @@ export function plantDacha(Y, FUN) {
       [bead, ['#e6811a', '#ffdc42'], x, y + .03, z, [.064, .06, .064]], [petal, '#70ab43', x, y / 2, z, [.05, .14, .11], [.835, a, 0, 'YXZ']]];
   }));
   const drift = L2([[foliage, ['#7894c4', '#fff'], 0, -.1, 0, [1.78, .7, 1.1]], [foliage, ['#8ca7cd', '#fff'], 1.1, -.1, .5, [1, .45, .8]]]);
-  const snowrock = L2([['ico', ['#4a5468', '#9aa8bc'], 0, .7, 0, [1.4, 1.4, 1.2]], [foliage, ['#b5cdf1', '#fff'], 0, 1.6, 0, [1.18, .45, 1]],
+  const snowrock = L2([[outcrop, ['#4a5468', '#9aa8bc'], 0, .7, 0, [1.4, 1.4, 1.2]], [foliage, ['#b5cdf1', '#fff'], 0, 1.6, 0, [1.18, .45, 1]],
     ['ico', WHITE, .534, 1.27, .484, [.46, .296, .404]]]);
   const icicle = L2(round(5, (i, a) => [['pyr', ['#4389c9', '#f0ffff'], Math.sin(a) * .5, .8 + i % 3 * .3, Math.cos(a) * .5, [.28, 1.6 + i % 3 * .6, .28], [.25, a, 0, 'YXZ']],
     ['gem', ['#497fba', '#acebff'], Math.sin(a) * .31, .36, Math.cos(a) * .31, [.174, .535, .187], [.247, a, 0, 'YXZ']]])), low = [];

@@ -1,6 +1,6 @@
 // Земля и небо: снег с блёстками, брусчатка, лёд, пятна света от фонарей, северное сияние.
 import { T, MAX_ANISOTROPY, clamp, lerp, rnd } from './engine.js';
-import { env, BEND, groundMist } from './assets.js';
+import { env, BEND, groundMist, hideFragment } from './assets.js';
 let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const data = (a, n, rep = true, m = n) => { const t = new T.DataTexture(a, n, m); t.magFilter = T.LinearFilter; t.minFilter = rep ? T.LinearMipmapLinearFilter : T.LinearFilter; t.generateMipmaps = rep; t.anisotropy = MAX_ANISOTROPY; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function noiseTex(n = 256) { // бесшовный шум: r, g крупный, b средний, a мелкий
@@ -33,9 +33,14 @@ const FLOOR = `uniform vec4 ar; uniform float ad; uniform vec4 spA[6]; uniform v
 const SHORE = `uniform sampler2D tK; float vor(vec2 p, out float id){ vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; id = 0.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 g = vec2(float(x), float(y)); float h = hs(i + g), d = length(g + vec2(h, fract(h * 57.3)) * .8 + .1 - f); if (d < a) { b = a; a = d; id = h; } else if (d < b) b = d; } return b - a; }
  vec3 shore(vec2 w, float y, float px, vec4 n1, vec4 n2, vec3 base, float steep, out float hard){ vec2 K = texture2D(tK, vec2(fract((w.y + 275.) / 400.), .5)).rg; float d = K.r + 285. - w.x, a = px * .6, id; hard = 0.; float sandy = max(smoothstep(58., 72., w.y), smoothstep(-228., -246., w.y)), low = smoothstep(2.6, 1.8, y) * (1. - steep); vec3 c = base;
   float rp = sin(w.y * 5. + w.x * 2. + n1.r * 14.) * .5 + .5; vec3 sand = mix(vec3(.72, .5, .26), vec3(.95, .76, .47), n2.g * .55 + rp * .3 * smoothstep(.2, .04, px) + .15);
-  float v = vor(w * 3.6, id); vec3 st = mix(vec3(.3, .29, .28), vec3(.78, .74, .68), id); st = mix(st, vec3(.62, .42, .34), step(.86, id)); st *= .45 + .65 * smoothstep(0., .22, v); st = mix(st, vec3(.52, .48, .43), smoothstep(.08, .3, px)); vec3 be = mix(st, sand, max(sandy, smoothstep(8., 12.5, d + n2.r * 3.) * .85)); be *= mix(.7, 1., smoothstep(.2, 2.6, d + (n1.g - .5) * 1.5));
+  float v = vor(w * 3.6, id); vec3 st = mix(vec3(.3, .29, .28), vec3(.78, .74, .68), id); st = mix(st, vec3(.62, .42, .34), step(.86, id)); st *= .45 + .65 * smoothstep(0., .22, v); st = mix(st, vec3(.52, .48, .43), smoothstep(.08, .3, px)); vec3 be = mix(st, sand, max(sandy, smoothstep(8., 12.5, d + n2.r * 3.) * .85)); // Тёмная полоса мокрой гальки следует высоте прибоя.
+  float tide = y + .35 + (n2.b - .5) * .17 + .072 * sin(t * 1.35 + n1.g * 6.);
+  float wet = 1. - smoothstep(.06, .47, tide);
+  be *= mix(vec3(1.), vec3(.55,.66,.71), wet);
+  be += vec3(.07,.105,.12) * wet * smoothstep(.43, .81, n2.r);
   if (y < -.36) { float ca = pow(1. - abs(sin(w.x * 1.1 + sin(w.y * .9 + t * .7) * 1.4)), 5.) + pow(1. - abs(sin(w.y * 1.2 + sin(w.x * .8 - t * .6) * 1.4)), 5.); be = mix(sand * .85, vec3(.2, .34, .3), smoothstep(.55, .75, n1.r) * smoothstep(-6., -14., d)) + ca * vec3(.16, .2, .15) * smoothstep(-.36, -.9, y); low = 1. - steep; }
-  c = mix(c, be, low * smoothstep(18., 16.6, d)); d += K.g; low *= smoothstep(-.1, .15, y);
+  float beach = d + (n1.g - .5) * 2.2 + (n2.b - .5) * .83;
+  c = mix(c, be, low * (1. - smoothstep(15.8, 19., beach))); d += K.g; low *= smoothstep(-.1, .15, y);
   float pr = low * smoothstep(16.6 - a, 16.8, d) * smoothstep(23.6 + a, 23.6, d), bk = low * smoothstep(23.6, 23.7, d) * smoothstep(26.8, 26.7, d), rn = low * smoothstep(26.8, 26.9, d) * smoothstep(28.6, 28.5, d);
   if (pr > 0.) { vec2 q = w / 1.2; q.x += step(1., mod(floor(q.y), 2.)) * .5; vec2 f = abs(fract(q) - .5); vec3 p = mix(vec3(.6, .5, .38), vec3(.84, .74, .58), hs(floor(q)) * .6 + n2.b * .4); p *= 1. - .35 * smoothstep(.45, .49, max(f.x, f.y)) * smoothstep(.16, .04, px); float wv = abs(d - 20.2 - sin(w.y * .42) * 1.5); p = mix(p, vec3(.12, .4, .56), smoothstep(.34 + a, .34, wv)); p = mix(p, vec3(.9, .86, .76), smoothstep(.1 + a, .1, abs(wv - .5))); c = mix(c, p, pr); }
   if (bk > 0.) { vec3 p = vec3(.1, .3, .52) * (.86 + n2.g * .28); p = mix(p, vec3(.95), max(smoothstep(.07 + a, .07, abs(d - 25.2)) * step(.45, fract(w.y * .3)), smoothstep(.06 + a, .06, min(abs(d - 23.8), abs(d - 26.6))))); c = mix(c, p, bk); }
@@ -65,7 +70,7 @@ export class Land {
     for (const [x0, z0, r, s = .6] of blobs) area(x0 - r, z0 - r, x0 + r, z0 + r, (o, x, z) => { const q = clamp(1 - Math.hypot(x - x0, z - z0) / r); ao[o] = Math.max(ao[o], q * q * (3 - 2 * q) * s); });
     const m = new Uint8Array(n * nz * 4); for (let o = 0, q = 0; o < n * nz; o++) { m[q++] = clamp(.5 - Math.min(sd[o], sr[o]) / 3) * 255; m[q++] = clamp(.5 - si[o] / 3) * 255; m[q++] = ao[o] * 255; m[q++] = clamp(.5 - sr[o] / 3) * 255; }
     this.ln = lights; this.lz = Math.round(lights * long / size); this.acc = new Float32Array(this.ln * this.lz * 3); this.ld = new Uint8Array(this.ln * this.lz * 4); this.lt = data(this.ld, this.ln, false, this.lz); const mask = data(m, n, false, nz); if (round) for (const t of [this.lt, mask]) t.wrapS = t.wrapT = T.RepeatWrapping; COB ??= cobbleTex();
-    const mat = this.mat = new T.MeshLambertMaterial(), U = { foot: { value: new T.Vector4() }, uUp: env.up, uMist: env.mist, wetGarden: { value: 0 }, tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, tK: { value: null }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; } // gr = трава вместо снега
+    const mat = this.mat = new T.MeshLambertMaterial(), U = { foot: { value: new T.Vector4() }, uUp: env.up, uMist: env.mist, wetGarden: { value: 0 }, tM: { value: mask }, tL: { value: this.lt }, tC: { value: COB }, tN: { value: noise() }, uS: { value: new T.Vector2(size, long) }, t: env.t, s0: { value: new T.Color(snow[0]) }, s1: { value: new T.Color(snow[1]) }, c0: { value: new T.Color(stone[0]) }, c1: { value: new T.Color(stone[1]) }, aur: { value: .5 }, gr: { value: 0 }, ar: { value: new T.Vector4() }, ad: { value: 0 }, tK: { value: null }, spA: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, spC: { value: Array.from({ length: 6 }, () => new T.Color()) } }; this.u = U; if (hill) { mat.defines = { HILL: 1 }; U.tH = { value: hill.map }; U.uSee = env.see; } // gr = трава вместо снега
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.vertexShader = `varying vec3 vW;
 #ifdef HILL
@@ -76,7 +81,7 @@ export class Land {
 #ifdef HILL
  vec4 hq = HH(vW.xz); vHC = hq.rgb; vHN = vec3(HH(vW.xz - vec2(1., 0.)).a - HH(vW.xz + vec2(1., 0.)).a, 2., HH(vW.xz - vec2(0., 1.)).a - HH(vW.xz + vec2(0., 1.)).a); transformed.y += hq.a; vW.y += hq.a;
 #endif`);
-      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr, wetGarden, uUp; uniform vec4 foot, uMist; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC;\n' + FLOOR + SHORE + '\n#endif\n' + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vW; uniform sampler2D tM, tL, tC, tN; uniform vec2 uS; uniform float t, aur, gr, wetGarden, uUp; uniform vec4 foot, uMist; uniform vec3 s0, s1, c0, c1; vec3 gN; vec3 gE;\n#ifdef HILL\nvarying vec3 vHN, vHC; uniform vec4 uSee;\n' + FLOOR + SHORE + '\n#endif\n' + s.fragmentShader
         .replace('#include <fog_fragment>', groundMist('vW', 'tN'))
         .replace('#include <color_fragment>', `vec2 q = vW.xz, mu = q / uS + .5; vec4 m = texture2D(tM, mu), n1 = texture2D(tN, q * .045), n2 = texture2D(tN, q * .21), cb = texture2D(tC, q * .235);
           float px = fwidth(q.x) + fwidth(q.y), path = smoothstep(.46, .54, m.r + (n2.b - .5) * .1 + (cb.b - .62) * .11), ice = smoothstep(.485, .515, m.g + (n2.r - .5) * .05);
@@ -84,26 +89,52 @@ export class Land {
           st = mix(st, s1, smoothstep(.62, .8, n2.r + n1.b * .3 - cb.b * .12) * .55);
           vec3 edge = vec3(0.);
           #ifdef HILL
-            vec3 hn = normalize(vHN); float white = smoothstep(.93, .99, min(vHC.r, min(vHC.g, vHC.b))), bare = smoothstep(.8, .66, hn.y + (n2.b - .5) * .22) * (1. - path), strat = .9 + .1 * sin(vW.y * 1.1 + n1.r * 5.);
-            snow = mix(snow * vHC * mix(1.25, 1., white), mix(vec3(.2, .18, .26), vec3(.5, .46, .56), n2.g * .6 + n1.b * .4) * strat * mix(vec3(1.), vHC * 1.5, .55), bare);
+            // Уступ прямо перед камерой пропускает взгляд к герою, как стены домов.
+            if (vW.y > uUp + 1.5) {
+              float vHide = 0.;
+              ${hideFragment.replaceAll('vViewPosition.z', '(1. / gl_FragCoord.w)')}
+            }
+            vec3 hn = normalize(vHN);
+            float white = smoothstep(.93, .99, min(vHC.r, min(vHC.g, vHC.b)));
+            float steep = 1. - smoothstep(.62, .85, hn.y + (n2.b - .5) * .22);
+            snow *= vHC * mix(1.25, 1., white);
+            if (steep > .001) {
+              // Слои идут по высоте склона, вдали мелкие трещины исчезают.
+              float layer = fract(vW.y * .66 + n1.r * 1.33 + n2.r * .19 + dot(q,vec2(.036,-.019)));
+              float detail = 1. - smoothstep(.07, .38, px);
+              float seam = 1. - smoothstep(.01, .115, abs(layer - .14));
+              vec3 stone = mix(vec3(.19,.18,.24), vec3(.52,.48,.56), n2.g * .6 + n1.b * .4);
+              stone *= 1. + detail * (.17 * (layer - .5) - .29 * seam);
+              float moss = smoothstep(.52, .76, hn.y) * smoothstep(.52,.73,n1.g) * (1. - white);
+              stone = mix(stone, vec3(.2,.32,.13), moss * .63);
+              snow = mix(snow, stone * mix(vec3(1.), vHC * 1.5, .55), steep * (1. - path));
+            }
             float rd = (.5 - m.a) * 3., on = smoothstep(.12, -.12, rd + (n2.b - .5) * .3); vec3 hue = .55 + .45 * cos(vec3(0., 2.1, 4.2) + (q.x - q.y) * .028);
             st = mix(st, mix(vec3(.16, .15, .21), vec3(.46, .43, .52), cb.b * (.5 + .5 * cb.a)) * mix(vec3(1.), vHC, .3), on); edge = hue * hue * (smoothstep(.17, .06, abs(rd + .55)) * 1.1 + smoothstep(1.5, 0., rd) * smoothstep(-1.4, .2, rd) * .1);
             // Светлая кромка мощения и тёмный шов с внутренней стороны.
             float kerb = (m.r - .5) * 3. + (cb.a - .5) * .09;
             st *= 1. + (1. - on) * (1. - smoothstep(.15, .72, px)) * (.28 - .47 * smoothstep(.22, .29, kerb)) * (1. - smoothstep(.32, .44, kerb));
           #endif
-          float cr = smoothstep(.035, .0, abs(n2.r - .5)) * .5 + smoothstep(.02, .0, abs(n1.g - .52)) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
-          if (ice > .01) ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;
+          float cr = (1. - smoothstep(0., .035, abs(n2.r - .5))) * .5 + (1. - smoothstep(0., .02, abs(n1.g - .52))) * .5; vec3 ic = mix(vec3(.05, .13, .34), vec3(.25, .52, .85), n1.r) + cr * vec3(.35, .5, .6);
+          if (ice > .01) {
+            float frost = 1. - smoothstep(.49, .78, m.g + (n2.b - .5) * .28);
+            ic = mix(ic, vec3(.68,.87,.99), frost * (.4 + n1.g * .43));
+            ic += vec3(.09,.17,.21) * smoothstep(.94,1.,sin(q.x*1.4+q.y*.64+t*1.2+n1.r*4.)) * n2.g;
+          }
           vec3 al = mix(mix(snow, st, path), ic, ice); float ci = 0.; vec3 se = vec3(0.);
           #ifdef HILL
             vec2 cw = vec2(mod(q.x + 75., 810.) - 75., mod(q.y + 275., 400.) - 275.); if (cw.x > 496. && cw.x < 608.) discard; ci = smoothstep(143., 144., cw.x) * smoothstep(223., 222., cw.x) * smoothstep(-266., -265., cw.y) * smoothstep(-87.5, -88.5, cw.y);
             if (ci > 0.) { al = mix(al, circus(cw, px, n1, n2, se), ci); path = 0.; ice = 0.; edge *= 1. - ci; vec4 h5 = vec4(.5); n1 = mix(n1, h5, ci); n2 = mix(n2, h5, ci); n3 = mix(n3, h5, ci); n4 = mix(n4, h5, ci); }
           #endif
           #ifdef HILL
-            { float ga = smoothstep(230., 233., cw.x) * smoothstep(344., 341., cw.x); if (ga > 0.) { float hd, sp0 = smoothstep(.86, .7, hn.y); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); if (sp0 > .01) { float ri, rr = vor(vec2((cw.x + cw.y) * .95, vW.y * 1.25) + n1.rg * 1.4, ri); vec3 cl = mix(vec3(.5, .43, .35), vec3(.98, .88, .72), ri * .6 + n2.g * .4); cl *= .6 + .44 * smoothstep(.0, .2, rr); cl *= .88 + .14 * sin(vW.y * 1.9 + n1.r * 6.); cl = mix(cl, vec3(.74, .45, .28), smoothstep(.58, .78, n1.b) * .45); cl = mix(cl, vec3(.3, .44, .2), smoothstep(.6, .72, n2.r) * .5); cl = mix(cl, vec3(.9, .95, 1.) * (.82 + .18 * sin(vW.y * 9. + n1.r * 9.)), step(.97, min(vHC.r, vHC.b))); gg = mix(gg, cl, sp0); } al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
+            { float ga = smoothstep(230., 233., cw.x) * smoothstep(344., 341., cw.x); if (ga > 0.) { float hd, sp0 = 1. - smoothstep(.67, .88, hn.y + .13 * (n2.g - .5)); vec3 gg = mix(al, al * vec3(1.05, 1.08, .8), .7); if (sp0 > .01) { float ri, rr = vor(vec2(mix(cw.x, cw.y, .43) * 1.53, vW.y * 1.19) + n1.rg * 1.4, ri); vec3 cl = mix(vec3(.5, .43, .35), vec3(.98, .88, .72), ri * .6 + n2.g * .4); cl *= 1. - .38 * (1. - smoothstep(.0, .22, rr)) * (1. - smoothstep(.08, .41, px));
+              cl *= mix(vec3(.48,.57,.59), vec3(1.), smoothstep(-.4, .92, vW.y + n1.g * .6)); cl *= .88 + .14 * sin(vW.y * 1.9 + n1.r * 6.); cl = mix(cl, vec3(.74, .45, .28), smoothstep(.58, .78, n1.b) * .45); cl = mix(cl, vec3(.3, .44, .2), smoothstep(.6, .72, n2.r) * .5); cl = mix(cl, vec3(.9, .95, 1.) * (.82 + .18 * sin(vW.y * 9. + n1.r * 9.)), step(.97, min(vHC.r, vHC.b))); gg = mix(gg, cl, sp0); } al = mix(al, shore(cw, vW.y, px, n1, n2, gg, sp0, hd), ga); al = mix(al, vec3(.2, .22, .25) * (.8 + n2.g * .5), ga * path); path = max(path * (1. - ga), hd * ga); ci = max(ci, ga * .85); se *= 1. - ga; } }
           #endif
           #ifdef HILL
             { float dc = smoothstep(344., 346., cw.x) * smoothstep(484., 482., cw.x); if (dc > 0.) { vec3 way = mix(mix(vec3(.5, .36, .2), vec3(.82, .64, .4), n2.g * .7 + n1.b * .3), snow * .92, smoothstep(-168., -178., cw.y)); al = mix(al, way, path * dc * .9);
+              float bank = (1. - smoothstep(-.36, .41, vW.y + .31 * (n2.b - .5))) * dc;
+              al *= mix(vec3(1.), vec3(.61,.72,.74), bank);
+              al += vec3(.08,.19,.17) * bank * smoothstep(.52, .76, n1.g * .7 + n2.r * .3);
               if (cw.y > -174.) {
                 float k = dc * smoothstep(-174.,-165.,cw.y);
                 float shade = texture2D(tN, cw*.026 + vec2(t*.004, t*.001)).g;
