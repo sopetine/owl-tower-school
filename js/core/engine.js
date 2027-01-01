@@ -76,7 +76,12 @@ export class Engine {
         if (iris < 1.) { vec2 d = (v - ic) * vec2(asp, 1.); float r = length(d) * (1. + .1 * cos(atan(d.y, d.x) * 5. - 1.57)), e = iris * iris * 1.9; c = mix(vec3(.02, .01, .06), c, smoothstep(e, e - .012, r)); c += vec3(1., .62, .2) * exp(-abs(r - e) * 45.) * min(1., iris * 6.); }
         c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + grain) * 43758.5453) - .5) * (grain > 0. ? .032 : 1. / 255.), 1.); }`,
       { b: null, depthMap: null, focus: V3(), grain: 0, warmth: 0, k: .8, ex: 1, vg: .5, sat: 1.14, iris: 1, asp: 1, ic: this.center, shade: new T.Color(.012, .004, .03) });
-    this.resize(); addEventListener('resize', () => this.resize());
+    this.resize();
+    const fit = () => this.resize();
+    addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
+    addEventListener('pageshow', fit);
+    new ResizeObserver(fit).observe(canvas);
     // Новый палец завершает жест прежнего, и предмет не зависает. Где нужны оба (multi), игра различает их сама
     for (const [e, f] of [['pointerdown', 'down'], ['pointermove', 'move'], ['pointerup', 'up'], ['pointercancel', 'up']]) canvas.addEventListener(e, x => {
       x.preventDefault(); const m = this.mode, p = this.finger, other = !m?.multi && p && p.id !== x.pointerId;
@@ -86,7 +91,12 @@ export class Engine {
     this.last = performance.now(); gl.setAnimationLoop(t => this.frame(t));
   }
   resize() {
-    const w = this.w = innerWidth, h = this.h = innerHeight; this.full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)));
+    // На iPhone размер холста меняется и при сворачивании панели Safari.
+    const { clientWidth: w, clientHeight: h } = this.gl.domElement;
+    if (!w || !h) return;
+    const full = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)));
+    if (this.w === w && this.h === h && this.full === full) return;
+    this.w = w; this.h = h; this.full = full;
     this.resetTiming(); this.gl.setPixelRatio(this.full); this.gl.setSize(w, h, false); this.sharp(); this.mode?.size(w, h);
   }
   // Холст всегда полного размера, меняется только размер кадра внутри: поэтому смена чёткости не мигает

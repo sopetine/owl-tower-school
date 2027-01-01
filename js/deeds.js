@@ -36,14 +36,42 @@ export class Deeds {
   }
   around(p, R) { return [...this.all(p, R)].sort((a, b) => a[1] - b[1]).map(x => x[0]); }
   // Кого заденет заклинание: чем ближе и прямее перед героем, тем лучше; сначала отбиваемся от тех, кто нападает
-  aim(n = 1) { const Y = this.Y, p = Y.pos, a = Y.hero.root.rotation.y, L = []; for (const [q, d, x, z] of this.all(p, 12.5, this.spell === 'frost')) { if (q.r?.K.k.foe ? q.r.good || q.r.hide || !Y.foes.nearby(q.r) : d < .4) continue; const t = Math.atan2(gap(x - p.x), gapZ(z - p.z)) - a, off = Math.abs(Math.atan2(Math.sin(t), Math.cos(t))), w = q.r ? (q.r.hex?.bubble ? 14 : q.r.K.k.id === 'blot' ? 9 : q.r.K.k.foe ? (q.r.war ? 24 : 10) : 2) : q.th ? 1 : q.q ? 1.4 : q.tree ? -4 : 0; L.push([d + off * 3.4 - w, q]); } return L.sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]); }
+  select(x, y) {
+    if (SPELLS[this.spell].all) return false;
+    this.chosen = this.aim(1, { x, y })[0]?.r;
+    this.beat = 0;
+    return !!this.chosen;
+  }
+  aim(n = 1, tap) {
+    const Y = this.Y, p = Y.pos, a = Y.hero.root.rotation.y, L = [], orbit = Y.orbit();
+    let locked = false;
+    for (const [q, d, x, z] of this.all(p, 12.5, this.spell === 'frost')) { if (q.r?.K.k.foe ? q.r.good || q.r.hide || !Y.foes.nearby(q.r) : d < .4) continue;
+      if (orbit) {
+        if (tap && !q.r?.K.k.foe) continue;
+        const s = Y.screen(this.at(q));
+        if (s.z < -1 || s.z > 1 || s.x < 0 || s.x > Y.w || s.y < 0 || s.y > Y.h) continue;
+        const miss = Math.hypot(s.x - (tap?.x ?? Y.w / 2), s.y - (tap?.y ?? Y.h / 2));
+        if (!tap && this.chosen && q.r === this.chosen) { locked = true; L.push([-1, q]); }
+        else if (miss < (tap ? 46 : clamp(Math.min(Y.w, Y.h) * .15, 46, 86))) L.push([miss, q]);
+        continue;
+      }
+      const t = Math.atan2(gap(x - p.x), gapZ(z - p.z)) - a, off = Math.abs(Math.atan2(Math.sin(t), Math.cos(t))), w = q.r ? (q.r.hex?.bubble ? 14 : q.r.K.k.id === 'blot' ? 9 : q.r.K.k.foe ? (q.r.war ? 24 : 10) : 2) : q.th ? 1 : q.q ? 1.4 : q.tree ? -4 : 0; L.push([d + off * 3.4 - w, q]);
+    }
+    if (!locked && !tap) this.chosen = null;
+    return L.sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]); }
+  // Когда под прицелом никого нет, посылаем луч к земле по центру кадра.
+  sightPoint() {
+    const Y = this.Y, p = Y.pos, g = Y.ground(Y.w / 2, Y.h / 2, .5);
+    if (g && g.distanceTo(p) <= 9) return g;
+    return V3(p.x - Math.sin(Y.yaw) * 9, .5, p.z - Math.cos(Y.yaw) * 9);
+  }
   // ——— Заклинание
   cast() {
-    const Y = this.Y, id = this.spell, D = SPELLS[id], h = Y.hero, S = Y.sparks; if (this.cool > 0 || Y.title) return false; this.cool = this.wait = D.cool; const W = WANDS[P.wand] ?? WANDS.wand0, beam = id === 'light', c = beam ? W.c : undefined, kind = beam ? W.kind : STAR, L = D.all ? [] : this.aim(beam ? W.n ?? 1 : 1); if (Y.builds.hold) { const A = this.aim(12), q = A.find(o => o.r?.K.k.foe && !(o.r.good > 0)) ?? A[0], a = h.root.rotation.y; h.play('Swing', { speed: 2.4, half: true }); return Y.builds.toss(q ? this.at(q) : V3(Y.pos.x + Math.sin(a) * 9, .6, Y.pos.z + Math.cos(a) * 9), q?.r); }
-    if (L[0] && !Y.ride) { const p = this.at(L[0]); this.face = Math.atan2(p.x - Y.pos.x, p.z - Y.pos.z); this.faceT = .35; } h.play('Spellcast_Shoot', { speed: 1.9 }); sfx.spell(Math.floor(rnd(4))); const from = V3(), tip = () => { const k = Y.sleeve.visible ? .17 : 1; Y.wandPoint(from); S.burst(from, Y.sleeve.visible ? 5 : 12, { color: c ?? D.c, speed: 2.2 * k, kind: id === 'frost' ? FLAKE : id === 'bubble' ? RING : STAR, size: .26 * k, life: .5, spin: 5 }); S.add(from.x,from.y,from.z,{kind:RING, color:(c ?? D.c)[0], size:.34*k, life:.36, grow:2*k}); return from.clone(); };
-    if (id === 'wind') { Y.after(.12, () => { tip(); const a = h.root.rotation.y; Y.magic.gale(V3(Y.pos.x + Math.sin(a), 0, Y.pos.z + Math.cos(a)), a, 12, p => { for (const q of this.around(p, 2.3)) this.whirl(q, p); }); }); return true; }
+    const Y = this.Y, id = this.spell, D = SPELLS[id], h = Y.hero, S = Y.sparks; if (this.cool > 0 || Y.title) return false; this.cool = this.wait = D.cool; const W = WANDS[P.wand] ?? WANDS.wand0, beam = id === 'light', c = beam ? W.c : undefined, kind = beam ? W.kind : STAR, L = D.all ? [] : this.aim(beam ? W.n ?? 1 : 1); const point = Y.orbit() && !L.length ? this.sightPoint() : null; if (Y.builds.hold) { const A = this.aim(12), q = A.find(o => o.r?.K.k.foe && !(o.r.good > 0)) ?? A[0], a = h.root.rotation.y; h.play('Swing', { speed: 2.4, half: true }); return Y.builds.toss(q ? this.at(q) : point ?? V3(Y.pos.x + Math.sin(a) * 9, .6, Y.pos.z + Math.cos(a) * 9), q?.r); }
+    if ((L[0] || (point && !D.all)) && !Y.ride) { const p = point ?? this.at(L[0]); this.face = Math.atan2(p.x - Y.pos.x, p.z - Y.pos.z); this.faceT = .35; } h.play('Spellcast_Shoot', { speed: 1.9 }); sfx.spell(Math.floor(rnd(4))); const from = V3(), tip = () => { const k = Y.sleeve.visible ? .17 : 1; Y.wandPoint(from); S.burst(from, Y.sleeve.visible ? 5 : 12, { color: c ?? D.c, speed: 2.2 * k, kind: id === 'frost' ? FLAKE : id === 'bubble' ? RING : STAR, size: .26 * k, life: .5, spin: 5 }); S.add(from.x,from.y,from.z,{kind:RING, color:(c ?? D.c)[0], size:.34*k, life:.36, grow:2*k}); return from.clone(); };
+    if (id === 'wind') { Y.after(.12, () => { tip(); const a = point ? Math.atan2(point.x - Y.pos.x, point.z - Y.pos.z) : h.root.rotation.y; Y.magic.gale(V3(Y.pos.x + Math.sin(a), 0, Y.pos.z + Math.cos(a)), a, 12, p => { for (const q of this.around(p, 2.3)) this.whirl(q, p); }); }); return true; }
     if (id === 'dance') { Y.after(.12, () => this.party(V3(Y.pos.x, .4, Y.pos.z), 9)); return true; } if (id === 'stars') { Y.after(.12, () => { tip(); this.rain(Y.pos, 9); }); return true; }
-    Y.after(.1, () => { const a = tip(); if (!L.length) { const r = h.root.rotation.y, to = V3(Y.pos.x + Math.sin(r) * 9, .5, Y.pos.z + Math.cos(r) * 9); Y.magic.bolt(id, a, () => to, { c, kind }).then(p => { Y.magic.boom(id, p, .8, c, kind); for (const q of this.around(p, id === 'fire' ? 3.6 : 1.4)) this.zap(id, q, p, true); }); return; }
+    Y.after(.1, () => { const a = tip(); if (!L.length) { const r = h.root.rotation.y, to = point ?? V3(Y.pos.x + Math.sin(r) * 9, .5, Y.pos.z + Math.cos(r) * 9); Y.magic.bolt(id, a, () => to, { c, kind }).then(p => { Y.magic.boom(id, p, .8, c, kind); for (const q of this.around(p, id === 'fire' ? 3.6 : 1.4)) this.zap(id, q, p, true); }); return; }
       L.forEach((q, i) => Y.after(i * .07, () => Y.magic.bolt(id, a, () => this.at(q), { c, kind, bend: L.length > 1 ? (i % 2 ? 1.6 : -1.6) * Math.ceil(i / 2) * .8 : 0 }).then(p => { Y.magic.boom(id, p, 1, c, kind); this.zap(id, q, p); if (id === 'fire') { this.shock(p, 4, 7); for (const o of this.around(p, 3.8)) if ((o.r ?? o.th) !== (q.r ?? q.th)) this.zap('fire', o, p, true); } }))); }); return true;
   }
   // Заклинание id попало в цель q. p = откуда пришло, quiet = без лишнего шума (задело краем)
@@ -137,7 +165,7 @@ export class Deeds {
   dust(dt, on, id, p) { const Y = this.Y, h = Y.hero, L = TRAILS.find(x => x[0] === id)?.[3]; if (L && on && Math.random() < dt * L.rate) { const a = h.root.rotation.y; for (let i = 0; i < (L.fan ?? 1); i++) Y.sparks.add(p.x - Math.sin(a) * .3 + rnd(-.25, .25) * (L.fan ? 0 : 1), L.fan ? .12 + i * .15 + Y.air : rnd(.05, .7) + Y.air, p.z - Math.cos(a) * .3 + rnd(-.25, .25) * (L.fan ? 0 : 1), { color: L.fan ? L.c[i] : pick(L.c), kind: L.kind, size: rnd(.2, .42), life: L.life ?? 1.4, vy: L.up ?? .5, vx: rnd(-.4, .4), vz: rnd(-.4, .4), spin: 3, grav: L.grav ?? 0, solid: L.solid ?? 0 }); } }
   // Дыхание дракона-жителя: у каждой породы своё
   breathe(r) { const Y = this.Y, k = r.K.k, kind = DRAKES[r.i % 5][0], big = k.s > 1.2, f = Y.focus; r.wave = 2; if (k.parts.length < 40) { const p = () => ({ p: V3(near(r.x, f.x) + Math.sin(r.a) * .4, r.y + .6 * r.s, nearZ(r.z, f.z) + Math.cos(r.a) * .4), a: r.a, down: .1 }); return Y.magic.breath(kind, p, .6, 2.4); } if (big) Y.shake = .08; const L = 2.5 * r.s; Y.magic.breath(kind, () => { const a = r.a + (k.mode === 'still' ? clamp(r.look, -1, 1) * .8 : 0); return { p: V3(near(r.x, f.x) + Math.sin(a) * L * .62, r.y + 2 * r.s, nearZ(r.z, f.z) + Math.cos(a) * L * .62), a, down: k.mode === 'still' ? .05 : .3 }; }, 1.7, 7); }
-  leave() { this.mark.visible = false; this.Y.magic.clear(); for (const g of this.tags.values()) this.Y.scene.remove(g); this.tags.clear(); for (const r of this.Y.crowd.all) this.Y.crowd.unhex(r); }
+  leave() { this.chosen = null; this.mark.visible = false; this.Y.magic.clear(); for (const g of this.tags.values()) this.Y.scene.remove(g); this.tags.clear(); for (const r of this.Y.crowd.all) this.Y.crowd.unhex(r); }
   shift(x, z) { this.mark.position.x += x; this.mark.position.z += z; this.tama.shift(x, z); if (this.p) { this.p.o.position.x += x; this.p.o.position.z += z; } }
 }
 const COLD = new T.Color('#8fd0ff'), SOOT = new T.Color('#3a3234');

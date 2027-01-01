@@ -106,6 +106,7 @@ export class Yard extends Mode {
     0: { name: 'Глаза', tip: 'Вид от первого лица с палочкой', tilt: .24, range: .36, turn: 9, eyes: true },
     1: { name: 'Сзади', tip: 'За спиной, взгляд вдаль', tilt: .16, range: .36, turn: 5.5 },
     2: { name: 'Сверху', tip: 'Классический вид 2D без поворотов', tilt: .84, range: 1, turn: 5.5, top: true },
+    3: { name: 'Обзор', tip: 'Веди пальцем, чтобы смотреть. Коснись злюки, чтобы целиться.', tilt: .52, range: .43, turn: 5.5, orbit: true },
     4: { name: 'Рывок', tip: 'Ровный ракурс с плавным наклоном в поворотах', tilt: .34, range: .57, turn: 3.8, rush: true }
   };
   lens = this.lenses[S.lens] ? S.lens : 4;
@@ -119,13 +120,18 @@ export class Yard extends Mode {
   turning = 0;
   framing = 0;
   range = 1;
+  orbitTilt = .52;
+  orbit() { return !!this.lenses[this.lens].orbit && this.closeView(); }
   track(dt, w, speed) {
+    const orbit = this.orbit();
+    if (this.sight && this.sight.hidden === orbit) this.sight.hidden = !orbit;
+    if (!orbit) this.deeds.chosen = null;
     if (this.title || this.race) { this.facing = null; this.lean = this.bank = this.sway = this.bob = this.pace = this.eyeMix = this.yaw = this.framing = this.turning = 0; this.range = 1; return; }
     const L = this.lenses[this.lens], free = this.closeView();
     // Выбор цели не управляет камерой. Направление задают ходьба, транспорт и сам выстрел.
     this.facing ??= this.hero.root.rotation.y;
     const firing = !this.ride && this.deeds.faceT > 0;
-    const manual = free && w.steer != null && !firing;
+    const manual = free && !orbit && w.steer != null && !firing;
     const heading = w.v > .1 ? this.ride?.a ?? w.dir : null;
     if (firing) this.facing = this.deeds.face;
     // В пятом режиме мелкое дрожание пальца не меняет курс камеры (около 3°).
@@ -134,7 +140,10 @@ export class Yard extends Mode {
     const eyes = free && L.eyes ? 1 : 0;
     this.eyeMix = Math.abs(eyes - this.eyeMix) < .001 ? eyes : damp(this.eyeMix, eyes, 7, dt);
     const rate = manual ? 2.2 : L.turn;
-    if (manual) {
+    if (orbit) {
+      this.turning = 0;
+      this.facing = this.yaw - Math.PI;
+    } else if (manual) {
       // Поворачиваем камеру только отклонением вбок. Ход назад не разворачивает экран.
       const side = Math.abs(w.steer) < .06 ? 0 : w.steer;
       this.turning = damp(clamp(this.turning, -rate, rate), -side * rate, 12, dt);
@@ -148,7 +157,7 @@ export class Yard extends Mode {
     const ride = this.ride, mounted = ride || this.wonders.aura?.K.gear, flying = ride?.D.h > .9;
     const limit = flying ? .46 : mounted ? .33 : .135;
     const follow = this.turning / rate, steer = ride && !manual ? .45 * ride.turn + .55 * follow : follow;
-    const moving = free && w.v > .5 && !(this.deeds.faceT > 0);
+    const moving = free && !orbit && w.v > .5 && !(this.deeds.faceT > 0);
     const bend = Math.sign(steer) * Math.tanh(2.3 * Math.max(0, Math.abs(steer) - .045));
     this.lean = damp(this.lean, moving ? limit * this.pace * bend : 0, 12, dt);
     this.bank = damp(this.bank, this.lean, 9, dt);
@@ -226,7 +235,7 @@ export class Yard extends Mode {
   flare(L) { this.flares.push(Object.assign(L, { c: new T.Color(L.c), t: 0, now: 0 })); }
   // Герой и совёнок берутся из профиля ребёнка
   enter() {
-    this.hello = null; this.calm(); this.foes.enter(); this.fingers = new Map(); this.pinch = null; this.zoom(S.zoom); this.heroes.forEach((h, i) => { h.outfit(S.kids[i]); }); const me = Math.max(0, S.who); this.hero = this.heroes[me]; this.pal = this.heroes[1 - me]; this.pal.root.position.set(this.pos.x - 1.6, 0, this.pos.z + .6); this.trail = [];
+    this.hello = null; this.calm(); this.foes.enter(); this.fingers = new Map(); this.lookFinger = this.pinch = null; this.zoom(S.zoom); this.heroes.forEach((h, i) => { h.outfit(S.kids[i]); }); const me = Math.max(0, S.who); this.hero = this.heroes[me]; this.pal = this.heroes[1 - me]; this.pal.root.position.set(this.pos.x - 1.6, 0, this.pos.z + .6); this.trail = [];
     const st = S.who < 0 ? 2 : owlStage(); if (!this.owl) { this.owl = new Owl(st); this.scene.add(this.owl.root); } this.owl.set(st); this.owl.root.scale.setScalar(st ? .8 : 1); this.land.share(true); this.seen = null; this.hero.root.position.copy(this.pos); this.near = null; if (this.title) for (const r of this.crowd.all) if (STAGE(r.x, r.z)) this.crowd.place(r);
   }
   // Закончить полёт и действие зелья
@@ -254,9 +263,45 @@ export class Yard extends Mode {
     const along = v => Math.max(v * front, -v * c), w = Math.abs(z) * a * k + m, h = Math.abs(x) * a * k + m;
     return [f.x - w - along(x) - 4, f.z - h - along(z), f.x + w + along(-x) + 1, f.z + h + along(-z)]; }
   // Два пальца на экране = щипок: камера ближе или дальше. Один палец ведёт героя; кто уже бежит, того второй палец не останавливает
-  down(x, y, e) { if (this.title) return; if (this.care) { this.deeds.tama.care('stroke'); return; } const F = this.fingers; if (e.pointerType === 'touch') { F.set(e.pointerId, [x, y]); if (F.size === 2 && !this.walker.ptr?.moved) { this.walker.stop(); this.pinch = { d: this.spread(), z: this.lens < 2 ? 100 / S.cameraZoom[this.lens] : S.zoom }; return; } } if (!this.pinch) this.walker.down(x, y, e); }
-  move(x, y, e) { const F = this.fingers; if (F.has(e.pointerId)) F.set(e.pointerId, [x, y]); if (this.pinch) { if (F.size > 1) this.changeZoom(this.pinch.d / this.spread(), this.pinch.z); return; } this.walker.move(x, y, e); }
-  up(x, y, e) { if (this.title || this.care) return this.fingers?.clear(); this.fingers.delete(e.pointerId); if (this.pinch) { if (!this.fingers.size) { this.pinch = null; save(); } return; } this.walker.up(x, y, e); }
+  down(x, y, e) {
+    if (this.title) return;
+    if (this.care) { this.deeds.tama.care('stroke'); return; }
+    const F = this.fingers, touch = e.pointerType === 'touch';
+    if (touch) {
+      F.set(e.pointerId, [x, y]);
+      if (F.size === 2 && !this.walker.ptr?.moved && !this.lookFinger?.turned) {
+        this.walker.stop(); this.lookFinger = null;
+        this.pinch = { d: this.spread(), z: this.lens < 2 ? 100 / S.cameraZoom[this.lens] : S.zoom }; return;
+      }
+    }
+    if (this.pinch) return;
+    // Джойстик живёт в нижнем углу. Свободным пальцем можно смотреть даже на бегу.
+    if (this.orbit() && (!touch || this.walker.away(x, e) || y < this.h * .6 || this.walker.ptr)) {
+      this.lookFinger ??= { id: e.pointerId, x, y, t: performance.now() }; return;
+    }
+    this.walker.down(x, y, e);
+  }
+  move(x, y, e) {
+    const F = this.fingers; if (F.has(e.pointerId)) F.set(e.pointerId, [x, y]);
+    if (this.pinch) { if (F.size > 1) this.changeZoom(this.pinch.d / this.spread(), this.pinch.z); return; }
+    const p = this.lookFinger;
+    if (p?.id !== e.pointerId) return this.walker.move(x, y, e);
+    const dx = x - p.x, dy = y - p.y;
+    if (!this.orbit() || (!p.turned && Math.hypot(dx, dy) < 9)) return;
+    p.turned = true; p.x = x; p.y = y;
+    this.deeds.chosen = null;
+    this.yaw -= dx * Math.PI / Math.min(this.w, 620);
+    this.orbitTilt = clamp(this.orbitTilt + dy * 1.8 / Math.min(this.h, 640), .12, 1.36);
+  }
+  up(x, y, e) {
+    if (this.title || this.care) return this.fingers?.clear();
+    this.fingers.delete(e.pointerId);
+    if (this.pinch) { if (!this.fingers.size) { this.pinch = null; save(); } return; }
+    const p = this.lookFinger;
+    if (p?.id !== e.pointerId) return this.walker.up(x, y, e);
+    this.lookFinger = null;
+    if (e.type !== 'pointercancel' && this.orbit() && !p.turned && performance.now() - p.t < 420) this.walker.tap(x, y);
+  }
   spread() { const [a, b] = [...this.fingers.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); }
   changeZoom(factor, start) {
     if (this.lens > 1 || this.race) return this.zoom((start ?? S.zoom) * factor);
@@ -276,8 +321,13 @@ export class Yard extends Mode {
     const c = this.moon.shadow.camera, k = this.title ? 10 : 15 * Math.max(1, S.zoom * .85) + (this.race ? 0 : 2 + Math.min(6, Math.round(this.lift || 0)));
     if (c.right === k) return;
     c.left = -k; c.right = k; c.top = k * 1.3; c.bottom = -k * 1.3; c.updateProjectionMatrix(); }
+  pointTap(x, y) {
+    if (this.search || this.race) return false;
+    if (cubeTap(this, x, y)) return true;
+    return this.orbit() && this.deeds.select(x, y);
+  }
   tap(x, y, g) {
-    if (this.search) return false; if (!this.race && cubeTap(this, x, y)) return true;
+    if (this.search) return false;
     if (!this.race && (cottageTap(this,x,y) || discover(this,x,y) || petAnimal(this,x,y))) return true;
     for (const t of this.stations) if (dist(g, t) < 2.2) { this.sparks.ring(V3(t.x,1.2,t.z),16,{ kind:STAR, speed:2, color:'#ffe08a', size:.22 }); if (this.near === t) this.onEnter?.(t.g); else this.walker.go(near(t.x, g.x), nearZ(t.z, g.z) + .4); return true; } if (Math.hypot(g.x + 3.9, g.z - 9) < 1.3) { this.jolly = 1; sfx.boing(); this.onTalk?.('snowman'); return true; }
     if (Math.hypot(g.x - this.pos.x, g.z - this.pos.z) > 13) return false; const lamp = this.lamps.findIndex(l => { if (dist(l, this.pos) > 13) return false; const q = this.screen(V3(l.lx, 2.6, l.z)); return Math.hypot(q.x - x, q.y - y) < 34; }); if (lamp >= 0) { this.kindle(lamp); return true; }
@@ -530,7 +580,7 @@ export class Yard extends Mode {
         if (m) { const R = RIDES[m.id], q = m.o, v = V3(...R.seat); q.scale.setScalar(this.fit); q.position.copy(at(-.05, 0, R.h > .9 ? .3 + Math.sin(t * 1.6) * .06 : 0)); q.rotation.set(0, 1.05 + Math.sin(t * .6) * .55, 0); q.updateMatrixWorld(true); q.localToWorld(v); h.root.position.copy(v); h.root.rotation.set(0, q.rotation.y, 0); h.root.scale.setScalar(h.L.scale * this.fit); h.root.updateMatrixWorld(true); m.update(dt, R.v * .5, 0, h); } }
       o.rotation.y = .19 - .15; this.owl.flap = st ? 1 : 0; return; }
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), L = this.lenses[this.lens];
-    const close = this.closeView(), steady = close && L.rush, fog = this.scene.fog;
+    const close = this.closeView(), orbit = close && L.orbit, steady = close && L.rush, fog = this.scene.fog;
     if (close) {
       const reach = Math.min(fog.far, this.reach() + (1 - this.eyeMix) * this.dist * this.range);
       fog.near = Math.min(fog.near, reach * .44); fog.far = reach;
@@ -539,9 +589,9 @@ export class Yard extends Mode {
     const eyeFov = 360 / Math.PI * Math.atan(Math.tan(degrees) * 100 / S.cameraZoom[0]);
     const normal = steady ? 59 : close ? this.wide ? 50 : 58 : 45;
     const fov = normal + (eyeFov - normal) * this.eyeMix;
-    if (c.fov !== fov) { c.fov = this.eyeMix > .001 || Math.abs(c.fov - fov) < .2 ? fov : damp(c.fov, fov, 3, dt); c.updateProjectionMatrix(); } const f = this.focus, sail = this.wonders?.gulf?.gear, fast = this.quick = damp(this.quick ?? 5, sail ? 14 : 5, 3, dt), far = !steady && f.z > -27 && Math.abs(f.x) < 25 ? clamp((-f.z - 4) / 5) * clamp((Math.abs(f.x) - 5) / 4) : 0, up = ((this.lift || 0) + (this.race ? 0 : this.high = damp(this.high ?? 0, Math.max(0, this.air - 2.4), fast, dt))) * (this.full = damp(this.full ?? .72, sail ? 1 : .72, 3, dt)), lead = this.ride ? (this.race ? this.race.ahead() : .28) : 0, d = this.dist * this.range * (this.wide2 = damp(this.wide2, this.race ? this.race.zoom : this.foes.boss && !close ? 1.3 : 1, 2, dt)) * (1 - .1 * far) * (steady ? 1 : (1 + .055 * (this.lift || 0)) * (1 + .5 * Math.max(0, (this.tilt ?? .84) - 1.11))), a = this.tilt = damp(this.tilt ?? .84, Math.max(this.race ? .7 : .84 + .27 * far + (L.tilt - .84) * this.framing, steady ? 0 : this.over()), 2.6, dt); // у дальних станций смотрим круче, чтобы крыши не закрывали героя
+    if (c.fov !== fov) { c.fov = this.eyeMix > .001 || Math.abs(c.fov - fov) < .2 ? fov : damp(c.fov, fov, 3, dt); c.updateProjectionMatrix(); } const f = this.focus, sail = this.wonders?.gulf?.gear, fast = this.quick = damp(this.quick ?? 5, sail ? 14 : 5, 3, dt), far = !steady && f.z > -27 && Math.abs(f.x) < 25 ? clamp((-f.z - 4) / 5) * clamp((Math.abs(f.x) - 5) / 4) : 0, up = ((this.lift || 0) + (this.race ? 0 : this.high = damp(this.high ?? 0, Math.max(0, this.air - 2.4), fast, dt))) * (this.full = damp(this.full ?? .72, sail ? 1 : .72, 3, dt)), lead = this.ride ? (this.race ? this.race.ahead() : .28) : 0, d = this.dist * this.range * (this.wide2 = damp(this.wide2, this.race ? this.race.zoom : this.foes.boss && !close ? 1.3 : 1, 2, dt)) * (1 - .1 * far) * (steady ? 1 : (1 + .055 * (this.lift || 0)) * (1 + .5 * Math.max(0, (this.tilt ?? .84) - 1.11))), a = this.tilt = damp(this.tilt ?? .84, orbit ? this.orbitTilt : Math.max(this.race ? .7 : .84 + .27 * far + (L.tilt - .84) * this.framing, steady ? 0 : this.over()), orbit ? 14 : 2.6, dt); // у дальних станций смотрим круче, чтобы крыши не закрывали героя
     const B = this.race || close ? null : this.foes.boss, bk = B ? .42 : 0, bx = B ? clamp(gap(B.x - this.pos.x) * bk, -4, 4) : 0, bz = B ? clamp(gapZ(B.z - this.pos.z) * bk, -5, 4) : 0; f.x = damp(f.x, this.pos.x + bx + (lead && this.ride.vx * lead), fast, dt); const rail = clamp((this.pos.z - 50) / 6) * clamp((66 - this.pos.z) / 4) * clamp((22 - Math.abs(this.pos.x + 47)) / 6); f.z = damp(f.z, this.pos.z + bz + (lead && this.ride.vz * lead) - (this.wide ? .4 : 1) + (close ? 0 : rail * (this.wide ? 4.4 : 2.6)), fast, dt); // на перроне видно поезд
-    this.gy = damp(this.gy, PERCH.on ? PERCH.y : lift(f.x, f.z), fast, dt); env.up.value = this.gy; const ahead = this.wide ? .4 : 1, look = ahead + this.framing * (d * (this.wide ? .09 : this.h < 700 ? .02 : .075) - ahead);
+    this.gy = damp(this.gy, PERCH.on ? PERCH.y : lift(f.x, f.z), fast, dt); env.up.value = this.gy; const ahead = this.wide ? .4 : 1, look = ahead + this.framing * (d * (orbit ? .26 : this.wide ? .09 : this.h < 700 ? .02 : .075) - ahead);
     const x = f.x - sn * look, z = f.z + ahead - cs * look, radius = Math.cos(a) * d;
     const raise = close ? this.framing : 0;
     const to = V3(x + sn * radius, this.gy + up + Math.sin(a) * d + raise, z + cs * radius), at = V3(x, this.gy + up + .8 + .53 * raise, z), ck = this.ck = damp(this.ck ?? 0, this.care ? 1 : 0, 5, dt); const nr = ck > .9 ? (this.wide ? 2.3 : 3.6) : .1; if (this.cam.near !== nr) { this.cam.near = nr; this.cam.updateProjectionMatrix(); } if (ck > .004) { const X = this.pos.x + 1, Z = this.pos.z + 1.1; to.lerp(V3(X + (this.wide ? -1 : 0), this.gy + 1.7, Z + (this.wide ? 3.9 : 5)), ck); at.lerp(V3(X + (this.wide ? -1 : 0), this.gy + (this.wide ? .5 : -.35), Z), ck); }
