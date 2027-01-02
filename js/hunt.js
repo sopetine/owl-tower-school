@@ -1,7 +1,7 @@
 // Фотоохота использует только кадр игры. Снимки лежат отдельно от часто сохраняемого прогресса.
 import { tr } from './core/lang.js';
 import { V3, clamp, smooth } from './core/engine.js';
-import { P } from './core/save.js';
+import { P, save } from './core/save.js';
 import { dist, gap, gapZ, lift, near, nearZ } from './core/round.js';
 import { screen, icon, round, btn, coins, toast } from './core/ui.js';
 import { sfx, say } from './core/sound.js';
@@ -76,7 +76,10 @@ export function petAnimal(Y,x,y) {
     }
   }
   if (!animal) return false;
-  const r = animal, k = r.K.k;
+  return greet(Y, animal);
+}
+function greet(Y, r) {
+  const k = r.K.k;
   if (Y.t - (r.touched ?? -9) < 1.8) return true;
   r.touched = Y.t; r.wave = 1.6; r.hot = 5; r.w = 1.6; r.run = 0;
   if (k.id === 'post' && !Y.ride) perch(Y,r);
@@ -116,16 +119,16 @@ function fetchBall(Y,r) {
 }
 const point = (Y,r,a) => V3(near(r.x,Y.pos.x),(r.K ? r.y+(r.dy??0)+a.y*r.s : a.y)+lift(r.x,r.z),nearZ(r.z,Y.pos.z));
 
-export function album(Y, walk, go) {
+export function album(Y, walk, go, story) {
   Y.walker.detach(); Y.search = null; Y.snapshot = null; go(walk);
   const cards = group => group.map(a => {
     const got = found(a), pic = a.k ? '<img alt="" src="' + (got ? photo(a) : face(a.k)) + '">' : icon(a.icon);
     return '<button class="quest-card '+(got?'got':'')+'" data-go="seek" data-v="'+a.id+'"><span>'+pic+'</span><b>'+(got ? (a.k?.name ?? a.name) : a.hint)+'</b><small>'+PLACES.find(p=>p.id===a.place).name+'</small>'+(got ? icon('check') : '')+'</button>';
   }).join('');
   const total = all.filter(found).length;
-  screen('<div class="bar">'+round('back','back','Назад')+'<h2>Фотоохота</h2><b>'+total+' / '+all.length+'</b></div><div class="list"><div class="quests"><p>Выбери, кого найти. Иди по стрелке и нажми «Снять».</p><div>'+cards(hunt)+'</div><h2>Секреты мира</h2><p>Найди место и коснись тайника.</p><div>'+cards(secrets)+'</div></div></div>', {
-    back: walk, seek: id => {
-      const a = all.find(v=>v.id===id), back = () => album(Y,walk,go);
+  screen('<div class="bar">'+round('back','back','Назад')+'<h2>Фотоохота</h2><b>'+total+' / '+all.length+'</b></div><div class="list"><div class="quests">'+btn('story','story','Приключения')+'<p>Выбери, кого найти. Иди по стрелке и нажми «Снять».</p><div>'+cards(hunt)+'</div><h2>Секреты мира</h2><p>Найди место и коснись тайника.</p><div>'+cards(secrets)+'</div></div></div>', {
+    back: walk, story, seek: id => {
+      const a = all.find(v=>v.id===id), back = () => album(Y,walk,go,story);
       if (a.k && found(a)) {
         go(back); screen('<div class="bar">'+round('back','back','Назад')+'<h2>'+a.k.name+'</h2></div><img class="keepsake" alt="" src="'+photo(a)+'">'+btn('again','camera','Снять ещё','gold'),{ back, again:()=>search(Y,a,back,go) },'page');
       } else search(Y,a,back,go);
@@ -133,23 +136,33 @@ export function album(Y, walk, go) {
   }, 'page');
 }
 
-function search(Y,a,back,go) {
+// В истории ищем те же тайники и жителей. Уже заполненный альбом не мешает пройти маршрут.
+export function seekLetter(Y, stage, back, go, done) {
+  const a = stage.id === 'lamps' ? { place: 'yard', y: 2.6, icon: 'light' } : all.find(v => v.id === stage.id);
+  search(Y, a, back, go, stage, done);
+}
+function search(Y,a,back,go,stage,done) {
   go(back); const place = PLACES.find(p=>p.id===a.place);
+  const hint = stage?.goal ?? a.hint, lamps = stage?.id === 'lamps', visit = stage?.id === 'cat' || stage?.id === 'dragonet';
+  const action = stage?.action ?? (a.k ? 'Снять' : 'Открыть тайник');
   Y.carry(...place.at); Y.walker.attach(); Y.place = place;
-  const el = screen('<div class="bar">'+round('back','back','Альбом')+'<b>'+a.hint+'</b></div><button class="focus" data-go="snap" aria-label="'+(a.k?'Снять':'Открыть')+'">'+icon(a.k?'camera':'stars')+'</button><span class="direction">'+icon('next')+'</span><button class="tip" data-go="snap" disabled></button>',{ back, snap },'seeking');
+  const el = screen('<div class="bar">'+round('back','back',stage ? 'Приключения' : 'Альбом')+'<b>'+hint+'</b></div><button class="focus" data-go="snap" aria-label="'+action+'">'+icon(stage?.icon ?? (a.k?'camera':'stars'))+'</button><span class="direction">'+icon('next')+'</span><button class="tip" data-go="snap" disabled></button>',{ back, snap },'seeking');
   const frame = el.querySelector('.focus'), arrow = el.querySelector('.direction'), tip = el.querySelector('.tip');
-  const targets = a.k ? Y.crowd.kinds.find(v=>v.k.id===a.id).list : [a];
+  // Три фонаря вдоль дорожки к башне. Пройденные остаются отмечены и после выхода.
+  const targets = lamps ? [4, 5, 7].map(i => ({ i, x: Y.lamps[i].lx, z: Y.lamps[i].z })) : a.k ? Y.crowd.kinds.find(v=>v.k.id===a.id).list : [a];
   let target = targets[0], ready = false, taking = false;
   const state = Y.search = { a, finish, update, focus: null };
-  say(a.hint); update();
+  if (!stage) say(a.hint);
+  update();
   function update(dt = 0) {
     let score = Infinity;
     for (const r of targets) {
+      if (lamps && P.letterLights?.includes(r.i)) continue;
       const d = dist(Y.pos,r) + (r===target ? -1 : 0);
       if (d < score && !(r.gone > 0) && !r.hide) { score = d; target = r; }
     }
     const pos = point(Y,target,a), q = Y.screen(pos), d = dist(Y.pos,target);
-    ready = !target.hide && !(target.gone > 0) && (!a.k || target.seen) && d <= (a.k ? 12 : 10) && q.z < 1 && q.x > 28 && q.x < Y.w-28 && q.y > 40 && q.y < Y.h-32;
+    ready = !(visit && target.hex) && !target.hide && !(target.gone > 0) && (!a.k || target.seen) && d <= (visit ? 6 : lamps ? 5 : a.k ? 12 : 10) && q.z < 1 && q.x > 28 && q.x < Y.w-28 && q.y > 40 && q.y < Y.h-32;
     if (ready && a.id === 'cat' && !target.hex) {
       target.w = .3; target.run = 0; target.hot = 1;
       const angle = Math.atan2(Y.cam.position.x-pos.x,Y.cam.position.z-pos.z) - target.a;
@@ -162,12 +175,20 @@ function search(Y,a,back,go) {
       const angle = Math.atan2(gapZ(target.z-Y.pos.z) - (a.id==='post' ? 2.5 : 0),gap(target.x-Y.pos.x));
       arrow.style.transform = 'translate('+Math.cos(angle)*66+'px,'+Math.sin(angle)*66+'px) rotate('+angle+'rad)';
     }
-    const text = tr(ready ? a.k ? 'Снять' : 'Открыть тайник' : 'Иди по стрелке');
+    const text = tr(ready ? action : 'Иди по стрелке') + (lamps ? '  ' + (P.letterLights?.length ?? 0) + '/3' : '');
     if (tip.textContent !== text) tip.textContent = text;
   }
   function snap() {
     if (!ready || taking) return;
     const q = Y.screen(point(Y,target,a));
+    if (lamps) {
+      Y.kindle(target.i);
+      (P.letterLights ??= []).push(target.i);
+      if (P.letterLights.length === targets.length) { delete P.letterLights; finish(); }
+      else { save(); sfx.good(); update(); }
+      return;
+    }
+    if (visit) { greet(Y, target); finish(); return; }
     if (!a.k) return discover(Y,q.x,q.y);
     taking = true;
     Y.snapshot = canvas => {
@@ -185,7 +206,9 @@ function search(Y,a,back,go) {
     };
   }
   function finish() {
+    if (Y.search !== state) return;
     Y.search = null; Y.walker.detach(); sfx.good();
+    if (done) return done();
     screen('<div class="grow"></div><div class="box">'+(a.k?'<img class="print" src="'+photo(a)+'" alt="">':'')+'<h2>'+(a.k?.name ?? a.name)+'</h2>'+btn('back','book','В альбом','gold')+'</div>',{back},'found');
   }
 }

@@ -234,6 +234,48 @@ body:has(.why.top) .meters { opacity: 0; } .meters { transition: opacity .2s; po
   .stroll #word { grid-row: 3; }
   .stroll #news { grid-area: 4 / 1 / 5 / 6; }
 }
+/* Письмо и почтовые отметки */
+.invitation { background: linear-gradient(115deg, #593488, #302464); border-color: #edbc6d; }
+.invitation b { font-size: 15px; color: #ffdf8f; }
+.home:has(.invitation) .stack { gap: 8px; }
+.home:has(.invitation) .line { justify-content: space-between; gap: 0; }
+@media (max-width: 370px) {
+  .home:has(.invitation) .round { width: 46px; height: 46px; }
+}
+.postbook { width: min(100%, 560px); margin: 0 auto; }
+.postbook h2 { color: #ffde97; margin: 4px 0 14px; }
+.postbook article { display: flow-root; background: linear-gradient(130deg,#fff9e3,#ffe2aa); color: #342053; border-radius: 8px 23px 8px 23px; padding: 16px; box-shadow: inset 0 0 0 4px #d0783922; }
+.postbook article img { float: right; width: min(31%, 108px); aspect-ratio: 1; margin: 0 0 8px 10px; background: #d9bcff; border: 4px solid white; outline: 1px dashed #61396d; transform: rotate(5deg); }
+.postbook article b { font-size: 21px; }
+.postbook article p { margin: 8px 0 12px; font-size: 17px; font-weight: 500; }
+.postbook article strong { display: block; color: #72316e; }
+.postbook .btn { width: 100%; margin: 12px 0 6px; }
+.postbook ol { padding: 0; margin: 10px 0; }
+.postbook li { display: grid; align-items: center; grid-template-columns: 40px 1fr auto; gap: 0 12px; color: #d0c6e4; padding: 7px 12px; border-radius: 16px; }
+.postbook li i { grid-row: span 2; display: grid; place-items: center; height: 40px; border-radius: 50%; border: 2px dashed currentColor; }
+.postbook li b { grid-area: 1 / 3 / 3; font-size: 15px; color: #ffda80; }
+.postbook li b .i { font-size: 13px; }
+.postbook small { font-size: 14px; font-weight: 500; }
+.postbook .sent { color: #93eacb; }
+.postbook .now { color: #ffe399; background: #ffd67219; }
+@media (max-height: 430px) and (orientation: landscape) {
+  .home:has(.invitation) { padding-left: min(50%, calc(100% - 302px)); }
+  .postbook { display: grid; grid-template-columns: 1.9fr 1fr; align-items: center; gap: 0 14px; }
+  .postbook article { grid-row: 1 / 3; padding: 12px; font-size: 16px; }
+  .postbook article img { width: 64px; }
+  .postbook article p { font-size: 15px; }
+  .postbook h2 { align-self: end; font-size: 21px; margin: 0; }
+  .postbook .btn { align-self: start; padding: 6px; font-size: 16px; }
+  .postbook ol { grid-column: 1 / -1; }
+  .home:has(.invitation) .logo { font-size: 26px; margin: 0 auto 6px; }
+  .home:has(.invitation) .btn { min-height: 46px; padding: 6px 10px; }
+  .home:has(.invitation) .round { width: 46px; height: 46px; }
+}
+.receipt { width: min(100%,400px); max-height: 100%; overflow-y: auto; pointer-events: auto; touch-action: pan-y; }
+.receipt b { color: #ffde82; }
+.receipt p { margin: 0; font-size: 16px; }
+.receipt .btn { min-height: 46px; width: 100%; padding: 7px; }
+.seeking .tip { max-width: 100%; }
 .quests { max-width: 860px; margin: auto; }
 .quests p { color: #e2dcff; margin: 6px 0 14px; }
 .quests h2 { margin-top: 22px; color: #ffe1a1; }
