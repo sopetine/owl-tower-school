@@ -24,7 +24,7 @@ export class Game extends Mode {
   // Герой ребёнка в его наряде и совёнок
   dress() { for (const h of Object.values(this.heroes)) h.root.visible = false; const h = this.hero = this.heroes[P.hero] ??= new Hero(P.hero); h.root.visible = true; if (!h.root.parent) this.scene.add(h.root); h.look = null; h.lamp.set(0); h.outfit(P); h.pose = null; if (this.duo) this.mate(); const st = Math.max(1, owlStage()); if (!this.owl) { this.owl = new Owl(st, { low: this.lowOwl }); this.scene.add(this.owl.root); } this.owl.set(st); }
   // Второй герой рядом, в наряде, который выбрал другой ребёнок
-  mate() { const id = P.hero === 'lada' ? 'tim' : 'lada', h = this.pal = this.heroes[id] ??= new Hero(id), k = S.kids.find(q => q.hero === id); h.root.visible = true; if (!h.root.parent) this.scene.add(h.root); h.look = null; h.lamp.set(0); h.pose = null; h.outfit(k); }
+  mate() { const id = this.hero.L.mate, h = this.pal = this.heroes[id] ??= new Hero(id), k = S.kids.find(q => q.hero === id); h.root.visible = true; if (!h.root.parent) this.scene.add(h.root); h.look = null; h.lamp.set(0); h.pose = null; h.outfit(k); }
   // Гость в сцене игры: житель ростом h (или в k раз крупнее обычного). Живёт до gone() или до конца уровня
   guest(id, h, k = 1) { const b = new Being(id), g = b.o.geometry; if (h) g.computeBoundingBox(); b.o.scale.setScalar(h ? h / g.boundingBox.max.y : (b.k.s ?? 1) * k); b.amp = .7; this.scene.add(b.o); this.guests.push(b); b.gone = () => { this.scene.remove(b.o); this.guests = this.guests.filter(q => q !== b); b.free(); }; return b; }
   // Прохожие: this.way = { x: полуширина, y, z, r: радиус круга, at: вокруг кого } включает их. Каждого можно коснуться

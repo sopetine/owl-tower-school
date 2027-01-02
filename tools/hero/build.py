@@ -50,7 +50,7 @@ def lashes(G,p,parent=None):
         for i in range(n-1): a=b+i*2; Ts+=[(a,a+1,a+3),(a,a+3,a+2)]
     P,T=np.array(Ps),np.array(Ts); return G.mesh('lash',P-p.J[BI['head']],T,normals(P,T),mat=m,morph=morphs(p,src),parent=parent)
 def hair_mesh(G,p,skin=None,bones=None,parent=None):
-    P,Nr,U,C,T,W,D=getattr(HR,p.c['name'])(p); m=G.mat('hair',G.img(streaks(),q=88),rough=.5,double=True); print('прядей треугольников',len(T)); J=np.tile(np.array(bones or [0,0,0,0]),(len(P),1)); J=np.where(W>0,J,0); return G.mesh('hair',P,T,Nr,U,C,J if skin is not None else None,W,m,None,skin,parent,extra=dict(_DIR=G.acc(D,'i1',norm=True,target=34962)))
+    P,Nr,U,C,T,W,D=(HR.girl if p.c['sex']=='female' else HR.boy)(p); m=G.mat('hair',G.img(streaks(),q=88),rough=.5,double=True); print('прядей треугольников',len(T)); J=np.tile(np.array(bones or [0,0,0,0]),(len(P),1)); J=np.where(W>0,J,0); return G.mesh('hair',P,T,Nr,U,C,J if skin is not None else None,W,m,None,skin,parent,extra=dict(_DIR=G.acc(D,'i1',norm=True,target=34962)))
 def lin(c): return np.clip(c,0,1)**2.2
 def stars(n=256):
     """ткань плаща: саржа и редкие звёзды, цвет задаёт игра"""
@@ -68,7 +68,10 @@ def skeleton(G,p):
 def put(G,name,P,T,Nr,U,C,A,mat,morph=None): j,w=top4(A); return G.mesh(name,P,T,Nr,U,C,j,w,mat,morph,0)
 def dress(G,p):
     (P,A,U,C,T,Nr),(bP,bA,bU,bC,bT),hem=sweater(p); w=trousers(p,hem); boots(p,w); w.add(bP,bA,bU,bC,bT); cP,cA,cU,cT,(kP,kA,kT)=cape(p,w); WP,WA,WU,WC,WT=w.out(); F=[[a for a,_ in q] for q in HF]; oP=np.r_[p.V+normals(p.V,TT)*.012,p.V,cP]; oT=np.r_[TT,tris(F)+N,cT+2*N]
-    a=ao(P,Nr,None,occ=(oP,oT)); a=.42+.58*ss(.05,.85,a); put(G,'top',P,T,Nr,U*[1,-1],np.c_[a,a,a**.95],A,G.mat('top',G.img(pattern.cats() if p.c['name']=='girl' else pattern.knit(),q=84),rough=.85))
+    if p.c['name']=='olivia': top=pattern.starlight()
+    elif p.c['name']=='girl': top=pattern.cats()
+    else: top=pattern.knit(base=p.c.get('knit','#17765a'))
+    a=ao(P,Nr,None,occ=(oP,oT)); a=.42+.58*ss(.05,.85,a); put(G,'top',P,T,Nr,U*[1,-1],np.c_[a,a,a**.95],A,G.mat('top',G.img(top,q=84),rough=.85))
     Wn=normals(WP,WT); a=ao(WP,Wn,None,occ=(oP,oT)); a=(.5+.5*ss(.05,.8,a))[:,None]; put(G,'wear',WP,WT,Wn,WU,lin(WC)*a,WA,G.mat('wear',G.img(pattern.ribs(),q=88),rough=.75))
     CP,CT,CA=np.r_[cP,kP],np.r_[cT,kT+len(cP)],np.r_[cA,kA]; CU=np.r_[cU,kP[:,[0,1]]*4]; Cn=normals(CP,CT); a=.55+.45*ss(.1,.9,ao(CP,Cn,None,occ=(oP,oT))); put(G,'cape',CP,CT,Cn,CU,np.c_[a,a,a],CA,G.mat('cape',G.img(stars(),q=86),rough=.8,double=True)); print('треугольников: свитер',len(T),'остальное',len(WT),'плащ',len(CT))
 def hands(G,p,tex):

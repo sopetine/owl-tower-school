@@ -51,6 +51,17 @@ CANE="""..#####..
 ##.......
 ##.......
 ##.......""".split('\n')
+def starlight():
+    image=Image.new('RGB',(512,512),'#f6f1e8')
+    draw=ImageDraw.Draw(image)
+    for x,y,r in [(90,100,50),(380,355,66),(290,195,19),(75,400,29),(445,58,17)]:
+        draw.polygon([(x,y-r),(x+r*.22,y-r*.2),(x+r*.8,y),(x+r*.22,y+r*.2),
+                      (x,y+r),(x-r*.22,y+r*.2),(x-r*.8,y),(x-r*.22,y-r*.2)],fill='#302738')
+    rng=np.random.default_rng(17)
+    for x,y,r in rng.integers([6,6,1],[506,506,6],size=(115,3)):
+        draw.ellipse((x-r,y-r,x+r,y+r),fill='#473e4a')
+    return image
+
 def knit(S=1024,base='#17765a'):
     nx,ny=72,90; h=lambda s:np.array([int(s[i:i+2],16) for i in (1,3,5)],float)/255; G=np.tile(h(base),(ny,nx,1)); wh,red,gin=h('#eef1ee'),h('#cf2740'),h('#d8a57e')
     def dot(x,y,c): G[int(y)%ny,int(x)%nx]=c

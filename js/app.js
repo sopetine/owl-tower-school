@@ -10,7 +10,7 @@ import { physics } from './core/phys.js';
 import { S, P, save, setKid, owlStage } from './core/save.js';
 import { dist } from './core/round.js';
 import { screen, btn, round, purse, icon, h, esc, toast, coins, refresh } from './core/ui.js';
-import { sfx, unlock, play, say, announce, hasLine, quiet, hush, host, setMusic, voices, voiced } from './core/sound.js';
+import { sfx, unlock, play, say, greet, announce, hasLine, quiet, hush, host, setMusic, voices, voiced } from './core/sound.js';
 import { GAMES, gameOf } from './data/games.js';
 import { HATS } from './data/shop.js';
 import { open, onWalk, shop, tower, leaveShop, face, hatPic, ridePic } from './shop.js';
@@ -25,7 +25,7 @@ import { photo } from './core/photo.js';
 import { Batch, inMat } from './core/assets.js';
 
 const boot = document.getElementById('boot'), step = k => { boot.querySelector('i').style.width = k + '%'; };
-let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), AGE = ['Скоро в школу', '', '2 класс'], TUNE = { bank: 'magic', bridge: 'calm', clock: 'magic', quill: 'calm', chess: 'calm', radio: 'yard', cards: 'calm', brook: 'calm', potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run', race: 'run' };
+let eng, yard, walking = false, back = null; const loaded = {}, nameOf = k => esc(k.name || LOOK[k.hero].name), TUNE = { bank: 'magic', bridge: 'calm', clock: 'magic', quill: 'calm', chess: 'calm', radio: 'yard', cards: 'calm', brook: 'calm', potion: 'calm', duel: 'magic', maze: 'maze', flight: 'fly', steps: 'calm', draughts: 'calm', runner: 'run', scales: 'calm', glass: 'magic', fair: 'yard', globe: 'fly', room: 'yard', snitch: 'run', battle: 'run', race: 'run' };
 const go = f => { back = f; }, page = (title, body, cls = '') => `<div class="bar">${round('back', 'back', 'Назад')}<h2>${title}</h2>${purse()}</div>${body}`, pic = id => `background-image:url(assets/pics/${id}.jpg)`;
 
 // ——— Заставка и главное меню
@@ -43,7 +43,7 @@ const languageActions = {
     if (yard.title === 1) who(); else home();
   }
 };
-function who() { hush(); walking = false; yard.title = 1; yard.enter(); eng.set(yard); play('yard'); go(null); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack"><p class="ask">Кто сегодня играет?</p><div class="line">${S.kids.map((k, i) => `<button class="pickcard" data-go="kid" data-v="${i}">${k.name ? `<span translate="no">${nameOf(k)}</span>` : nameOf(k)}<small>${AGE[k.grade]}</small></button>`).join('')}</div></div>`, { ...languageActions, kid: v => { setKid(+v); yard.enter(); yard.hero.play('Cheer'); yard.hero.face('joy', 2); say(`Привет, ${LOOK[P.hero].name}! Башня уже заждалась!`); home(true); yard.hello = yard.t; } }, 'home'); }
+function who() { hush(); walking = false; yard.title = 1; yard.enter(); eng.set(yard); play('yard'); go(null); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack"><p class="ask">Кто сегодня играет?</p><div class="profiles">${S.kids.map((k, i) => `<button class="pickcard" data-go="kid" data-v="${i}">${k.name ? `<span translate="no">${nameOf(k)}</span>` : nameOf(k)}</button>`).join('')}</div></div>`, { ...languageActions, kid: v => { setKid(+v); yard.enter(); yard.hero.play('Cheer'); yard.hero.face('joy', 2); greet(LOOK[P.hero].name); home(true); yard.hello = yard.t; } }, 'home'); }
 function home(quiet) { walking = false; yard.title = 2; yard.enter(); eng.set(yard); play('yard'); go(null); if (!quiet) hush(); screen(`${languages()}<h1 class="logo">Школа<br>Совиной Башни</h1><div class="grow"></div><div class="stack">${btn('walk', 'walk', 'Гулять по миру', 'gold')}${invitation()}${btn('menu', 'grid', 'Все игры')}<div class="line">${round('pet', 'paw', 'Мой питомец')}${round('who', 'swap', 'Сменить игрока')}${round('shop', 'shop', 'Лавка чудес')}${round('tower', 'cup', 'Успехи и альбом')}${round('set', 'gear', 'Настройки')}${round('adult', 'family', 'Для родителей')}</div></div>`, { ...languageActions, walk, story: adventures, pet: () => { walk(); pet(); }, menu: () => menu(home), who, shop: () => { go(() => leaveShop(home)); shop(home); }, tower: () => { go(() => leaveShop(home)); tower(home); }, set: () => settings(home), adult: () => adult(home) }, 'home'); }
 
 // Журнал доступен из дома и из фотоальбома. Выход из поиска оставляет главу открытой.
@@ -196,7 +196,7 @@ addEventListener('popstate', () => { if (back) { const f = back; history.pushSta
 try {
   await language(S.lang);
   let n = 0; const jobs = [loadHero(), loadPack('assets/models/yard.pack'), physics(), ...['400 40px Text', '700 40px Text', '40px Title'].map(f => document.fonts.load(f, 'Аа1'))]; jobs.forEach(j => j.then(() => step(20 + ++n * 10))); await Promise.all(jobs); step(82); await new Promise(r => setTimeout(r, 30));
-  const { Yard } = await import('./yard.js'); eng = new Engine(document.getElementById('c')); yard = new Yard(); open(eng, yard); onWalk(walk); hookYard(); history.pushState({}, ''); S.who < 0 ? who() : home(); step(100); setTimeout(() => boot.classList.add('off'), 250); setTimeout(() => boot.remove(), 900); window.game = { eng, yard, loaded, start, gameOf, walk, menu, card, tower, shop, home, P, S };
+  const { Yard } = await import('./yard.js'); eng = new Engine(document.getElementById('c')); yard = new Yard(); open(eng, yard); onWalk(walk); hookYard(); history.pushState({}, ''); S.who < 0 ? who() : home(); step(100); setTimeout(() => boot.classList.add('off'), 250); setTimeout(() => boot.remove(), 900); window.game = { eng, yard, loaded, start, gameOf, walk, menu, card, tower, shop, home, get P() { return P; }, S };
   // Код всех игр берётся в память сразу: обновление, которое скачается посреди игры, не смешает старые и новые файлы
   for (const g of GAMES) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: `js/play/${g.id}.js` }));
   fresh(() => eng.mode === yard && yard.title && !document.querySelector('input:focus'), () => toast('Вышла новая версия игры. Загружаю! Она почти не упирается.', 2000));

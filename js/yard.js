@@ -235,7 +235,14 @@ export class Yard extends Mode {
   flare(L) { this.flares.push(Object.assign(L, { c: new T.Color(L.c), t: 0, now: 0 })); }
   // Герой и совёнок берутся из профиля ребёнка
   enter() {
-    this.hello = null; this.calm(); this.foes.enter(); this.fingers = new Map(); this.lookFinger = this.pinch = null; this.zoom(S.zoom); this.heroes.forEach((h, i) => { h.outfit(S.kids[i]); }); const me = Math.max(0, S.who); this.hero = this.heroes[me]; this.pal = this.heroes[1 - me]; this.pal.root.position.set(this.pos.x - 1.6, 0, this.pos.z + .6); this.trail = [];
+    this.hello = null; this.calm(); this.foes.enter(); this.fingers = new Map(); this.lookFinger = this.pinch = null; this.zoom(S.zoom);
+    this.hero = this.heroes[Math.max(0, S.who)];
+    this.pal = this.heroes.find(h => h.id === this.hero.L.mate);
+    this.heroes.forEach((h, i) => {
+      h.root.visible = this.title === 1 || h === this.hero || h === this.pal;
+      if (h.root.visible) h.outfit(S.kids[i]);
+    });
+    this.pal.root.position.set(this.pos.x - 1.6, 0, this.pos.z + .6); this.trail = [];
     const st = S.who < 0 ? 2 : owlStage(); if (!this.owl) { this.owl = new Owl(st); this.scene.add(this.owl.root); } this.owl.set(st); this.owl.root.scale.setScalar(st ? .8 : 1); this.land.share(true); this.seen = null; this.hero.root.position.copy(this.pos); this.near = null; if (this.title) for (const r of this.crowd.all) if (STAGE(r.x, r.z)) this.crowd.place(r);
   }
   // Закончить полёт и действие зелья
@@ -575,8 +582,16 @@ export class Yard extends Mode {
     const c = this.cam; if (!this.title) this.hero.look = null; if (this.title) { this.ck = this.gy = env.up.value = 0; c.near = .1; // заставка: герои на фоне башни и сияния
       const t = this.t, w = this.wide, dx = -.1875, dz = -.982, B = V3(5.2, 0, 6.9), at = (r, f, y = 0) => V3(B.x - dz * r + dx * f, y, B.z + dx * r + dz * f), one = this.title >= 2, own = this.title === 3; // F = свободная от кнопок часть экрана, span = сколько метров по высоте в неё помещается
       const hello = this.hello != null && this.title === 2 ? Math.sin(Math.PI * clamp((t-this.hello)/1.8)) ** 2 : 0;
-      const F = w ? [.25, .53, .9] : own ? [.5, .3, .42] : [.5, .42, .57], span = (own ? 2.75 : w ? 3.5 : 4) * (1 - .39 * hello); c.fov = w ? 40 : 58; const d = span / 2 / F[2] / Math.tan(c.fov * Math.PI / 360); this.off = [(.5 - F[0]) * this.w, (.5 - F[1]) * this.h]; c.setViewOffset(this.w, this.h, ...this.off, this.w, this.h); this.k = 0; c.position.copy(at(Math.sin(t * .17) * .3, -d, 1.3 + Math.sin(t * .23) * .06)); this.cl = at((own ? -.12 : one && !w ? .2 : one ? .3 : 0) - .55 * hello, 0, own ? 1.1 : 1.45 + .15 * hello); c.lookAt(this.cl); this.wand.position.copy(at(-1.4, -3, 2.6)); this.wand.intensity = 14; this.focus.copy(B);
-      this.heroes.forEach((h, i) => { h.look = c.position; const s = i ? 1 : -1, me = h === this.hero, r = own ? -.12 : one ? (me ? -.35 : 1) : s * .72, f = one && !me ? .9 : 0; h.root.position.lerp(at(r, f), Math.min(1, dt * 5)); if (this.t < .1) h.root.position.copy(at(r, f)); h.update(dt, 0, .19 - s * .12); }); const o = this.owl.root, st = this.owl.stage; o.position.copy(st ? at(own ? .92 : one ? .55 : 0, .5, (own ? 1.5 : one ? 2.1 : 2.4) + Math.sin(t * 2.2) * .08) : own ? at(.85, 0, 0) : at(one ? .32 : 0, -.4, 0)); if (own) { this.pal.root.visible = false; const h = this.hero, m = this.sample; if (this.twirl > 0) { this.twirl = Math.max(0, this.twirl - dt / 3.4); h.root.rotation.y = .31 + smooth(1 - this.twirl) * 6.283; } // мантию видно со спины
+      const F = w ? [.25, .53, .9] : own ? [.5, .3, .42] : [.5, .42, .57], span = (own ? 2.75 : w ? 3.5 : one ? 4 : 3.6) * (1 - .39 * hello); c.fov = w ? 40 : 58; const height = span / F[2], width = this.w / this.h * (w ? .5 : 1);
+      const d = (one ? height : Math.max(height, 4.4 / width)) / 2 / Math.tan(c.fov * Math.PI / 360); this.off = [(.5 - F[0]) * this.w, (.5 - F[1]) * this.h]; c.setViewOffset(this.w, this.h, ...this.off, this.w, this.h); this.k = 0; c.position.copy(at(Math.sin(t * .17) * .3, -d, 1.3 + Math.sin(t * .23) * .06)); this.cl = at((own ? -.12 : one && !w ? .2 : one ? .3 : 0) - .55 * hello, 0, own ? 1.1 : 1.45 + .15 * hello); c.lookAt(this.cl); this.wand.position.copy(at(-1.4, -3, 2.6)); this.wand.intensity = 14; this.focus.copy(B);
+      this.heroes.forEach((h, i) => {
+        if (!h.root.visible) return;
+        h.look = c.position;
+        const me = h === this.hero, s = i < 2 ? -1 : 1;
+        const r = own ? -.12 : one ? (me ? -.35 : 1) : (i - 1.5) * .92 + s * .1, f = one && !me ? .9 : 0;
+        h.root.position.lerp(at(r, f), Math.min(1, dt * 5)); if (this.t < .1) h.root.position.copy(at(r, f)); h.update(dt, 0, .19 - (one ? (me ? -1 : 1) : s) * .12);
+      });
+      const o = this.owl.root, st = this.owl.stage; o.position.copy(st ? at(own ? .92 : one ? .55 : 0, .5, (own ? 1.5 : one ? 2.1 : 2.4) + Math.sin(t * 2.2) * .08) : own ? at(.85, 0, 0) : at(one ? .32 : 0, -.4, 0)); if (own) { this.pal.root.visible = false; const h = this.hero, m = this.sample; if (this.twirl > 0) { this.twirl = Math.max(0, this.twirl - dt / 3.4); h.root.rotation.y = .31 + smooth(1 - this.twirl) * 6.283; } // мантию видно со спины
         if (m) { const R = RIDES[m.id], q = m.o, v = V3(...R.seat); q.scale.setScalar(this.fit); q.position.copy(at(-.05, 0, R.h > .9 ? .3 + Math.sin(t * 1.6) * .06 : 0)); q.rotation.set(0, 1.05 + Math.sin(t * .6) * .55, 0); q.updateMatrixWorld(true); q.localToWorld(v); h.root.position.copy(v); h.root.rotation.set(0, q.rotation.y, 0); h.root.scale.setScalar(h.L.scale * this.fit); h.root.updateMatrixWorld(true); m.update(dt, R.v * .5, 0, h); } }
       o.rotation.y = .19 - .15; this.owl.flap = st ? 1 : 0; return; }
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), L = this.lenses[this.lens];

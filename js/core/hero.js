@@ -1,4 +1,4 @@
-// Герои: Майя (lada) и Даня (tim). Фигура, лицо, волосы и одежда лежат в assets/models/{id}.glb, движения общие в moves.glb.
+// Игровые герои и их спутники. Фигура, лицо, волосы и одежда лежат в assets/models/{id}.glb, движения общие в moves.glb.
 import { T, V3, rnd, damp, clamp } from './engine.js';
 import { loadGLB, clayMat, env } from './assets.js';
 import { bead, petal } from './forms.js';
@@ -6,7 +6,12 @@ import { clay } from './clay.js';
 import { glow } from './fx.js';
 import { clone } from '../../lib/utils/SkeletonUtils.js';
 
-export const LOOK = { lada: { name: 'Майя', scale: 1, robe: 262 }, tim: { name: 'Даня', scale: .86, robe: 222 } };
+export const LOOK = {
+  lada: { name: 'Майя', mate: 'tim', girl: true, scale: 1, robe: 262 },
+  tim: { name: 'Даня', mate: 'lada', scale: .86, robe: 222 },
+  olivia: { name: 'Оливия', mate: 'artur', girl: true, scale: 1.1, robe: 336 },
+  artur: { name: 'Артур', mate: 'olivia', scale: .88, robe: 184 }
+};
 const cap = (a, tilt) => new T.SphereGeometry(1, 30, 18, 0, 6.2832, 0, a).rotateX(tilt);
 // Шапки описаны для головы радиуса .5 с центром (0, .47, 0) и подгоняются под каждого героя.
 const HATS = {
