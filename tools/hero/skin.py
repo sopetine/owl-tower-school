@@ -34,6 +34,10 @@ class Skin:
         o=ring(c['lipring']); L=layer(); d=ImageDraw.Draw(L); d.polygon(px(o),fill=255); put(L,c['lip'],c.get('lipa',.55),4.5); up=o.copy(); up[:,1]=np.maximum(up[:,1],mc[1]); L=layer(); d=ImageDraw.Draw(L); d.polygon(px(up),fill=255); put(L,c['lipdark'],.2,4)
         L=layer(); d=ImageDraw.Draw(L); low=ring(2); lo=low[low[:,1]<mc[1]]; q=lo.mean(0); u=np.array(px(q)[0]); d.ellipse([u[0]-60*K,u[1]-5*K,u[0]+60*K,u[1]+9*K],fill=255); put(L,'#ffd9cf',.32,7)
         L=layer(); d=ImageDraw.Draw(L); z=ring(0); d.line(px(z)+px(z[:1]),fill=255,width=7*K); put(L,'#893f38',.38,2.3)
+        if c.get('name')=='olivia':
+            # Две маленькие родинки у уголка улыбки.
+            blob(-.57*h,Mo[1]+.08*h,.021*h,.022*h,'#562d24',.82,False)
+            blob(-.43*h,Mo[1]-.25*h,.017*h,.019*h,'#542b1e',.76,False)
         # веки: линия ресниц и складка
         for n,L0 in enumerate(loops[2:4]):
             cen=V[L0].mean(0); r2=rings(L0,11); z=ring(2,r2,cen); upm=z[:,1]>cen[1]-.001

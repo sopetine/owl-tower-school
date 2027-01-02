@@ -77,6 +77,80 @@ def boy(p):
     for i in range(16): az=(i/15-.5)*1.5; strand(unit(crown*.55+pol(az,.7)*.6),pol(az+.1+rng.normal()*.05,end(az)+rng.uniform(-.065,.045)),.05+rng.normal()*.005,.021*rng.uniform(.6,1.35),.018,.05+rng.normal()*.05)
     for i in range(7): az=rng.uniform(-np.pi,np.pi); strand(unit(crown+pol(az,.4)*.2),unit(crown+pol(az,.9)*.9),.062,.026,.03,rng.normal()*.1)
     return H.out()
+def olivia(p):
+    # Косой пробор, свободные волны у лица, длинные слои за плечами.
+    sk=Skull(p); hair=Hair(); rng=np.random.default_rng(p.c['seed'])
+    root,mid,tip=map(hexc,p.c['hair'])
+    cap(hair,sk,lambda a: np.interp(abs(a),[0,.6,1.2,2.1,np.pi],[.97,1.12,1.67,2.15,2.28]),root)
+    neck=p.J[BI['neck']][1]
+    for side in (-1,1):
+        for layer in range(3):
+            for i in range(16):
+                f=(i+rng.uniform(.1,.9))/16
+                front=i<6
+                angle=side*(.73+f*2.45)
+                # Начало на линии пробора, затем дуга через висок к уху.
+                start=unit(np.array([.13,1,1.27-3.1*f]))
+                end=pol(angle,1.73)
+                t=np.linspace(0,1,13)
+                normals=unit((1-t[:,None])*start+t[:,None]*end)
+                lift=.016+.016*layer+rng.uniform(-.004,.004)
+                crown=sk.at(normals,0)+normals*(lift*(.23+.77*ss(0,.45,t)))[:,None]
+                crown[:,1]+=.025*np.sin(t*np.pi)
+                u=np.linspace(0,1,23)[1:]
+                length=rng.uniform(.48,.62)-(.15 if i==0 else 0)
+                y=crown[-1,1]-u*length
+                fall=ss(0,.5,u)
+                targetX=side*(.11+.017*i) if front else crown[-1,0]*1.21
+                targetZ=.238+.008*layer-.008*i if front else -.13-.014*layer
+                x=crown[-1,0]+fall*(targetX-crown[-1,0])
+                z=crown[-1,2]+fall*(targetZ-crown[-1,2])
+                path=np.vstack((crown,np.c_[x,y,z]))
+                outward=np.array([side*.32,0,1 if front else -1])
+                normals=np.vstack((normals,unit(end+(outward-end)*fall[:,None])))
+                for _ in range(3):
+                    path[1:-1]=(path[:-2]+2*path[1:-1]+path[2:])*.25
+                # В пределах одного локона ленты изгибаются вместе.
+                height=path[:,1]
+                phase=(sk.C[1]-height)*29+side*.9+i*.67+layer*.8
+                amp=ss(1.99,1.72,height)*(.012+.019*ss(1.78,1.47,height))
+                path[:,0]+=side*amp*np.sin(phase)
+                path[:,2]+=.74*amp*np.cos(phase)
+                path[:,0]+=side*.019*ss(1.94,1.8,height)*ss(1.45,1.7,height)
+                t=np.linspace(0,1,len(path))
+                width=rng.uniform(.046,.073)*(.43+.57*ss(0,.25,t))*(1-.95*ss(.75,1,t))
+                col=root+(mid-root)*ss(0,.42,t[:,None])+(tip-mid)*ss(.45,1,t[:,None])
+                w=ss(neck+.07,neck-.12,height)
+                weights=np.zeros((len(t),4)); weights[:,0]=1-w
+                weights[:,(1 if side>0 else 2) if front else 3]=w
+                hair.ribbon(path,normals,width,col*rng.uniform(.84,1.18),weights,rng,tw=rng.uniform(-.85,.85))
+    return hair.out()
+
+def artur(p):
+    # Короткие виски, открытый лоб, пряди на макушке зачёсаны в сторону.
+    sk=Skull(p); hair=Hair(); rng=np.random.default_rng(p.c['seed'])
+    root,mid,tip=map(hexc,p.c['hair'])
+    def edge(a):
+        return np.interp(abs(a),[0,.47,.82,1.17,1.43,1.75,2.1,2.55,np.pi],
+                         [1.04,1.,1.06,1.45,1.68,1.52,1.7,2.03,2.18])
+    cap(hair,sk,edge,mid,off=.009)
+    t=np.linspace(0,1,8)
+    weights=np.tile([1.,0,0,0],(len(t),1))
+    for layer in range(3):
+        for i in range(60):
+            a=(i+rng.random())*np.pi/30-np.pi
+            front=ss(1.4,.54,abs(a))
+            stop=edge(a)*(1-.19*layer)+rng.uniform(-.07,.08)
+            start=pol(a+.49*front,.46*stop) if layer<2 else pol(2.53,.24)
+            end=pol(a,stop)
+            d=unit(start+(end-start)*t[:,None])
+            lift=.008+.006*layer+front*rng.uniform(.009,.028)
+            path=sk.at(d,0)+d*(.004+lift*np.sin(t*2.46))[:,None]
+            width=rng.uniform(.032,.051)*(.63+.37*np.sin(t*np.pi))*(1-.94*ss(.48,1,t))
+            col=root+(mid-root)*ss(0,.46,t[:,None])+(tip-mid)*ss(.56,1,t[:,None])
+            hair.ribbon(path,d,width,col*rng.uniform(.76,1.15),weights,rng,tw=rng.uniform(-.4,.4))
+    return hair.out()
+
 def streaks(n=256):
     rng=np.random.default_rng(2); x=np.ones(n); 
     for k in range(260): i=rng.integers(0,n); w=rng.uniform(.6,2.6); x+=rng.normal()*.16*np.exp(-(((np.arange(n)-i+n/2)%n-n/2)/w)**2)

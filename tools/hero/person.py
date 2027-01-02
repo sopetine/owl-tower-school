@@ -26,7 +26,23 @@ class Person:
         # Немного раздвигаем глаза вместе с веками и суставами, опускаем кончик носа.
         eye=joint(V,'l-eye'); h=eye[1]-V[loops[0],1].mean(); x,y,z=(V-eye*[0,1,1]).T/h
         front=ss(-.35,0,z); lateral=ss(.08,.34,abs(x))*ss(1.25,.78,abs(x))
-        V[:,0]+=np.sign(x)*h*.041*lateral*ss(.58,.2,abs(y))*front
-        V[:,1]-=h*.091*ss(.48,.16,abs(x))*ss(.5,.12,abs(y+.49))*front
+        orbit=lateral*ss(.58,.2,abs(y))*front
+        nose=ss(.48,.16,abs(x))*ss(.5,.12,abs(y+.49))*front
+        if c.get('name')=='olivia':
+            # Более узкий овал, приподнятые уголки глаз и чуть асимметричная улыбка.
+            V[:,0]-=h*.018*np.sign(x)*orbit
+            V[:,0]*=1-.056*ss(.63,1.15,abs(x))*ss(-1.2,-.5,y)*ss(1.85,.95,y)
+            V[:,1]+=h*(.05*(abs(x)-.5)*orbit-.104*nose)
+            V[:,1]-=h*.055*ss(-.1,-.9,y)*ss(-2.14,-1.72,y)*front
+            V[:,1]-=h*.055*x*ss(.7,.25,abs(x))*ss(.37,.08,abs(y+1))*front
+        else:
+            V[:,0]+=np.sign(x)*h*.041*orbit
+            V[:,1]-=h*.091*nose
+            if c.get('name')=='artur':
+                # Широкая улыбка, открытые уши и мягко закруглённый подбородок.
+                V[:,0]+=h*.07*np.sign(x)*ss(1.22,1.46,abs(x))*ss(.69,.24,abs(y))*ss(-.78,-1.23,z)
+                V[:,0]+=h*.13*x*ss(.8,.44,abs(x))*ss(.48,.14,abs(y+1))*front
+                V[:,0]*=1-.055*ss(-.72,-1.3,y)*ss(-1.96,-1.72,y)*ss(-1.5,-.75,z)
+                V[:,1]-=h*.052*ss(-1.,-1.48,y)*ss(-1.96,-1.68,y)*front
         s.J=np.array([joint(V,b[2]) for b in BONES]); n,cz=s.J[BI['neck']],s.J[BI['chest']][2]; s.J=np.r_[s.J,[[0,n[1]-.12,cz-.13],[0,.86,cz-.22],[.17,n[1]+.1,.06],[-.17,n[1]+.1,.06],[0,n[1]+.1,-.12]]]; s.eye={q:joint(V,q+'-eye') for q in 'lr'}; s.er=float(np.median(np.linalg.norm(V[sorted({a for q in GR['helper-l-eye'] for a,_ in q})]-s.eye['l'],axis=1)))
         s.mouth=V[loops[0]].mean(0)
